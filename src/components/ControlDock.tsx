@@ -35,6 +35,10 @@ import { supportsSpiralGuide } from '../patterns/categories';
 interface ControlDockProps {
   activePattern: PatternDef;
   values: Record<string, number>;
+  /** Sliders currently moved by the microphone */
+  lockedKeys?: readonly string[];
+  /** Microphone controls for models that support them */
+  micSlot?: React.ReactNode;
   paletteId: PaletteId;
   playing: boolean;
   /** Whether the active model's value sliders are currently minimized */
@@ -74,6 +78,8 @@ interface ControlDockProps {
 export const ControlDock: React.FC<ControlDockProps> = ({
   activePattern,
   values,
+  lockedKeys = [],
+  micSlot,
   paletteId,
   playing,
   slidersMinimized,
@@ -470,6 +476,7 @@ export const ControlDock: React.FC<ControlDockProps> = ({
                     decimals={param.decimals ?? 0}
                     unit={param.unit ?? ''}
                     accentHex={palette.accentHex}
+                    disabled={lockedKeys.includes(param.key)}
                     onChange={(next) => onChangeValue(param.key, next)}
                   />
                 );
@@ -580,7 +587,8 @@ export const ControlDock: React.FC<ControlDockProps> = ({
                           type="button"
                           onClick={() => onApplyFourierPreset(preset)}
                           aria-pressed={isMatch}
-                          className={`px-2 py-0.5 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/40 ${
+                          disabled={lockedKeys.length > 0}
+                          className={`disabled:opacity-50 disabled:pointer-events-none px-2 py-0.5 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/40 ${
                             isMatch
                               ? 'bg-white/[0.14] text-white'
                               : 'text-neutral-400 hover:text-neutral-200 hover:bg-white/[0.06]'
@@ -606,6 +614,7 @@ export const ControlDock: React.FC<ControlDockProps> = ({
                       decimals={2}
                       compact
                       accentHex={palette.accentHex}
+                      disabled={lockedKeys.includes(key)}
                       onChange={(next) => onChangeValue(key, next)}
                     />
                   ))}
@@ -633,6 +642,8 @@ export const ControlDock: React.FC<ControlDockProps> = ({
                 </button>
               </div>
             )}
+
+            {micSlot}
 
             {supportsSpiralGuide(activePattern.id) && (
               <SpiralControls

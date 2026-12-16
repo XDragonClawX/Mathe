@@ -340,6 +340,22 @@ export class MathSceneController {
     }
   }
 
+  /**
+   * Values that change every frame (microphone). Models read them while
+   * animating, so geometry is only rebuilt when the plate figure changes.
+   */
+  public setLiveValues(id: PatternId, values: Record<string, number>): void {
+    if (id !== this.currentPatternId) return;
+    const figureChanged =
+      values.modeN !== this.currentValues.modeN ||
+      values.modeM !== this.currentValues.modeM;
+    if (figureChanged) {
+      this.updateValues(values);
+    } else {
+      this.currentValues = { ...values };
+    }
+  }
+
   public setPalette(paletteId: PaletteId): void {
     this.currentPalette = PALETTES[paletteId];
     this.keyLight.color.setHex(this.currentPalette.keyLight);
@@ -539,6 +555,117 @@ export class MathSceneController {
     cb(points);
   }
 
+  private drawFrame(): void {
+    if (
+      this.composer &&
+      this.bloomConfig.enabled &&
+      this.bloomConfig.strength > 0.001
+    ) {
+      this.composer.render();
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
+  }
+
+  private setRenderScale(pixelRatio: number): void {
+    this.renderer.setPixelRatio(pixelRatio);
+    this.composer?.setPixelRatio(pixelRatio);
+  }
+
+  /**
+   * Renders the current view once at a higher resolution.
+   * `longSide` is the length of the longer image edge in pixels.
+   */
+  public captureImage(longSide: number, transparent: boolean): HTMLCanvasElement {
+    const size = this.renderer.getSize(new THREE.Vector2());
+    const screenRatio = this.renderer.getPixelRatio();
+    const maxSide = Math.min(longSide, this.renderer.capabilities.maxTextureSize);
+    const background = this.scene.background;
+    const hidden: THREE.Object3D[] = [];
+    const hide = (obj: THREE.Object3D) => {
+      if (!obj.visible) return;
+      obj.visible = false;
+      hidden.push(obj);
+    };
+
+    try {
+      this.setRenderScale(maxSide / Math.max(size.x, size.y));
+      // The glow blur has a fixed pixel radius, so keep it at screen size
+      this.bloomPass?.setSize(size.x * screenRatio, size.y * screenRatio);
+      if (transparent) {
+        hide(this.stage.group);
+        hide(this.stage.ambientDust);
+        this.scene.background = new THREE.Color(0x000000);
+      }
+      this.drawFrame();
+
+      const source = this.renderer.domElement;
+      const image = document.createElement('canvas');
+      image.width = source.width;
+      image.height = source.height;
+      const ctx = image.getContext('2d');
+      if (!ctx) throw new Error('Bild zu groß für dieses Gerät');
+      ctx.drawImage(source, 0, 0);
+
+      if (transparent) {
+        // Additive materials only add light, which the colors already contain
+        this.scene.traverseVisible((obj) => {
+          const material = (obj as THREE.Mesh).material as THREE.Material | undefined;
+          if (material?.blending === THREE.AdditiveBlending) hidden.push(obj);
+        });
+        hidden.forEach((obj) => (obj.visible = false));
+        this.applyTransparency(ctx, image.width, image.height);
+      }
+      return image;
+    } finally {
+      hidden.forEach((obj) => (obj.visible = true));
+      this.scene.background = background;
+      this.setRenderScale(screenRatio);
+      this.drawFrame();
+    }
+  }
+
+  /** Solid surfaces stay opaque, glow on black turns into translucent light. */
+  private applyTransparency(
+    ctx: CanvasRenderingContext2D,
+    width: number,
+    height: number
+  ): void {
+    const target = new THREE.WebGLRenderTarget(width, height, { samples: 4 });
+    const clearColor = this.renderer.getClearColor(new THREE.Color());
+    const clearAlpha = this.renderer.getClearAlpha();
+    const coverage = new Uint8Array(width * height * 4);
+    try {
+      this.scene.background = null;
+      this.renderer.setClearColor(0x000000, 0);
+      this.renderer.setRenderTarget(target);
+      this.renderer.render(this.scene, this.camera);
+      this.renderer.readRenderTargetPixels(target, 0, 0, width, height, coverage);
+    } finally {
+      this.renderer.setRenderTarget(null);
+      this.renderer.setClearColor(clearColor, clearAlpha);
+      target.dispose();
+    }
+
+    const pixels = ctx.getImageData(0, 0, width, height);
+    const { data } = pixels;
+    for (let y = 0; y < height; y++) {
+      // WebGL rows run from bottom to top
+      let from = (height - 1 - y) * width * 4;
+      let to = y * width * 4;
+      for (let x = 0; x < width; x++, from += 4, to += 4) {
+        const alpha = Math.max(coverage[from + 3], data[to], data[to + 1], data[to + 2]);
+        if (alpha > 0) {
+          data[to] = (data[to] * 255) / alpha;
+          data[to + 1] = (data[to + 1] * 255) / alpha;
+          data[to + 2] = (data[to + 2] * 255) / alpha;
+        }
+        data[to + 3] = alpha;
+      }
+    }
+    ctx.putImageData(pixels, 0, 0);
+  }
+
   private tick = (): void => {
     if (this.disposed) return;
     const now = performance.now();
@@ -641,15 +768,7 @@ export class MathSceneController {
       );
     }
 
-    if (
-      this.composer &&
-      this.bloomConfig.enabled &&
-      this.bloomConfig.strength > 0.001
-    ) {
-      this.composer.render();
-    } else {
-      this.renderer.render(this.scene, this.camera);
-    }
+    this.drawFrame();
     this.projectCalloutAnchors();
 
     if (this.activePattern?.getBloomProgress && this.callbacks.onBloomChange) {

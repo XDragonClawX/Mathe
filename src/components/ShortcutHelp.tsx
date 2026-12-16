@@ -13,6 +13,9 @@ const SHORTCUTS: Array<[string, string]> = [
   ['B', 'Glow'],
   ['G', 'φ-Spirale (Fibonacci und Nautilus)'],
   ['M', 'Klang'],
+  ['F', 'Vollbild'],
+  ['V', 'Vorführung starten oder beenden'],
+  ['← →', 'Modell wechseln (in der Vorführung)'],
   ['?', 'Diese Übersicht'],
   ['Esc', 'Offenes Menü schließen'],
 ];

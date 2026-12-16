@@ -267,6 +267,7 @@ export function GoldenSpiralOverlay({
       <div
         className="pointer-events-none fixed inset-0 z-[11] overflow-hidden"
         aria-hidden="true"
+        data-capture
       >
         <svg
           width={w}

@@ -117,6 +117,12 @@ input[type="range"].phi-slider::-moz-range-thumb {
   }
 }
 
+/* Thin, dark scrollbars that match the panels */
+.overflow-y-auto {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.22) transparent;
+}
+
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
@@ -124,4 +130,10 @@ input[type="range"].phi-slider::-moz-range-thumb {
 
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/* Presentation mode hides the mouse pointer while nobody moves it */
+.cursor-idle,
+.cursor-idle * {
+  cursor: none !important;
 }

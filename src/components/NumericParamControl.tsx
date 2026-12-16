@@ -21,6 +21,7 @@ export interface NumericParamControlProps {
   /** Layout variant: stacked (label/input above slider) or inline (horizontal bar) */
   layout?: 'stacked' | 'inline';
   labelClassName?: string;
+  disabled?: boolean;
 }
 
 function formatDisplayValue(
@@ -75,6 +76,7 @@ export const NumericParamControl: React.FC<NumericParamControlProps> = ({
   title,
   layout = 'stacked',
   labelClassName,
+  disabled = false,
 }) => {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
@@ -241,6 +243,7 @@ export const NumericParamControl: React.FC<NumericParamControlProps> = ({
         aria-label={`${label} (Zahlenwert)`}
         title={`Exakten Wert eingeben (${formatDisplayValue(min, decimals, displayScale, false)}–${formatDisplayValue(max, decimals, displayScale, false)}${unit}). Eingabe bestätigt, ↑/↓ passt schrittweise an.`}
         value={editing ? draft : formattedValue}
+        disabled={disabled}
         onFocus={handleFocus}
         onBlur={handleBlur}
         onChange={handleChangeText}
@@ -264,7 +267,7 @@ export const NumericParamControl: React.FC<NumericParamControlProps> = ({
 
   if (layout === 'inline') {
     return (
-      <div className="flex items-center gap-2.5 min-w-0">
+      <div className={`flex items-center gap-2.5 min-w-0${disabled ? ' opacity-50' : ''}`}>
         <label
           htmlFor={id}
           title={title}
@@ -282,6 +285,7 @@ export const NumericParamControl: React.FC<NumericParamControlProps> = ({
           max={max}
           step={step}
           value={value}
+          disabled={disabled}
           onChange={(e) => onChange(parseFloat(e.target.value))}
           className="phi-slider"
           style={
@@ -296,7 +300,7 @@ export const NumericParamControl: React.FC<NumericParamControlProps> = ({
   }
 
   return (
-    <div className="flex flex-col gap-0.5 min-w-0">
+    <div className={`flex flex-col gap-0.5 min-w-0${disabled ? ' opacity-50' : ''}`}>
       <div className="flex items-center justify-between gap-2">
         <label
           htmlFor={id}
@@ -319,6 +323,7 @@ export const NumericParamControl: React.FC<NumericParamControlProps> = ({
         max={max}
         step={step}
         value={value}
+        disabled={disabled}
         onChange={(e) => onChange(parseFloat(e.target.value))}
         className="phi-slider"
         style={

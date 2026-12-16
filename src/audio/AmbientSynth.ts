@@ -33,6 +33,16 @@ function midiToHz(baseHz: number, semitones: number): number {
   return baseHz * Math.pow(2, semitones / 12);
 }
 
+function isPrime(num: number): boolean {
+  if (num < 2) return false;
+  for (let d = 2; d * d <= num; d++) if (num % d === 0) return false;
+  return true;
+}
+
+function gcd(a: number, b: number): number {
+  return b === 0 ? a : gcd(b, a % b);
+}
+
 /**
  * Generates a smooth, lush stereo impulse response for algorithmic reverb
  * without any external audio file dependencies.
@@ -85,6 +95,11 @@ export class AmbientSynth {
   private lorenzX = 0.1;
   private lorenzY = 0;
   private lorenzZ = 0;
+  /** Running position on the Rössler or Aizawa attractor */
+  private orbit: [number, number, number] = [0.1, 0, 0];
+  /** Angles and angular velocities of both pendulum arms */
+  private swing: [number, number, number, number] = [2.26, 2.89, 0, 0];
+  private fernStep = 0;
   private onReadout?: (text: string) => void;
 
   constructor(initialState: SynthState, onReadout?: (text: string) => void) {
@@ -93,6 +108,15 @@ export class AmbientSynth {
       values: { ...initialState.values },
     };
     this.onReadout = onReadout;
+    this.resetMotion(initialState.patternId);
+  }
+
+  private resetMotion(id: PatternId): void {
+    this.stepIndex = 0;
+    this.fernStep = 0;
+    // The Rössler system needs long to leave the origin, so start on its spiral
+    this.orbit = id === 'rossler' ? [4, 4, 0] : [0.1, 0, 0];
+    this.swing = [2.26, 2.89, 0, 0];
   }
 
   private ensureContext(): AudioContext | null {
@@ -250,6 +274,10 @@ export class AmbientSynth {
   }
 
   public updateState(next: Partial<SynthState>): void {
+    if (next.patternId && next.patternId !== this.state.patternId) {
+      // Every model starts its melody from the beginning
+      this.resetMotion(next.patternId);
+    }
     this.state = {
       ...this.state,
       ...next,
@@ -489,6 +517,123 @@ export class AmbientSynth {
         break;
       }
 
+      case 'chladni': {
+        const tone = this.plateTone(root, v.modeN ?? 2, v.modeM ?? 5);
+        f0 = root * 0.5;
+        f1 = this.fitOctave(tone, root, root * 2);
+        f2 = f1 + 1.2 + (v.amp ?? 0.55) * 3; // slow beating of a ringing plate
+        cutoff = 460 + (v.amp ?? 0.55) * 620;
+        chimeCut = 2900;
+        droneLevel = v.modeN === v.modeM ? 0.06 : 0.2;
+        break;
+      }
+
+      case 'growth': {
+        const rate = v.rate ?? 0.32;
+        f0 = root * 0.5;
+        f1 = root;
+        f2 = root * (1 + rate); // faster growth widens the interval
+        cutoff = 440 + rate * 1100;
+        chimeCut = 2300;
+        droneLevel = 0.18;
+        break;
+      }
+
+      case 'ulam': {
+        f0 = root * 0.5;
+        f1 = root * 0.75;
+        f2 = root;
+        cutoff = 380 + (v.height ?? 1.15) * 180;
+        chimeCut = 3000;
+        droneLevel = 0.12; // quiet bed, the primes carry the rhythm
+        break;
+      }
+
+      case 'rossler': {
+        const c = v.c ?? 5.7;
+        f0 = root * 0.5;
+        f1 = root;
+        f2 = root * (1.2 + (c - 3.5) * 0.06); // minor third opens with rising c
+        cutoff = 420 + c * 65;
+        chimeCut = 2100;
+        droneLevel = 0.2;
+        break;
+      }
+
+      case 'aizawa': {
+        f0 = root * 0.5;
+        f1 = root * (1 + (v.e ?? 0.25) * 0.5);
+        f2 = root * 1.5;
+        cutoff = 380 + (v.a ?? 0.95) * 420;
+        chimeCut = 2500;
+        droneLevel = 0.19;
+        break;
+      }
+
+      case 'pendulum': {
+        // Longer arms swing slower and sound deeper: ω ~ √(g / L)
+        const omega = Math.sqrt((v.gravity ?? 9.8) / (v.length2 ?? 1.25));
+        f0 = root * 0.5;
+        f1 = this.fitOctave(root * (omega / 2.8), root * 0.75, root * 1.5);
+        f2 = root * 1.5;
+        cutoff = 400 + (v.mass2 ?? 1.1) * 160;
+        chimeCut = 2000;
+        droneLevel = 0.17;
+        break;
+      }
+
+      case 'barnsley': {
+        f0 = root * 0.5;
+        f1 = root;
+        f2 = root * 1.5;
+        cutoff = 480 + (v.wind ?? 0.65) * 520; // wind opens the filter
+        chimeCut = 2400;
+        droneLevel = 0.18;
+        break;
+      }
+
+      case 'mandelbrot': {
+        f0 = root * 0.5;
+        f1 = root * 0.75;
+        f2 = root * (1.5 - (v.juliaMode ?? 0) * 0.3); // fifth darkens toward Julia
+        cutoff = 360 + (v.iterations ?? 32) * 14;
+        chimeCut = 2600;
+        droneLevel = 0.2;
+        break;
+      }
+
+      case 'spirograph': {
+        const outer = Math.round(v.outerR ?? 9);
+        const inner = Math.min(outer - 1, Math.round(v.innerR ?? 4));
+        f0 = root * 0.5;
+        f1 = root;
+        f2 = this.fitOctave((root * outer) / inner, root, root * 2); // gear ratio
+        cutoff = 460 + (v.pen ?? 2.3) * 210;
+        chimeCut = 2500;
+        droneLevel = 0.18;
+        break;
+      }
+
+      case 'klein': {
+        f0 = root * 0.5;
+        f1 = root * 1.189;
+        f2 = root * (1.414 + (v.twist ?? 1) * 0.04); // tritone: neither inside nor outside
+        cutoff = 400 + (v.ripple ?? 0.12) * 1400;
+        chimeCut = 1900;
+        droneLevel = 0.18;
+        break;
+      }
+
+      case 'tesseract': {
+        f0 = root * 0.5;
+        f1 = root;
+        f2 = root * (1.5 + ((v.rotXW ?? 0.85) - (v.rotYZ ?? 0.45)) * 0.02);
+        cutoff = 420 + (5.5 - (v.distance ?? 3.4)) * 230;
+        chimeCut = 2800;
+        droneLevel = 0.18;
+        break;
+      }
+
       default: {
         f0 = root * 0.5;
         f1 = root;
@@ -539,6 +684,60 @@ export class AmbientSynth {
       this.delayNode.delayTime.setTargetAtTime(delayTime, now, 0.3);
       this.delayFeedback.gain.setTargetAtTime(0.32, now, 0.3);
     }
+  }
+
+  /** On a vibrating plate the pitch grows with n² + m². */
+  private plateTone(root: number, n: number, m: number): number {
+    return (root * (n * n + m * m)) / 5;
+  }
+
+  private advanceOrbit(
+    flow: (p: [number, number, number]) => [number, number, number],
+    dt: number,
+    steps: number
+  ): void {
+    let [x, y, z] = this.orbit;
+    for (let k = 0; k < steps; k++) {
+      const [dx, dy, dz] = flow([x, y, z]);
+      x += dx * dt;
+      y += dy * dt;
+      z += dz * dt;
+      if (!(Math.abs(x) + Math.abs(y) + Math.abs(z) < 120)) [x, y, z] = [0.1, 0, 0];
+    }
+    this.orbit = [x, y, z];
+  }
+
+  /** Moves the double pendulum on and returns the speed of the outer mass. */
+  private advancePendulum(l2: number, m2: number, g: number): number {
+    const l1 = 1.75;
+    const m1 = 1;
+    const dt = 0.004;
+    let [a1, a2, w1, w2] = this.swing;
+    for (let k = 0; k < 120; k++) {
+      const d = a1 - a2;
+      const denom = 2 * m1 + m2 - m2 * Math.cos(2 * d);
+      const acc1 =
+        (-g * (2 * m1 + m2) * Math.sin(a1) -
+          m2 * g * Math.sin(a1 - 2 * a2) -
+          2 * Math.sin(d) * m2 * (w2 * w2 * l2 + w1 * w1 * l1 * Math.cos(d))) /
+        (l1 * denom);
+      const acc2 =
+        (2 *
+          Math.sin(d) *
+          (w1 * w1 * l1 * (m1 + m2) +
+            g * (m1 + m2) * Math.cos(a1) +
+            w2 * w2 * l2 * m2 * Math.cos(d))) /
+        (l2 * denom);
+      w1 += acc1 * dt;
+      w2 += acc2 * dt;
+      a1 += w1 * dt;
+      a2 += w2 * dt;
+    }
+    if (!(Math.abs(w1) < 40 && Math.abs(w2) < 60)) [a1, a2, w1, w2] = [2.26, 2.89, 0, 0];
+    this.swing = [a1, a2, w1, w2];
+    return Math.sqrt(
+      (l1 * w1) ** 2 + (l2 * w2) ** 2 + 2 * l1 * l2 * w1 * w2 * Math.cos(a1 - a2)
+    );
   }
 
   private fitOctave(freq: number, minHz: number, maxHz: number): number {
@@ -606,6 +805,7 @@ export class AmbientSynth {
     const root = PALETTE_ROOT_HZ[this.state.paletteId];
     const i = this.stepIndex++;
     let nextMs = 1150;
+    const tempo = (ms: number) => ms / (0.6 + (v.speed ?? 0.8) * 0.5);
 
     if (this.state.playing) {
       switch (this.state.patternId) {
@@ -844,6 +1044,228 @@ export class AmbientSynth {
           this.triggerTone(freq, 3.2, 0.095, pan, 0.24);
           nextMs = Math.max(480, Math.min(1400, 1280 - rate * 3.1));
           this.onReadout?.(`π-Ziffer ${digit} · ${Math.round(freq)} Hz`);
+          break;
+        }
+
+        case 'chladni': {
+          const n = Math.round(v.modeN ?? 2);
+          const m = Math.round(v.modeM ?? 5);
+          if (n === m) {
+            // Both cosine products cancel out, the plate does not move
+            this.onReadout?.('n = m · Platte ruht');
+            break;
+          }
+          // The chosen figure, answered by its neighbours on the same plate
+          const neighbours: Array<[number, number]> = [
+            [n, m],
+            [n, m + 1],
+            [n + 1, m],
+            [n - 1, m],
+            [n, m],
+            [n + 1, m + 1],
+            [n - 1, m + 1],
+            [n, m - 1],
+          ];
+          const [p, q] = neighbours[i % neighbours.length];
+          // A neighbour with p = q has no tone either
+          const tone = p === q ? this.plateTone(root, n, m) : this.plateTone(root, p, q);
+          const freq = this.fitOctave(tone, root, root * 5);
+          const peak = 0.05 + Math.min(0.06, (v.amp ?? 0.55) * 0.07);
+          this.triggerTone(freq, 4.2, peak, i % 2 === 0 ? -0.35 : 0.35, 0.34);
+          nextMs = tempo(1250);
+          this.onReadout?.(`n ${p} · m ${q} · ${Math.round(freq)} Hz`);
+          break;
+        }
+
+        case 'growth': {
+          // Logistic curve: slow start, steep middle, level at the limit
+          const start = v.start ?? 1;
+          const limit = v.limit ?? 14;
+          const t = i % 14;
+          const size =
+            limit /
+            (1 + ((limit - start) / start) * Math.exp(-(v.rate ?? 0.32) * 1.6 * t));
+          const idx = Math.round((size / limit) * (LYDIAN_PENTATONIC.length - 1));
+          const freq = midiToHz(root, LYDIAN_PENTATONIC[idx]);
+          this.triggerTone(freq, 3, 0.095, (t / 13) * 1.2 - 0.6, 0.22);
+          nextMs = t === 13 ? 1900 : tempo(820);
+          this.onReadout?.(
+            `N = ${size.toFixed(1).replace('.', ',')} · ${Math.round(freq)} Hz`
+          );
+          break;
+        }
+
+        case 'ulam': {
+          // Count along the spiral: primes sound, all other numbers are rests
+          const size = Math.round(v.size ?? 35);
+          const num = (i % (size * size)) + 1;
+          nextMs = tempo(300);
+          if (isPrime(num)) {
+            const freq = midiToHz(root, LYDIAN_PENTATONIC[num % LYDIAN_PENTATONIC.length]);
+            this.triggerTone(freq, 2.2, 0.095, Math.sin(Math.sqrt(num) * Math.PI) * 0.65, 0.3);
+            this.onReadout?.(`${num} ist prim · ${Math.round(freq)} Hz`);
+          }
+          break;
+        }
+
+        case 'rossler': {
+          const a = v.a ?? 0.2;
+          const b = v.b ?? 0.2;
+          const c = v.c ?? 5.7;
+          this.advanceOrbit(
+            ([x, y, z]) => [-y - z, x + a * y, b + z * (x - c)],
+            0.02,
+            50
+          );
+          const [x, y, z] = this.orbit;
+          // The flat spiral is the melody, the fold upward jumps an octave
+          const folded = z > 4;
+          const idx = Math.min(7, Math.round(Math.hypot(x, y) * 0.6));
+          const freq = midiToHz(root, LYDIAN_PENTATONIC[idx] + (folded ? 12 : 0));
+          this.triggerTone(freq, 3.3, folded ? 0.11 : 0.085, x / 16, 0.24);
+          nextMs = tempo(1000);
+          this.onReadout?.(`z = ${z.toFixed(1).replace('.', ',')} · ${Math.round(freq)} Hz`);
+          break;
+        }
+
+        case 'aizawa': {
+          const a = v.a ?? 0.95;
+          const b = v.b ?? 0.7;
+          const e = v.e ?? 0.25;
+          this.advanceOrbit(
+            ([x, y, z]) => [
+              (z - b) * x - 3.5 * y,
+              3.5 * x + (z - b) * y,
+              0.6 + a * z - z ** 3 / 3 - (x * x + y * y) * (1 + e * z) + 0.1 * z * x ** 3,
+            ],
+            0.01,
+            45
+          );
+          const [x, , z] = this.orbit;
+          // Height on the sphere is the pitch
+          const idx = Math.max(0, Math.min(13, Math.round((z + 0.5) * 5.5)));
+          const freq = midiToHz(root, LYDIAN_PENTATONIC[idx]);
+          this.triggerTone(freq, 3.8, 0.085, x * 0.5, 0.3);
+          nextMs = tempo(960);
+          this.onReadout?.(`z = ${z.toFixed(2).replace('.', ',')} · ${Math.round(freq)} Hz`);
+          break;
+        }
+
+        case 'pendulum': {
+          const speed = this.advancePendulum(
+            v.length2 ?? 1.25,
+            v.mass2 ?? 1.1,
+            v.gravity ?? 9.8
+          );
+          // Fast outer mass: high, loud and dense. Near standstill: low and sparse.
+          const pace = Math.min(1, speed / 12);
+          const freq = midiToHz(root, LYDIAN_PENTATONIC[Math.round(pace * 13)]);
+          this.triggerTone(freq, 2.6, 0.06 + pace * 0.05, Math.sin(this.swing[1]) * 0.7, 0.2);
+          nextMs = tempo(1250 - pace * 600);
+          this.onReadout?.(
+            `v = ${speed.toFixed(1).replace('.', ',')} · ${Math.round(freq)} Hz`
+          );
+          break;
+        }
+
+        case 'barnsley': {
+          // Same four maps and odds that draw the fern
+          const draw = Math.random();
+          const step = this.fernStep;
+          let note = step;
+          let pan = 0;
+          let label = 'f₂ Wedel · 85 %';
+          if (draw < 0.01) {
+            this.fernStep = 0;
+            note = -5;
+            label = 'f₁ Stiel · 1 %';
+          } else if (draw < 0.86) {
+            this.fernStep = (step + 1) % 8;
+          } else {
+            const left = draw < 0.93;
+            note = step + 4;
+            pan = left ? -0.7 : 0.7;
+            this.fernStep = 0;
+            label = left ? 'f₃ Blatt links · 7 %' : 'f₄ Blatt rechts · 7 %';
+          }
+          const freq = note < 0 ? root * 0.5 : midiToHz(root, LYDIAN_PENTATONIC[note]);
+          this.triggerTone(freq, 3.2, 0.09, pan, 0.2);
+          nextMs = 1000 - (v.wind ?? 0.65) * 180;
+          this.onReadout?.(label);
+          break;
+        }
+
+        case 'mandelbrot': {
+          // Walk just outside the main cardioid and count steps until escape
+          const maxIter = Math.round(v.iterations ?? 32);
+          const julia = v.juliaMode ?? 0;
+          const theta = i * 2.39996;
+          const px = 1.06 * (Math.cos(theta) / 2 - Math.cos(2 * theta) / 4);
+          const py = 1.06 * (Math.sin(theta) / 2 - Math.sin(2 * theta) / 4);
+          const cx = px * (1 - julia) - 0.74 * julia;
+          const cy = py * (1 - julia) + (v.juliaIm ?? 0.27) * julia;
+          let zx = px * julia;
+          let zy = py * julia;
+          let iter = 0;
+          while (zx * zx + zy * zy <= 4 && iter < maxIter) {
+            [zx, zy] = [zx * zx - zy * zy + cx, 2 * zx * zy + cy];
+            iter++;
+          }
+          const inside = iter === maxIter;
+          const freq = inside
+            ? root * 0.5
+            : midiToHz(root, LYDIAN_PENTATONIC[iter % LYDIAN_PENTATONIC.length]);
+          this.triggerTone(freq, inside ? 4.6 : 3, 0.095, Math.cos(theta) * 0.6, 0.26);
+          nextMs = 1050;
+          this.onReadout?.(
+            inside ? 'Bleibt beschränkt' : `Flucht nach ${iter} · ${Math.round(freq)} Hz`
+          );
+          break;
+        }
+
+        case 'spirograph': {
+          // The curve closes after R / gcd(R, r) lobes, and so does the melody
+          const outer = Math.round(v.outerR ?? 9);
+          const inner = Math.min(outer - 1, Math.round(v.innerR ?? 4));
+          const lobes = outer / gcd(outer, inner);
+          const lobe = i % lobes;
+          const idx = (lobe * inner) % outer;
+          const freq = midiToHz(root, LYDIAN_PENTATONIC[idx]);
+          const angle = (lobe * inner * Math.PI * 2) / outer;
+          this.triggerTone(freq, 3, lobe === 0 ? 0.12 : 0.08, Math.sin(angle) * 0.65, 0.24);
+          nextMs = tempo(820);
+          this.onReadout?.(`Bogen ${lobe + 1} von ${lobes} · ${Math.round(freq)} Hz`);
+          break;
+        }
+
+        case 'klein': {
+          // After one round you are back, but mirrored. Two rounds close the path.
+          const pos = i % 8;
+          const mirrored = Math.floor(i / 8) % 2 === 1;
+          const semis = LYDIAN_PENTATONIC[Math.round(pos * (v.twist ?? 1)) % 14];
+          const freq = midiToHz(root, mirrored ? 12 - semis : semis);
+          const pan = Math.sin((pos / 8) * Math.PI * 2) * 0.65 * (mirrored ? -1 : 1);
+          this.triggerTone(freq, 4, 0.09, pan, mirrored ? 0.4 : 0.15);
+          nextMs = tempo(1080);
+          this.onReadout?.(
+            `${mirrored ? 'gespiegelt' : 'original'} · ${Math.round(freq)} Hz`
+          );
+          break;
+        }
+
+        case 'tesseract': {
+          // Gray code walks all 16 corners along edges: one axis flips per step
+          const corner = (i % 16) ^ ((i % 16) >> 1);
+          const semis = [4, 7, 2, 12].reduce(
+            (sum, interval, axis) => sum + (corner & (1 << axis) ? interval : 0),
+            0
+          );
+          const freq = midiToHz(root, semis);
+          this.triggerTone(freq, 3.6, 0.085, corner & 8 ? 0.55 : -0.55, 0.3);
+          nextMs = tempo(960);
+          this.onReadout?.(
+            `Ecke ${corner.toString(2).padStart(4, '0')} · ${Math.round(freq)} Hz`
+          );
           break;
         }
 

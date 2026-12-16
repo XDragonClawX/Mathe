@@ -12,17 +12,26 @@ import {
   Eye,
   Info,
   Keyboard,
+  Share2,
   X,
 } from 'lucide-react';
 import { AmbientSynth } from './audio/AmbientSynth';
+import { micModel } from './audio/micMapping';
 import { ControlDock } from './components/ControlDock';
 import { FibonacciGrowthChart } from './components/FibonacciGrowthChart';
 import { GoldenSpiralOverlay } from './components/GoldenSpiralOverlay';
+import { MicControls } from './components/MicControls';
 import { ModelSidebar } from './components/ModelSidebar';
 import {
   PiConvergenceChart,
   PiHistoryPoint,
 } from './components/PiConvergenceChart';
+import { Presentation, PresentationSettings } from './components/Presentation';
+import {
+  ImageOptions,
+  SHARE_MENU_TRIGGER_ID,
+  ShareMenu,
+} from './components/ShareMenu';
 import { ShortcutHelp } from './components/ShortcutHelp';
 import {
   DEFAULT_SPIRAL_SETTINGS,
@@ -36,8 +45,14 @@ import {
   MathSceneController,
 } from './engine/MathSceneController';
 import { PiStats } from './engine/patternBuilders';
+import { useMicrophone } from './hooks/useMicrophone';
 import { PATTERN_CALLOUTS } from './patterns/callouts';
-import { adjacentPattern, supportsSpiralGuide } from './patterns/categories';
+import {
+  adjacentPattern,
+  MODEL_CATEGORIES,
+  PATTERN_ORDER,
+  supportsSpiralGuide,
+} from './patterns/categories';
 import {
   AllPatternValues,
   createDefaultValues,
@@ -54,15 +69,31 @@ import {
   ParamBookmark,
   saveBookmarks,
 } from './utils/bookmarks';
+import {
+  captionPainter,
+  downloadCanvas,
+  imageFileName,
+  paintOverlays,
+  snapshotOverlays,
+} from './utils/exportImage';
+import {
+  buildHash,
+  DEFAULT_PALETTE,
+  parseHash,
+  SharedView,
+} from './utils/shareLink';
 
 const DEFAULT_PATTERN: PatternId = 'fibonacci';
 
-/** Model named in the URL (#/lorenz), if it exists. */
-function readHashPattern(): PatternId | null {
-  const id = window.location.hash.replace(/^#\/?/, '');
-  return Object.prototype.hasOwnProperty.call(PATTERN_MAP, id)
-    ? (id as PatternId)
-    : null;
+/** Model, slider values and color from the URL, or the start model. */
+function readSharedView(): SharedView {
+  return (
+    parseHash(window.location.hash) ?? {
+      patternId: DEFAULT_PATTERN,
+      values: createDefaultValues()[DEFAULT_PATTERN],
+      paletteId: DEFAULT_PALETTE,
+    }
+  );
 }
 
 const headerButtonClass =
@@ -80,10 +111,8 @@ export default function App() {
   const calloutsRef = useRef<TechCalloutsHandle | null>(null);
   const tweenFrameRef = useRef<number | null>(null);
 
-  const [initialPattern] = useState<PatternId>(
-    () => readHashPattern() ?? DEFAULT_PATTERN
-  );
-  const [patternId, setPatternId] = useState<PatternId>(initialPattern);
+  const [initialView] = useState(readSharedView);
+  const [patternId, setPatternId] = useState<PatternId>(initialView.patternId);
   const patternIdRef = useRef<PatternId>(patternId);
   patternIdRef.current = patternId;
   // Phones start with the sliders folded away so the model stays visible
@@ -95,12 +124,15 @@ export default function App() {
     DEFAULT_SPIRAL_SETTINGS
   );
   const [helpOpen, setHelpOpen] = useState(false);
-  const [allValues, setAllValues] = useState<AllPatternValues>(() =>
-    createDefaultValues()
-  );
+  const [allValues, setAllValues] = useState<AllPatternValues>(() => ({
+    ...createDefaultValues(),
+    [initialView.patternId]: initialView.values,
+  }));
   const allValuesRef = useRef<AllPatternValues>(allValues);
   allValuesRef.current = allValues;
-  const [paletteId, setPaletteId] = useState<PaletteId>('amber');
+  const [paletteId, setPaletteId] = useState<PaletteId>(initialView.paletteId);
+  const paletteIdRef = useRef<PaletteId>(paletteId);
+  paletteIdRef.current = paletteId;
   const [playing, setPlaying] = useState<boolean>(true);
   const [gridVisible, setGridVisible] = useState<boolean>(true);
   const [particlesVisible, setParticlesVisible] = useState<boolean>(true);
@@ -116,6 +148,20 @@ export default function App() {
     ...DEFAULT_BLOOM_CONFIG,
   });
   const [viewMenuOpen, setViewMenuOpen] = useState<boolean>(false);
+  const [shareMenuOpen, setShareMenuOpen] = useState<boolean>(false);
+  const [imageOptions, setImageOptions] = useState<ImageOptions>({
+    longSide: 3840,
+    transparent: false,
+    labels: false,
+  });
+  const [fullscreen, setFullscreen] = useState<boolean>(false);
+  const [presenting, setPresenting] = useState<boolean>(false);
+  const [presentation, setPresentation] = useState<PresentationSettings>({
+    group: '',
+    seconds: 20,
+  });
+  // Whether the presentation opened fullscreen itself and has to close it
+  const ownFullscreenRef = useRef(false);
   const [bookmarkStore, setBookmarkStore] = useState<BookmarkStore>(() =>
     loadBookmarks()
   );
@@ -145,14 +191,26 @@ export default function App() {
     minimizedByPattern[patternId] ?? startMinimized;
   const spiralShown = spiralGuideVisible && supportsSpiralGuide(patternId);
 
+  const mic = useMicrophone(patternId, allValuesRef, controllerRef);
+  const { status: micStatus, start: startMic, stop: stopMic } = mic;
+  const micInfo = micModel(patternId);
+  // What the model shows right now: sliders plus microphone
+  const shownValues =
+    micStatus === 'on' ? { ...activeValues, ...mic.live.values } : activeValues;
+  const formula = activePattern.formatFormula(shownValues);
+
   // Mount Three.js controller & lazy Web Audio synthesizer once
   useEffect(() => {
-    const defaults = createDefaultValues();
+    const {
+      patternId: initialPattern,
+      paletteId: initialPalette,
+      values,
+    } = initialView;
     const synth = new AmbientSynth(
       {
         patternId: initialPattern,
-        values: defaults[initialPattern],
-        paletteId: 'amber',
+        values,
+        paletteId: initialPalette,
         playing: true,
       },
       (text) => setSoundReadout(text)
@@ -165,8 +223,8 @@ export default function App() {
         const ctrl = new MathSceneController(
           container,
           initialPattern,
-          defaults[initialPattern],
-          'amber',
+          values,
+          initialPalette,
           true,
           {
             onContextLost: () => setContextLost(true),
@@ -195,9 +253,7 @@ export default function App() {
           }
         );
         ctrl.setCalloutAnchors(
-          PATTERN_CALLOUTS[initialPattern].map((c) =>
-            c.anchor(defaults[initialPattern])
-          )
+          PATTERN_CALLOUTS[initialPattern].map((c) => c.anchor(values))
         );
         controllerRef.current = ctrl;
       } catch {
@@ -215,7 +271,7 @@ export default function App() {
       synthRef.current?.dispose();
       synthRef.current = null;
     };
-  }, [initialPattern]);
+  }, [initialView]);
 
   // Keep 3D callout anchor world coordinates synced with pattern & parameter changes
   useEffect(() => {
@@ -226,11 +282,18 @@ export default function App() {
 
   const handleToggleSound = useCallback(() => {
     const target = !soundEnabled;
+    // The microphone would hear the app itself
+    if (target) stopMic();
     setSoundEnabled(target);
     synthRef.current?.setEnabled(target).then((active) => {
       if (!active && target) setSoundEnabled(false);
     });
-  }, [soundEnabled]);
+  }, [soundEnabled, stopMic]);
+
+  const handleStartMic = useCallback(() => {
+    if (soundEnabled) handleToggleSound();
+    startMic();
+  }, [soundEnabled, handleToggleSound, startMic]);
 
   const handleChangeVolume = useCallback((volume: number) => {
     setSoundVolume(volume);
@@ -249,12 +312,21 @@ export default function App() {
     setModelMenuOpen((prev) => !prev);
     if (window.innerWidth < 1024) {
       setViewMenuOpen(false);
+      setShareMenuOpen(false);
       setInfoOpen(false);
     }
   }, []);
 
   const toggleViewMenu = useCallback(() => {
     setViewMenuOpen((prev) => !prev);
+    setShareMenuOpen(false);
+    setInfoOpen(false);
+    if (window.innerWidth < 1024) setModelMenuOpen(false);
+  }, []);
+
+  const toggleShareMenu = useCallback(() => {
+    setShareMenuOpen((prev) => !prev);
+    setViewMenuOpen(false);
     setInfoOpen(false);
     if (window.innerWidth < 1024) setModelMenuOpen(false);
   }, []);
@@ -262,6 +334,7 @@ export default function App() {
   const toggleInfo = useCallback(() => {
     setInfoOpen((prev) => !prev);
     setViewMenuOpen(false);
+    setShareMenuOpen(false);
     if (window.innerWidth < 1024) setModelMenuOpen(false);
   }, []);
 
@@ -272,6 +345,7 @@ export default function App() {
   }, []);
 
   const closeViewMenu = useCallback(() => setViewMenuOpen(false), []);
+  const closeShareMenu = useCallback(() => setShareMenuOpen(false), []);
 
   const cancelTween = useCallback(() => {
     if (tweenFrameRef.current !== null) {
@@ -372,7 +446,15 @@ export default function App() {
     (id: PatternId, updateUrl = true) => {
       cancelTween();
       if (updateUrl && id !== patternIdRef.current) {
-        window.history.pushState(null, '', `#/${id}`);
+        const entry = (target: PatternId) =>
+          buildHash({
+            patternId: target,
+            values: allValuesRef.current[target],
+            paletteId: paletteIdRef.current,
+          });
+        // Store the latest slider values in the entry we are leaving
+        window.history.replaceState(null, '', entry(patternIdRef.current));
+        window.history.pushState(null, '', entry(id));
       }
       setPatternId(id);
       const currentVals = allValuesRef.current[id];
@@ -390,16 +472,6 @@ export default function App() {
     },
     [cancelTween]
   );
-
-  // Browser back/forward and hand-edited URLs
-  useEffect(() => {
-    const onPopState = () => {
-      const id = readHashPattern() ?? DEFAULT_PATTERN;
-      if (id !== patternIdRef.current) handleSelectPattern(id, false);
-    };
-    window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
-  }, [handleSelectPattern]);
 
   const handleChangeValue = useCallback(
     (key: string, value: number) => {
@@ -487,6 +559,110 @@ export default function App() {
     synthRef.current?.updateState({ paletteId: id });
   }, []);
 
+  // Browser back/forward and hand-edited URLs
+  useEffect(() => {
+    const onPopState = () => {
+      const view = readSharedView();
+      handleSelectPalette(view.paletteId);
+      allValuesRef.current = {
+        ...allValuesRef.current,
+        [view.patternId]: view.values,
+      };
+      setAllValues(allValuesRef.current);
+      handleSelectPattern(view.patternId, false);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [handleSelectPalette, handleSelectPattern]);
+
+  const hash = buildHash({ patternId, values: activeValues, paletteId });
+
+  // Keep the address bar current without filling the browser history
+  useEffect(() => {
+    if (!window.location.hash && hash === `#/${DEFAULT_PATTERN}`) return;
+    const timer = window.setTimeout(() => {
+      if (window.location.hash !== hash) {
+        window.history.replaceState(null, '', hash);
+      }
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [hash]);
+
+  const handleSaveImage = async () => {
+    const controller = controllerRef.current;
+    if (!controller) throw new Error('Keine 3D-Ansicht');
+    const { longSide, transparent, labels } = imageOptions;
+    // Same task for both, so labels and model show the same moment
+    const overlays = labels ? snapshotOverlays() : [];
+    const image = controller.captureImage(longSide, transparent);
+    if (labels) {
+      overlays.push(
+        captionPainter(activePattern.title, formula, activePalette.accentHex)
+      );
+      await paintOverlays(image, overlays);
+    }
+    await downloadCanvas(image, imageFileName(activePattern, shownValues));
+  };
+
+  const toggleFullscreen = useCallback(() => {
+    ownFullscreenRef.current = false;
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else document.documentElement.requestFullscreen?.().catch(() => {});
+  }, []);
+
+  const endPresentation = useCallback(() => {
+    setPresenting(false);
+    if (ownFullscreenRef.current && document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    }
+    ownFullscreenRef.current = false;
+  }, []);
+
+  const stepPresentation = useCallback(
+    (step: 1 | -1) => {
+      const ids =
+        MODEL_CATEGORIES.find((c) => c.label === presentation.group)?.ids ??
+        PATTERN_ORDER;
+      const index = ids.indexOf(patternIdRef.current);
+      const next = index < 0 ? 0 : (index + step + ids.length) % ids.length;
+      // No history entries, otherwise Back would replay the whole show
+      handleSelectPattern(ids[next], false);
+    },
+    [presentation.group, handleSelectPattern]
+  );
+
+  const startPresentation = useCallback(() => {
+    setModelMenuOpen(false);
+    setViewMenuOpen(false);
+    setShareMenuOpen(false);
+    setInfoOpen(false);
+    setPresenting(true);
+    const group = MODEL_CATEGORIES.find((c) => c.label === presentation.group);
+    if (group && !group.ids.includes(patternIdRef.current)) stepPresentation(1);
+    // iPhones have no fullscreen for web pages, the show runs anyway
+    if (!document.fullscreenElement && document.fullscreenEnabled) {
+      ownFullscreenRef.current = true;
+      document.documentElement.requestFullscreen().catch(() => {
+        ownFullscreenRef.current = false;
+      });
+    }
+  }, [presentation.group, stepPresentation]);
+
+  useEffect(() => {
+    const onFullscreenChange = () => {
+      const active = document.fullscreenElement !== null;
+      setFullscreen(active);
+      // Esc leaves fullscreen without a key event
+      if (!active && ownFullscreenRef.current) {
+        ownFullscreenRef.current = false;
+        setPresenting(false);
+      }
+    };
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    return () =>
+      document.removeEventListener('fullscreenchange', onFullscreenChange);
+  }, []);
+
   const handleTogglePlaying = useCallback(() => {
     setPlaying((prev) => {
       const next = !prev;
@@ -552,7 +728,7 @@ export default function App() {
       // The shortcut dialog handles its own keys
       if (helpOpen) return;
       const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
+      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) {
         return;
       }
       if (e.code === 'Space') {
@@ -563,6 +739,14 @@ export default function App() {
       } else if (e.key === 'Escape') {
         setInfoOpen(false);
         setModelMenuOpen(false);
+        if (presenting) endPresentation();
+      } else if (presenting && e.key === 'ArrowRight') {
+        stepPresentation(1);
+      } else if (presenting && e.key === 'ArrowLeft') {
+        stepPresentation(-1);
+      } else if (presenting && ['?', 'l', 'h'].includes(e.key.toLowerCase())) {
+        // These open menus that are hidden right now
+        return;
       } else if (e.key === '?') {
         showShortcuts();
       } else {
@@ -583,6 +767,8 @@ export default function App() {
           o: handleToggleAutoOrbit,
           r: handleResetCamera,
           m: handleToggleSound,
+          f: toggleFullscreen,
+          v: presenting ? endPresentation : startPresentation,
         };
         actions[e.key.toLowerCase()]?.();
       }
@@ -593,6 +779,11 @@ export default function App() {
     bloomConfig,
     helpOpen,
     patternId,
+    presenting,
+    endPresentation,
+    startPresentation,
+    stepPresentation,
+    toggleFullscreen,
     handleChangeBloomConfig,
     handleResetCamera,
     handleToggleAutoOrbit,
@@ -652,7 +843,7 @@ export default function App() {
         ref={calloutsRef}
         specs={activeCallouts}
         values={{
-          ...activeValues,
+          ...shownValues,
           _bloom: bloomProgress,
           _piEst: piStats.estimate,
           _piTotal: piStats.total,
@@ -662,8 +853,10 @@ export default function App() {
         visible={calloutsVisible && !webglError && !contextLost}
         sidebarOpen={modelMenuOpen}
         dockHeight={dockHeight}
-        hasRightChart={patternId === 'fibonacci' || patternId === 'pi'}
-        formula={activePattern.formatFormula(activeValues)}
+        hasRightChart={
+          !presenting && (patternId === 'fibonacci' || patternId === 'pi')
+        }
+        formula={formula}
         modelNote={activePattern.natureNote}
         patternId={patternId}
       />
@@ -677,7 +870,7 @@ export default function App() {
       />
 
       {/* Real-Time Recharts Exponential Growth & Golden Ratio Divergence Graph (Fibonacci only) */}
-      {patternId === 'fibonacci' && !webglError && !contextLost && (
+      {patternId === 'fibonacci' && !presenting && !webglError && !contextLost && (
         <FibonacciGrowthChart
           bloomProgress={bloomProgress}
           angle={activeValues.angle ?? 137.5}
@@ -688,7 +881,7 @@ export default function App() {
       )}
 
       {/* Real-Time Recharts Continuous Pi Convergence Graph (Pi only) */}
-      {patternId === 'pi' && !webglError && !contextLost && (
+      {patternId === 'pi' && !presenting && !webglError && !contextLost && (
         <PiConvergenceChart
           stats={piStats}
           history={piHistory}
@@ -714,202 +907,259 @@ export default function App() {
         </div>
       )}
 
-      {/* Top bar: which model (left), how it looks (right) */}
-      <header className="pointer-events-none fixed top-3 left-3 right-3 sm:top-5 sm:left-5 sm:right-5 z-20 flex items-start justify-between gap-3">
-        <div className="min-w-0 max-w-2xl">
-          <div className="flex items-center gap-3 min-w-0">
-            <h1 className="sr-only sm:not-sr-only font-display text-lg font-medium tracking-tight text-white whitespace-nowrap shrink-0">
-              PhiRaum
-            </h1>
-            <span className="hidden sm:inline text-neutral-600" aria-hidden="true">
-              /
-            </span>
-            <nav
-              aria-label="Modell wechseln"
-              className="pointer-events-auto flex items-center min-w-0 rounded-lg bg-[#0c0f16]/90 border border-white/12"
-            >
-              <button
-                type="button"
-                onClick={() => handleSelectPattern(adjacentPattern(patternId, -1))}
-                aria-label="Vorheriges Modell"
-                title="Vorheriges Modell"
-                className={stepButtonClass}
-              >
-                <ChevronLeft className="w-4 h-4" aria-hidden="true" />
-              </button>
-              <button
-                id="phi-model-switcher"
-                type="button"
-                onClick={toggleModelMenu}
-                aria-expanded={modelMenuOpen}
-                aria-controls="phi-model-drawer"
-                title="Modellauswahl (L)"
-                className="inline-flex items-center gap-1.5 min-w-0 h-11 sm:h-8 px-1 text-sm font-medium text-white cursor-pointer rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40"
-              >
-                <span className="truncate">{activePattern.shortLabel}</span>
-                <ChevronDown
-                  className="w-3.5 h-3.5 shrink-0"
-                  style={{ color: activePalette.accentHex }}
-                  aria-hidden="true"
-                />
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSelectPattern(adjacentPattern(patternId, 1))}
-                aria-label="Nächstes Modell"
-                title="Nächstes Modell"
-                className={stepButtonClass}
-              >
-                <ChevronRight className="w-4 h-4" aria-hidden="true" />
-              </button>
-            </nav>
-            <p className="hidden lg:block text-sm text-neutral-400 truncate">
-              {activePattern.title}
-            </p>
-          </div>
-          <p
-            className="font-mono-math mt-1 text-[11px] sm:text-xs truncate"
-            style={{ color: activePalette.accentHex }}
-          >
-            {activePattern.formatFormula(activeValues)}
-          </p>
-        </div>
-
-        <div className="pointer-events-auto flex items-center gap-1 shrink-0">
-          <button
-            id={VIEW_MENU_TRIGGER_ID}
-            type="button"
-            onClick={toggleViewMenu}
-            aria-expanded={viewMenuOpen}
-            aria-controls="phi-view-menu"
-            aria-label="Ansicht"
-            title="Darstellung, Effekte und Kamera"
-            className={`${headerButtonClass} ${viewMenuOpen ? headerActiveClass : headerIdleClass}`}
-          >
-            <Eye className="w-4 h-4" aria-hidden="true" />
-            <span className="hidden sm:inline">Ansicht</span>
-          </button>
-          <button
-            type="button"
-            onClick={toggleInfo}
-            aria-expanded={infoOpen}
-            aria-label="Über dieses Muster"
-            title="Über dieses Muster"
-            className={`${headerButtonClass} ${infoOpen ? headerActiveClass : headerIdleClass}`}
-          >
-            <Info className="w-4 h-4" aria-hidden="true" />
-            <span className="hidden sm:inline">Info</span>
-          </button>
-        </div>
-      </header>
-
-      {viewMenuOpen && (
-        <ViewMenu
-          paletteId={paletteId}
-          wireframe={wireframe}
-          particlesVisible={particlesVisible}
-          gridVisible={gridVisible}
-          calloutsVisible={calloutsVisible}
-          autoOrbit={autoOrbit}
-          bloomConfig={bloomConfig}
-          onSelectPalette={handleSelectPalette}
-          onToggleWireframe={handleToggleWireframe}
-          onToggleParticles={handleToggleParticles}
-          onToggleGrid={handleToggleGrid}
-          onToggleCallouts={handleToggleCallouts}
-          onToggleAutoOrbit={handleToggleAutoOrbit}
-          onChangeBloomConfig={handleChangeBloomConfig}
-          onResetCamera={handleResetCamera}
-          onClose={closeViewMenu}
+      {presenting ? (
+        <Presentation
+          pattern={activePattern}
+          formula={formula}
+          palette={activePalette}
+          seconds={presentation.seconds}
+          onStep={stepPresentation}
+          onEnd={endPresentation}
         />
-      )}
+      ) : (
+        <>
+          {/* Top bar: which model (left), how it looks (right) */}
+          <header className="pointer-events-none fixed top-3 left-3 right-3 sm:top-5 sm:left-5 sm:right-5 z-20 flex items-start justify-between gap-3">
+            <div className="min-w-0 max-w-2xl">
+              <div className="flex items-center gap-3 min-w-0">
+                <h1 className="sr-only sm:not-sr-only font-display text-lg font-medium tracking-tight text-white whitespace-nowrap shrink-0">
+                  PhiRaum
+                </h1>
+                <span className="hidden sm:inline text-neutral-600" aria-hidden="true">
+                  /
+                </span>
+                <nav
+                  aria-label="Modell wechseln"
+                  className="pointer-events-auto flex items-center min-w-0 rounded-lg bg-[#0c0f16]/90 border border-white/12"
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleSelectPattern(adjacentPattern(patternId, -1))}
+                    aria-label="Vorheriges Modell"
+                    title="Vorheriges Modell"
+                    className={stepButtonClass}
+                  >
+                    <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                  <button
+                    id="phi-model-switcher"
+                    type="button"
+                    onClick={toggleModelMenu}
+                    aria-expanded={modelMenuOpen}
+                    aria-controls="phi-model-drawer"
+                    title="Modellauswahl (L)"
+                    className="inline-flex items-center gap-1.5 min-w-0 h-11 sm:h-8 px-1 text-sm font-medium text-white cursor-pointer rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40"
+                  >
+                    <span className="truncate">{activePattern.shortLabel}</span>
+                    <ChevronDown
+                      className="w-3.5 h-3.5 shrink-0"
+                      style={{ color: activePalette.accentHex }}
+                      aria-hidden="true"
+                    />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectPattern(adjacentPattern(patternId, 1))}
+                    aria-label="Nächstes Modell"
+                    title="Nächstes Modell"
+                    className={stepButtonClass}
+                  >
+                    <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </nav>
+                <p className="hidden lg:block text-sm text-neutral-400 truncate">
+                  {activePattern.title}
+                </p>
+              </div>
+              <p
+                className="font-mono-math mt-1 text-[11px] sm:text-xs truncate"
+                style={{ color: activePalette.accentHex }}
+              >
+                {formula}
+              </p>
+            </div>
 
-      {helpOpen && <ShortcutHelp onClose={() => setHelpOpen(false)} />}
+            <div className="pointer-events-auto flex items-center gap-1 shrink-0">
+              <button
+                id={SHARE_MENU_TRIGGER_ID}
+                type="button"
+                onClick={toggleShareMenu}
+                aria-expanded={shareMenuOpen}
+                aria-controls="phi-share-menu"
+                aria-label="Teilen"
+                title="Link kopieren oder Bild speichern"
+                className={`${headerButtonClass} ${shareMenuOpen ? headerActiveClass : headerIdleClass}`}
+              >
+                <Share2 className="w-4 h-4" aria-hidden="true" />
+                <span className="hidden sm:inline">Teilen</span>
+              </button>
+              <button
+                id={VIEW_MENU_TRIGGER_ID}
+                type="button"
+                onClick={toggleViewMenu}
+                aria-expanded={viewMenuOpen}
+                aria-controls="phi-view-menu"
+                aria-label="Ansicht"
+                title="Darstellung, Effekte und Kamera"
+                className={`${headerButtonClass} ${viewMenuOpen ? headerActiveClass : headerIdleClass}`}
+              >
+                <Eye className="w-4 h-4" aria-hidden="true" />
+                <span className="hidden sm:inline">Ansicht</span>
+              </button>
+              <button
+                type="button"
+                onClick={toggleInfo}
+                aria-expanded={infoOpen}
+                aria-label="Über dieses Muster"
+                title="Über dieses Muster"
+                className={`${headerButtonClass} ${infoOpen ? headerActiveClass : headerIdleClass}`}
+              >
+                <Info className="w-4 h-4" aria-hidden="true" />
+                <span className="hidden sm:inline">Info</span>
+              </button>
+            </div>
+          </header>
 
-      {/* Optional Compact Context Drawer (Closed by Default for Minimal Viewport) */}
-      {infoOpen && (
-        <aside
-          aria-label="Erläuterung zum Muster"
-          className="fixed top-[68px] right-3 sm:top-16 sm:right-5 z-30 w-[calc(100vw-24px)] max-w-xs rounded-2xl bg-[#0c0f16]/96 border border-white/12 p-4 text-left"
-        >
-          <div className="flex items-start justify-between gap-3">
-            <h2 className="font-display text-sm font-medium text-white">
-              {activePattern.title}
-            </h2>
-            <button
-              type="button"
-              onClick={() => setInfoOpen(false)}
-              aria-label="Schließen"
-              className="p-0.5 text-neutral-400 hover:text-white transition-colors cursor-pointer"
+          {viewMenuOpen && (
+            <ViewMenu
+              paletteId={paletteId}
+              wireframe={wireframe}
+              particlesVisible={particlesVisible}
+              gridVisible={gridVisible}
+              calloutsVisible={calloutsVisible}
+              autoOrbit={autoOrbit}
+              bloomConfig={bloomConfig}
+              onSelectPalette={handleSelectPalette}
+              onToggleWireframe={handleToggleWireframe}
+              onToggleParticles={handleToggleParticles}
+              onToggleGrid={handleToggleGrid}
+              onToggleCallouts={handleToggleCallouts}
+              onToggleAutoOrbit={handleToggleAutoOrbit}
+              onChangeBloomConfig={handleChangeBloomConfig}
+              onResetCamera={handleResetCamera}
+              fullscreen={fullscreen}
+              presentation={presentation}
+              onToggleFullscreen={toggleFullscreen}
+              onChangePresentation={setPresentation}
+              onStartPresentation={startPresentation}
+              onClose={closeViewMenu}
+            />
+          )}
+
+          {shareMenuOpen && (
+            <ShareMenu
+              link={`${window.location.origin}${window.location.pathname}${hash}`}
+              palette={activePalette}
+              options={imageOptions}
+              onChangeOptions={setImageOptions}
+              onSaveImage={handleSaveImage}
+              onClose={closeShareMenu}
+            />
+          )}
+
+          {helpOpen && <ShortcutHelp onClose={() => setHelpOpen(false)} />}
+
+          {/* Optional Compact Context Drawer (Closed by Default for Minimal Viewport) */}
+          {infoOpen && (
+            <aside
+              aria-label="Erläuterung zum Muster"
+              className="fixed top-[68px] right-3 sm:top-16 sm:right-5 z-30 w-[calc(100vw-24px)] max-w-xs rounded-2xl bg-[#0c0f16]/96 border border-white/12 p-4 text-left"
             >
-              <X className="w-4 h-4" aria-hidden="true" />
-            </button>
-          </div>
-          <p className="mt-1.5 text-xs leading-relaxed text-neutral-300">
-            {activePattern.natureNote}
-          </p>
-          <div className="mt-3 pt-2.5 border-t border-white/[0.08]">
-            <p className="text-[11px] text-neutral-400">
-              {activePattern.natureExamples}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={showShortcuts}
-            className="mt-2.5 inline-flex items-center gap-1.5 min-h-8 text-[11px] text-neutral-400 hover:text-white cursor-pointer rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40"
-          >
-            <Keyboard className="w-3.5 h-3.5" aria-hidden="true" />
-            Tastenkürzel (?)
-          </button>
-        </aside>
+              <div className="flex items-start justify-between gap-3">
+                <h2 className="font-display text-sm font-medium text-white">
+                  {activePattern.title}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setInfoOpen(false)}
+                  aria-label="Schließen"
+                  className="p-0.5 text-neutral-400 hover:text-white transition-colors cursor-pointer"
+                >
+                  <X className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
+              <p className="mt-1.5 text-xs leading-relaxed text-neutral-300">
+                {activePattern.natureNote}
+              </p>
+              <div className="mt-3 pt-2.5 border-t border-white/[0.08]">
+                <p className="text-[11px] text-neutral-400">
+                  {activePattern.natureExamples}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={showShortcuts}
+                className="mt-2.5 inline-flex items-center gap-1.5 min-h-8 text-[11px] text-neutral-400 hover:text-white cursor-pointer rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40"
+              >
+                <Keyboard className="w-3.5 h-3.5" aria-hidden="true" />
+                Tastenkürzel (?)
+              </button>
+            </aside>
+          )}
+
+          {/* Collapsible Left Model Selector Drawer */}
+          <ModelSidebar
+            open={modelMenuOpen}
+            activePatternId={patternId}
+            palette={activePalette}
+            onClose={() => setModelMenuOpen(false)}
+            onShowShortcuts={showShortcuts}
+            onSelectPattern={handleSelectPattern}
+          />
+
+          {/* Streamlined Bottom Per-Model Value Controls Dock */}
+          <ControlDock
+            activePattern={activePattern}
+            values={shownValues}
+            lockedKeys={micStatus === 'on' ? micInfo?.keys : undefined}
+            micSlot={
+              micInfo && (
+                <MicControls
+                  status={micStatus}
+                  error={mic.error}
+                  level={mic.live.level}
+                  frequency={mic.live.frequency}
+                  hint={micInfo.hint}
+                  palette={activePalette}
+                  onStart={handleStartMic}
+                  onStop={stopMic}
+                />
+              )
+            }
+            paletteId={paletteId}
+            playing={playing}
+            slidersMinimized={activeSlidersMinimized}
+            sidebarOpen={modelMenuOpen}
+            soundEnabled={soundEnabled}
+            soundVolume={soundVolume}
+            soundReadout={soundReadout}
+            bloomProgress={bloomProgress}
+            bloomLoop={bloomLoop}
+            bloomSpeed={bloomSpeed}
+            bookmarks={bookmarkStore[patternId] ?? []}
+            onSaveBookmark={handleSaveBookmark}
+            onLoadBookmark={handleLoadBookmark}
+            onDeleteBookmark={handleDeleteBookmark}
+            spiralVisible={spiralGuideVisible}
+            spiralSettings={spiralSettings}
+            onToggleSpiral={handleToggleSpiral}
+            onChangeSpiralSettings={setSpiralSettings}
+            onHeightChange={setDockHeight}
+            onChangeValue={handleChangeValue}
+            onApplyFourierPreset={handleApplyFourierPreset}
+            onResetValues={handleResetValues}
+            onResetPi={handleResetPi}
+            onTogglePlaying={handleTogglePlaying}
+            onToggleSlidersMinimized={toggleSlidersMinimized}
+            onToggleSound={handleToggleSound}
+            onChangeVolume={handleChangeVolume}
+            onChangeBloomProgress={handleChangeBloomProgress}
+            onReplayBloom={handleReplayBloom}
+            onToggleBloomLoop={handleToggleBloomLoop}
+            onChangeBloomSpeed={handleChangeBloomSpeed}
+          />
+        </>
       )}
-
-      {/* Collapsible Left Model Selector Drawer */}
-      <ModelSidebar
-        open={modelMenuOpen}
-        activePatternId={patternId}
-        palette={activePalette}
-        onClose={() => setModelMenuOpen(false)}
-        onShowShortcuts={showShortcuts}
-        onSelectPattern={handleSelectPattern}
-      />
-
-      {/* Streamlined Bottom Per-Model Value Controls Dock */}
-      <ControlDock
-        activePattern={activePattern}
-        values={activeValues}
-        paletteId={paletteId}
-        playing={playing}
-        slidersMinimized={activeSlidersMinimized}
-        sidebarOpen={modelMenuOpen}
-        soundEnabled={soundEnabled}
-        soundVolume={soundVolume}
-        soundReadout={soundReadout}
-        bloomProgress={bloomProgress}
-        bloomLoop={bloomLoop}
-        bloomSpeed={bloomSpeed}
-        bookmarks={bookmarkStore[patternId] ?? []}
-        onSaveBookmark={handleSaveBookmark}
-        onLoadBookmark={handleLoadBookmark}
-        onDeleteBookmark={handleDeleteBookmark}
-        spiralVisible={spiralGuideVisible}
-        spiralSettings={spiralSettings}
-        onToggleSpiral={handleToggleSpiral}
-        onChangeSpiralSettings={setSpiralSettings}
-        onHeightChange={setDockHeight}
-        onChangeValue={handleChangeValue}
-        onApplyFourierPreset={handleApplyFourierPreset}
-        onResetValues={handleResetValues}
-        onResetPi={handleResetPi}
-        onTogglePlaying={handleTogglePlaying}
-        onToggleSlidersMinimized={toggleSlidersMinimized}
-        onToggleSound={handleToggleSound}
-        onChangeVolume={handleChangeVolume}
-        onChangeBloomProgress={handleChangeBloomProgress}
-        onReplayBloom={handleReplayBloom}
-        onToggleBloomLoop={handleToggleBloomLoop}
-        onChangeBloomSpeed={handleChangeBloomSpeed}
-      />
     </div>
   );
 }

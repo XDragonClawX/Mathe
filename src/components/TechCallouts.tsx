@@ -452,6 +452,7 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
       <div
         className="pointer-events-none fixed inset-0 z-10 hidden md:block overflow-hidden"
         aria-label="Dynamische Callout-Boxen"
+        data-capture
       >
         {/* Hairline SVG Leader Lines & Anchor Reticles */}
         <svg
