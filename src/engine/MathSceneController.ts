@@ -118,6 +118,10 @@ export class MathSceneController {
   private cameraGoalPos: THREE.Vector3 | null = null;
   private cameraGoalTarget: THREE.Vector3 | null = null;
 
+  // Pixels the scene sits right of center, to stay clear of the left column
+  private viewShift = 0;
+  private viewShiftGoal = 0;
+
   private resizeObserver: ResizeObserver;
   private callbacks: SceneCallbacks;
   private handleContextLost: (e: Event) => void;
@@ -466,12 +470,27 @@ export class MathSceneController {
     this.cameraGoalTarget = new THREE.Vector3(...pDef.cameraTarget);
   }
 
+  /** Glides the scene sideways by this many pixels. */
+  public setViewShift(pixels: number): void {
+    this.viewShiftGoal = pixels;
+  }
+
+  public getViewShift(): number {
+    return this.viewShift;
+  }
+
+  private applyViewShift(pixels: number): void {
+    const width = Math.max(1, this.container.clientWidth);
+    const height = Math.max(1, this.container.clientHeight);
+    // Also updates the aspect ratio and the projection matrix
+    this.camera.setViewOffset(width, height, -pixels, 0, width, height);
+  }
+
   private handleResize(): void {
     if (this.disposed) return;
     const width = Math.max(1, this.container.clientWidth);
     const height = Math.max(1, this.container.clientHeight);
-    this.camera.aspect = width / height;
-    this.camera.updateProjectionMatrix();
+    this.applyViewShift(this.viewShift);
     this.renderer.setSize(width, height);
     if (this.composer) {
       this.composer.setPixelRatio(this.renderer.getPixelRatio());
@@ -575,6 +594,7 @@ export class MathSceneController {
   /**
    * Renders the current view once at a higher resolution.
    * `longSide` is the length of the longer image edge in pixels.
+   * The model is centered, whatever the view shift on screen.
    */
   public captureImage(longSide: number, transparent: boolean): HTMLCanvasElement {
     const size = this.renderer.getSize(new THREE.Vector2());
@@ -589,6 +609,7 @@ export class MathSceneController {
     };
 
     try {
+      this.applyViewShift(0);
       this.setRenderScale(maxSide / Math.max(size.x, size.y));
       // The glow blur has a fixed pixel radius, so keep it at screen size
       this.bloomPass?.setSize(size.x * screenRatio, size.y * screenRatio);
@@ -620,6 +641,7 @@ export class MathSceneController {
     } finally {
       hidden.forEach((obj) => (obj.visible = true));
       this.scene.background = background;
+      this.applyViewShift(this.viewShift);
       this.setRenderScale(screenRatio);
       this.drawFrame();
     }
@@ -741,6 +763,15 @@ export class MathSceneController {
         this._orbitOffset.setFromSpherical(this._orbitSpherical);
         this.camera.position.copy(this.controls.target).add(this._orbitOffset);
       }
+    }
+
+    if (this.viewShift !== this.viewShiftGoal) {
+      const next = THREE.MathUtils.damp(this.viewShift, this.viewShiftGoal, 9, delta);
+      this.viewShift =
+        this.prefersReducedMotion || Math.abs(next - this.viewShiftGoal) < 0.5
+          ? this.viewShiftGoal
+          : next;
+      this.applyViewShift(this.viewShift);
     }
 
     this.controls.update();

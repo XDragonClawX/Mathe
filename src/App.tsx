@@ -9,7 +9,6 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Eye,
   Info,
   Keyboard,
   Share2,
@@ -17,7 +16,6 @@ import {
 } from 'lucide-react';
 import { AmbientSynth } from './audio/AmbientSynth';
 import { micModel } from './audio/micMapping';
-import { ControlDock } from './components/ControlDock';
 import { FibonacciGrowthChart } from './components/FibonacciGrowthChart';
 import { GoldenSpiralOverlay } from './components/GoldenSpiralOverlay';
 import { MicControls } from './components/MicControls';
@@ -38,7 +36,9 @@ import {
   SpiralSettings,
 } from './components/SpiralControls';
 import { TechCallouts, TechCalloutsHandle } from './components/TechCallouts';
-import { VIEW_MENU_TRIGGER_ID, ViewMenu } from './components/ViewMenu';
+import { ValuesPanel } from './components/ValuesPanel';
+import { ViewBar } from './components/ViewBar';
+import { LookMenu, ShowMenu, ViewMenu } from './components/ViewMenu';
 import {
   BloomConfig,
   DEFAULT_BLOOM_CONFIG,
@@ -85,6 +85,13 @@ import {
 
 const DEFAULT_PATTERN: PatternId = 'fibonacci';
 
+/** Tailwind's sm breakpoint: below it menus are sheets, above it columns */
+const PHONE_MAX = 640;
+/** From this width on the values sit in a left column */
+const COLUMN_MIN = 480;
+
+type MenuId = 'share' | 'info' | 'view' | 'look' | 'show';
+
 /** Model, slider values and color from the URL, or the start model. */
 function readSharedView(): SharedView {
   return (
@@ -115,11 +122,12 @@ export default function App() {
   const [patternId, setPatternId] = useState<PatternId>(initialView.patternId);
   const patternIdRef = useRef<PatternId>(patternId);
   patternIdRef.current = patternId;
-  // Phones start with the sliders folded away so the model stays visible
-  const [startMinimized] = useState(
-    () => window.matchMedia('(max-width: 639px)').matches
+  // Phones start with the values folded away so the model stays visible
+  const [valuesOpen, setValuesOpen] = useState(
+    () => window.innerWidth >= COLUMN_MIN
   );
-  const [dockHeight, setDockHeight] = useState(46);
+  const [viewShift, setViewShift] = useState(0);
+  const [dockHeight, setDockHeight] = useState(58);
   const [spiralSettings, setSpiralSettings] = useState<SpiralSettings>(
     DEFAULT_SPIRAL_SETTINGS
   );
@@ -141,14 +149,10 @@ export default function App() {
   const [wireframe, setWireframe] = useState<boolean>(false);
   const [autoOrbit, setAutoOrbit] = useState<boolean>(true);
   const [modelMenuOpen, setModelMenuOpen] = useState<boolean>(false);
-  const [minimizedByPattern, setMinimizedByPattern] = useState<
-    Partial<Record<PatternId, boolean>>
-  >({});
   const [bloomConfig, setBloomConfig] = useState<BloomConfig>({
     ...DEFAULT_BLOOM_CONFIG,
   });
-  const [viewMenuOpen, setViewMenuOpen] = useState<boolean>(false);
-  const [shareMenuOpen, setShareMenuOpen] = useState<boolean>(false);
+  const [openMenu, setOpenMenu] = useState<MenuId | null>(null);
   const [imageOptions, setImageOptions] = useState<ImageOptions>({
     longSide: 3840,
     transparent: false,
@@ -165,7 +169,6 @@ export default function App() {
   const [bookmarkStore, setBookmarkStore] = useState<BookmarkStore>(() =>
     loadBookmarks()
   );
-  const [infoOpen, setInfoOpen] = useState<boolean>(false);
   const [contextLost, setContextLost] = useState<boolean>(false);
   const [webglError, setWebglError] = useState<boolean>(false);
 
@@ -187,8 +190,7 @@ export default function App() {
   const activeValues = allValues[patternId];
   const activePalette = PALETTES[paletteId];
   const activeCallouts = PATTERN_CALLOUTS[patternId];
-  const activeSlidersMinimized =
-    minimizedByPattern[patternId] ?? startMinimized;
+  const leftColumnOpen = !presenting && (valuesOpen || modelMenuOpen);
   const spiralShown = spiralGuideVisible && supportsSpiralGuide(patternId);
 
   const mic = useMicrophone(patternId, allValuesRef, controllerRef);
@@ -280,6 +282,22 @@ export default function App() {
     );
   }, [activeCallouts, activeValues]);
 
+  // Center the model in the space next to the left column
+  useEffect(() => {
+    const update = () => {
+      const width = window.innerWidth;
+      const shift =
+        leftColumnOpen && width >= COLUMN_MIN
+          ? Math.round(Math.min(146, width * 0.114))
+          : 0;
+      setViewShift(shift);
+      controllerRef.current?.setViewShift(shift);
+    };
+    update();
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, [leftColumnOpen]);
+
   const handleToggleSound = useCallback(() => {
     const target = !soundEnabled;
     // The microphone would hear the app itself
@@ -300,52 +318,28 @@ export default function App() {
     synthRef.current?.setVolume(volume);
   }, []);
 
-  const toggleSlidersMinimized = useCallback(() => {
-    setMinimizedByPattern((prev) => ({
-      ...prev,
-      [patternId]: !(prev[patternId] ?? startMinimized),
-    }));
-  }, [patternId, startMinimized]);
+  const closeMenu = useCallback(() => setOpenMenu(null), []);
 
-  // Below lg the drawer and the right-hand panels would cover each other
+  const toggleValues = useCallback(() => {
+    // The model list covers the values, so bring them back first
+    setValuesOpen((prev) => modelMenuOpen || !prev);
+    setModelMenuOpen(false);
+  }, [modelMenuOpen]);
+
   const toggleModelMenu = useCallback(() => {
     setModelMenuOpen((prev) => !prev);
-    if (window.innerWidth < 1024) {
-      setViewMenuOpen(false);
-      setShareMenuOpen(false);
-      setInfoOpen(false);
-    }
+    setOpenMenu(null);
   }, []);
 
-  const toggleViewMenu = useCallback(() => {
-    setViewMenuOpen((prev) => !prev);
-    setShareMenuOpen(false);
-    setInfoOpen(false);
-    if (window.innerWidth < 1024) setModelMenuOpen(false);
-  }, []);
-
-  const toggleShareMenu = useCallback(() => {
-    setShareMenuOpen((prev) => !prev);
-    setViewMenuOpen(false);
-    setInfoOpen(false);
-    if (window.innerWidth < 1024) setModelMenuOpen(false);
-  }, []);
-
-  const toggleInfo = useCallback(() => {
-    setInfoOpen((prev) => !prev);
-    setViewMenuOpen(false);
-    setShareMenuOpen(false);
-    if (window.innerWidth < 1024) setModelMenuOpen(false);
+  const toggleMenu = useCallback((id: MenuId) => {
+    setOpenMenu((prev) => (prev === id ? null : id));
+    if (window.innerWidth < PHONE_MAX) setModelMenuOpen(false);
   }, []);
 
   const showShortcuts = useCallback(() => {
-    setViewMenuOpen(false);
-    setInfoOpen(false);
+    setOpenMenu(null);
     setHelpOpen(true);
   }, []);
-
-  const closeViewMenu = useCallback(() => setViewMenuOpen(false), []);
-  const closeShareMenu = useCallback(() => setShareMenuOpen(false), []);
 
   const cancelTween = useCallback(() => {
     if (tweenFrameRef.current !== null) {
@@ -596,10 +590,11 @@ export default function App() {
     const overlays = labels ? snapshotOverlays() : [];
     const image = controller.captureImage(longSide, transparent);
     if (labels) {
-      overlays.push(
-        captionPainter(activePattern.title, formula, activePalette.accentHex)
-      );
-      await paintOverlays(image, overlays);
+      // The image centers the model, the labels follow
+      await paintOverlays(image, overlays, -controller.getViewShift());
+      await paintOverlays(image, [
+        captionPainter(activePattern.title, formula, activePalette.accentHex),
+      ]);
     }
     await downloadCanvas(image, imageFileName(activePattern, shownValues));
   };
@@ -633,9 +628,7 @@ export default function App() {
 
   const startPresentation = useCallback(() => {
     setModelMenuOpen(false);
-    setViewMenuOpen(false);
-    setShareMenuOpen(false);
-    setInfoOpen(false);
+    setOpenMenu(null);
     setPresenting(true);
     const group = MODEL_CATEGORIES.find((c) => c.label === presentation.group);
     if (group && !group.ids.includes(patternIdRef.current)) stepPresentation(1);
@@ -701,6 +694,12 @@ export default function App() {
     controllerRef.current?.setBloomConfig(next);
   }, []);
 
+  const handleToggleGlow = useCallback(
+    () =>
+      handleChangeBloomConfig({ ...bloomConfig, enabled: !bloomConfig.enabled }),
+    [bloomConfig, handleChangeBloomConfig]
+  );
+
   const handleToggleAutoOrbit = useCallback(() => {
     setAutoOrbit((prev) => {
       const next = !prev;
@@ -737,7 +736,7 @@ export default function App() {
         e.preventDefault();
         handleTogglePlaying();
       } else if (e.key === 'Escape') {
-        setInfoOpen(false);
+        setOpenMenu(null);
         setModelMenuOpen(false);
         if (presenting) endPresentation();
       } else if (presenting && e.key === 'ArrowRight') {
@@ -752,17 +751,13 @@ export default function App() {
       } else {
         const actions: Record<string, () => void> = {
           l: toggleModelMenu,
-          h: toggleSlidersMinimized,
+          h: toggleValues,
           c: handleToggleCallouts,
           g: () => {
             if (supportsSpiralGuide(patternId)) handleToggleSpiral();
           },
           w: handleToggleWireframe,
-          b: () =>
-            handleChangeBloomConfig({
-              ...bloomConfig,
-              enabled: !bloomConfig.enabled,
-            }),
+          b: handleToggleGlow,
           p: handleToggleParticles,
           o: handleToggleAutoOrbit,
           r: handleResetCamera,
@@ -776,7 +771,6 @@ export default function App() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
-    bloomConfig,
     helpOpen,
     patternId,
     presenting,
@@ -784,10 +778,10 @@ export default function App() {
     startPresentation,
     stepPresentation,
     toggleFullscreen,
-    handleChangeBloomConfig,
     handleResetCamera,
     handleToggleAutoOrbit,
     handleToggleCallouts,
+    handleToggleGlow,
     handleToggleParticles,
     handleTogglePlaying,
     handleToggleSound,
@@ -795,7 +789,7 @@ export default function App() {
     handleToggleWireframe,
     showShortcuts,
     toggleModelMenu,
-    toggleSlidersMinimized,
+    toggleValues,
   ]);
 
   const handleChangeBloomProgress = useCallback((progress: number) => {
@@ -851,7 +845,7 @@ export default function App() {
         }}
         palette={activePalette}
         visible={calloutsVisible && !webglError && !contextLost}
-        sidebarOpen={modelMenuOpen}
+        sidebarOpen={leftColumnOpen}
         dockHeight={dockHeight}
         hasRightChart={
           !presenting && (patternId === 'fibonacci' || patternId === 'pi')
@@ -866,6 +860,7 @@ export default function App() {
         visible={spiralShown && !webglError && !contextLost}
         palette={activePalette}
         dockHeight={dockHeight}
+        shiftX={viewShift}
         settings={spiralSettings}
       />
 
@@ -918,7 +913,7 @@ export default function App() {
         />
       ) : (
         <>
-          {/* Top bar: which model (left), how it looks (right) */}
+          {/* Top bar: which model (left), share and explanation (right) */}
           <header className="pointer-events-none fixed top-3 left-3 right-3 sm:top-5 sm:left-5 sm:right-5 z-20 flex items-start justify-between gap-3">
             <div className="min-w-0 max-w-2xl">
               <div className="flex items-center gap-3 min-w-0">
@@ -983,36 +978,23 @@ export default function App() {
               <button
                 id={SHARE_MENU_TRIGGER_ID}
                 type="button"
-                onClick={toggleShareMenu}
-                aria-expanded={shareMenuOpen}
+                onClick={() => toggleMenu('share')}
+                aria-expanded={openMenu === 'share'}
                 aria-controls="phi-share-menu"
                 aria-label="Teilen"
                 title="Link kopieren oder Bild speichern"
-                className={`${headerButtonClass} ${shareMenuOpen ? headerActiveClass : headerIdleClass}`}
+                className={`${headerButtonClass} ${openMenu === 'share' ? headerActiveClass : headerIdleClass}`}
               >
                 <Share2 className="w-4 h-4" aria-hidden="true" />
                 <span className="hidden sm:inline">Teilen</span>
               </button>
               <button
-                id={VIEW_MENU_TRIGGER_ID}
                 type="button"
-                onClick={toggleViewMenu}
-                aria-expanded={viewMenuOpen}
-                aria-controls="phi-view-menu"
-                aria-label="Ansicht"
-                title="Darstellung, Effekte und Kamera"
-                className={`${headerButtonClass} ${viewMenuOpen ? headerActiveClass : headerIdleClass}`}
-              >
-                <Eye className="w-4 h-4" aria-hidden="true" />
-                <span className="hidden sm:inline">Ansicht</span>
-              </button>
-              <button
-                type="button"
-                onClick={toggleInfo}
-                aria-expanded={infoOpen}
+                onClick={() => toggleMenu('info')}
+                aria-expanded={openMenu === 'info'}
                 aria-label="Über dieses Muster"
                 title="Über dieses Muster"
-                className={`${headerButtonClass} ${infoOpen ? headerActiveClass : headerIdleClass}`}
+                className={`${headerButtonClass} ${openMenu === 'info' ? headerActiveClass : headerIdleClass}`}
               >
                 <Info className="w-4 h-4" aria-hidden="true" />
                 <span className="hidden sm:inline">Info</span>
@@ -1020,7 +1002,7 @@ export default function App() {
             </div>
           </header>
 
-          {viewMenuOpen && (
+          {openMenu === 'view' && (
             <ViewMenu
               paletteId={paletteId}
               wireframe={wireframe}
@@ -1042,25 +1024,44 @@ export default function App() {
               onToggleFullscreen={toggleFullscreen}
               onChangePresentation={setPresentation}
               onStartPresentation={startPresentation}
-              onClose={closeViewMenu}
+              onClose={closeMenu}
             />
           )}
 
-          {shareMenuOpen && (
+          {openMenu === 'look' && (
+            <LookMenu
+              paletteId={paletteId}
+              bloomConfig={bloomConfig}
+              onSelectPalette={handleSelectPalette}
+              onChangeBloomConfig={handleChangeBloomConfig}
+              onClose={closeMenu}
+            />
+          )}
+
+          {openMenu === 'show' && (
+            <ShowMenu
+              presentation={presentation}
+              onChangePresentation={setPresentation}
+              onStartPresentation={startPresentation}
+              onClose={closeMenu}
+            />
+          )}
+
+          {openMenu === 'share' && (
             <ShareMenu
               link={`${window.location.origin}${window.location.pathname}${hash}`}
               palette={activePalette}
               options={imageOptions}
               onChangeOptions={setImageOptions}
               onSaveImage={handleSaveImage}
-              onClose={closeShareMenu}
+              onClose={closeMenu}
             />
           )}
 
           {helpOpen && <ShortcutHelp onClose={() => setHelpOpen(false)} />}
 
           {/* Optional Compact Context Drawer (Closed by Default for Minimal Viewport) */}
-          {infoOpen && (
+          {openMenu === 'info' && (
             <aside
               aria-label="Erläuterung zum Muster"
               className="fixed top-[68px] right-3 sm:top-16 sm:right-5 z-30 w-[calc(100vw-24px)] max-w-xs rounded-2xl bg-[#0c0f16]/96 border border-white/12 p-4 text-left"
@@ -1071,7 +1072,7 @@ export default function App() {
                 </h2>
                 <button
                   type="button"
-                  onClick={() => setInfoOpen(false)}
+                  onClick={closeMenu}
                   aria-label="Schließen"
                   className="p-0.5 text-neutral-400 hover:text-white transition-colors cursor-pointer"
                 >
@@ -1097,7 +1098,7 @@ export default function App() {
             </aside>
           )}
 
-          {/* Collapsible Left Model Selector Drawer */}
+          {/* Left column: model list, otherwise the values of the model */}
           <ModelSidebar
             open={modelMenuOpen}
             activePatternId={patternId}
@@ -1107,8 +1108,7 @@ export default function App() {
             onSelectPattern={handleSelectPattern}
           />
 
-          {/* Streamlined Bottom Per-Model Value Controls Dock */}
-          <ControlDock
+          <ValuesPanel
             activePattern={activePattern}
             values={shownValues}
             lockedKeys={micStatus === 'on' ? micInfo?.keys : undefined}
@@ -1127,9 +1127,8 @@ export default function App() {
               )
             }
             paletteId={paletteId}
-            playing={playing}
-            slidersMinimized={activeSlidersMinimized}
-            sidebarOpen={modelMenuOpen}
+            open={valuesOpen}
+            hidden={modelMenuOpen}
             soundEnabled={soundEnabled}
             soundVolume={soundVolume}
             soundReadout={soundReadout}
@@ -1144,19 +1143,48 @@ export default function App() {
             spiralSettings={spiralSettings}
             onToggleSpiral={handleToggleSpiral}
             onChangeSpiralSettings={setSpiralSettings}
-            onHeightChange={setDockHeight}
             onChangeValue={handleChangeValue}
             onApplyFourierPreset={handleApplyFourierPreset}
             onResetValues={handleResetValues}
             onResetPi={handleResetPi}
-            onTogglePlaying={handleTogglePlaying}
-            onToggleSlidersMinimized={toggleSlidersMinimized}
-            onToggleSound={handleToggleSound}
+            onToggleOpen={toggleValues}
             onChangeVolume={handleChangeVolume}
             onChangeBloomProgress={handleChangeBloomProgress}
             onReplayBloom={handleReplayBloom}
             onToggleBloomLoop={handleToggleBloomLoop}
             onChangeBloomSpeed={handleChangeBloomSpeed}
+          />
+
+          <ViewBar
+            palette={activePalette}
+            playing={playing}
+            soundEnabled={soundEnabled}
+            glow={bloomConfig.enabled}
+            wireframe={wireframe}
+            particlesVisible={particlesVisible}
+            gridVisible={gridVisible}
+            calloutsVisible={calloutsVisible}
+            autoOrbit={autoOrbit}
+            fullscreen={fullscreen}
+            valuesOpen={valuesOpen}
+            viewMenuOpen={openMenu === 'view'}
+            lookMenuOpen={openMenu === 'look'}
+            showMenuOpen={openMenu === 'show'}
+            onTogglePlaying={handleTogglePlaying}
+            onToggleSound={handleToggleSound}
+            onToggleGlow={handleToggleGlow}
+            onToggleWireframe={handleToggleWireframe}
+            onToggleParticles={handleToggleParticles}
+            onToggleGrid={handleToggleGrid}
+            onToggleCallouts={handleToggleCallouts}
+            onToggleAutoOrbit={handleToggleAutoOrbit}
+            onResetCamera={handleResetCamera}
+            onToggleFullscreen={toggleFullscreen}
+            onToggleValues={toggleValues}
+            onToggleViewMenu={() => toggleMenu('view')}
+            onToggleLookMenu={() => toggleMenu('look')}
+            onToggleShowMenu={() => toggleMenu('show')}
+            onHeightChange={setDockHeight}
           />
         </>
       )}

@@ -52,9 +52,8 @@ export const ModelSidebar: React.FC<ModelSidebarProps> = ({
 
   const handleChoose = (id: PatternId) => {
     onSelectPattern(id);
-    if (window.innerWidth < 1024) {
-      onClose();
-    }
+    // The values of the chosen model take over the column
+    onClose();
   };
 
   const normalizedQuery = query.trim().toLowerCase();
@@ -99,7 +98,7 @@ export const ModelSidebar: React.FC<ModelSidebarProps> = ({
         id="phi-model-drawer"
         aria-label="Modellauswahl"
         inert={!open}
-        className={`fixed z-40 flex flex-col bg-[#0b0e15]/97 border border-white/12 transition-all duration-200 ease-out inset-x-0 bottom-0 max-h-[75dvh] rounded-t-2xl sm:inset-x-auto sm:left-4 sm:top-[84px] sm:bottom-5 sm:max-h-none sm:w-[264px] sm:rounded-2xl ${
+        className={`fixed z-40 flex flex-col bg-[#0b0e15]/97 border border-white/12 transition-all duration-200 ease-out inset-x-0 bottom-0 max-h-[75dvh] rounded-t-2xl sm:inset-x-auto sm:left-5 sm:top-[84px] sm:bottom-[calc(var(--dock-h)+28px)] sm:max-h-none sm:w-[272px] sm:rounded-2xl ${
           open
             ? 'translate-x-0 translate-y-0 opacity-100 pointer-events-auto'
             : 'translate-y-6 sm:translate-y-0 sm:-translate-x-6 opacity-0 pointer-events-none'

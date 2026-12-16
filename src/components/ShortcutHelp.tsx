@@ -4,9 +4,9 @@ import { X } from 'lucide-react';
 const SHORTCUTS: Array<[string, string]> = [
   ['Leertaste', 'Animation pausieren oder starten'],
   ['L', 'Modellauswahl'],
-  ['H', 'Regler ein- oder ausklappen'],
-  ['R', 'Ansicht zurücksetzen'],
-  ['O', 'Auto-Orbit'],
+  ['H', 'Werte ein- oder ausblenden'],
+  ['R', 'Kamera zentrieren'],
+  ['O', 'Modell drehen'],
   ['W', 'Drahtgitter'],
   ['P', 'Partikel'],
   ['C', 'Callouts'],

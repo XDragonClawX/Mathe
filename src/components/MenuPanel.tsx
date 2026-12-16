@@ -1,4 +1,10 @@
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { X } from 'lucide-react';
 import { PaletteConfig } from '../patterns/types';
 
@@ -69,20 +75,39 @@ interface MenuPanelProps {
   title: string;
   /** Button that opened the menu and gets the focus back */
   triggerId: string;
+  /** Below the header buttons or above the bottom bar (from sm up) */
+  placement?: 'header' | 'toolbar';
   onClose: () => void;
   children: React.ReactNode;
 }
 
-/** Shell of the top-right menus: popover on desktop, bottom sheet on phones. */
+const PANEL_WIDTH = 300;
+
+/** Shell of all menus: popover on desktop, bottom sheet on phones. */
 export const MenuPanel: React.FC<MenuPanelProps> = ({
   id,
   title,
   triggerId,
+  placement = 'header',
   onClose,
   children,
 }) => {
   const panelRef = useRef<HTMLElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  const [left, setLeft] = useState<number>();
+  useLayoutEffect(() => {
+    if (placement !== 'toolbar') return;
+    const place = () => {
+      const rect = document.getElementById(triggerId)?.getBoundingClientRect();
+      if (!rect) return;
+      const centered = rect.left + rect.width / 2 - PANEL_WIDTH / 2;
+      setLeft(Math.max(12, Math.min(window.innerWidth - PANEL_WIDTH - 12, centered)));
+    };
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
+  }, [placement, triggerId]);
 
   // Return focus to the trigger if it was inside the menu
   const close = useCallback(() => {
@@ -126,7 +151,12 @@ export const MenuPanel: React.FC<MenuPanelProps> = ({
         ref={panelRef}
         id={id}
         aria-label={title}
-        className="fixed z-40 overflow-y-auto bg-[#0b0e15]/97 border border-white/12 p-3 inset-x-0 bottom-0 max-h-[75dvh] rounded-t-2xl sm:inset-x-auto sm:bottom-auto sm:right-5 sm:top-16 sm:w-[300px] sm:max-h-[calc(100dvh-84px)] sm:rounded-2xl"
+        className={`fixed z-40 overflow-y-auto bg-[#0b0e15]/97 border border-white/12 p-3 inset-x-0 bottom-0 max-h-[75dvh] rounded-t-2xl sm:rounded-2xl sm:w-[300px] ${
+          placement === 'toolbar'
+            ? 'sm:right-auto sm:bottom-[calc(var(--dock-h)+24px)] sm:max-h-[calc(100dvh-var(--dock-h)-40px)]'
+            : 'sm:left-auto sm:bottom-auto sm:right-5 sm:top-16 sm:max-h-[calc(100dvh-84px)]'
+        }`}
+        style={{ left }}
       >
         <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/[0.08]">
           <h2 className="px-2 font-display text-sm font-medium text-white">

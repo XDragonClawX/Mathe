@@ -28,9 +28,9 @@ interface TechCalloutsProps {
   values: Record<string, number>;
   palette: PaletteConfig;
   visible: boolean;
-  /** Safe-zone awareness for open left model drawer */
+  /** Whether the left column (values or model list) is open */
   sidebarOpen?: boolean;
-  /** Current ControlDock height in px, for the lower safe-zone bound */
+  /** Current bottom bar height in px, for the lower safe-zone bound */
   dockHeight?: number;
   /** Safe-zone awareness for bottom-right live chart (Fibonacci / Pi) */
   hasRightChart?: boolean;
@@ -176,7 +176,7 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
         const bw = boxEl?.offsetWidth || BASE_BOX_W;
         const bh = boxEl?.offsetHeight || 68;
         const { sidebarOpen: sb, dockHeight: dh } = layoutRef.current;
-        const minX = sb ? 292 : 16;
+        const minX = sb ? 308 : 16;
         const maxX = Math.max(minX, w - bw - 16);
         const minY = 86;
         const maxY = Math.max(minY, h - bh - (dh + 30));
@@ -223,7 +223,7 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
         const hasFocus = hovered !== null || expanded !== null;
 
         // Safe floating zone bounds keeping clear of header, left drawer, dock & right chart
-        const minX = sb ? 296 : 22;
+        const minX = sb ? 308 : 22;
         const maxX = w - 22;
         const minY = 86;
         const maxY = h - (dh + 36);

@@ -147,11 +147,12 @@ export function captionPainter(
 /** Paints overlays given in page pixels onto the larger export canvas. */
 export async function paintOverlays(
   canvas: HTMLCanvasElement,
-  painters: Painter[]
+  painters: Painter[],
+  offsetX = 0
 ): Promise<void> {
   const ctx = canvas.getContext('2d')!;
   const scale = canvas.width / window.innerWidth;
-  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  ctx.setTransform(scale, 0, 0, scale, offsetX * scale, 0);
   for (const paint of painters) await paint(ctx);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }

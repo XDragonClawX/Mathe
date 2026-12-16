@@ -5,8 +5,10 @@ import { SpiralSettings } from './SpiralControls';
 export interface GoldenSpiralOverlayProps {
   visible: boolean;
   palette: PaletteConfig;
-  /** Current height of the control dock in px, so the guide stays above it */
+  /** Current height of the bottom bar in px, so the guide stays above it */
   dockHeight: number;
+  /** Horizontal shift of the 3D view in px, so the guide stays on the model */
+  shiftX: number;
   settings: SpiralSettings;
 }
 
@@ -176,6 +178,7 @@ export function GoldenSpiralOverlay({
   visible,
   palette,
   dockHeight,
+  shiftX,
   settings,
 }: GoldenSpiralOverlayProps) {
   const [viewport, setViewport] = useState<{ w: number; h: number }>(() => ({
@@ -228,12 +231,12 @@ export function GoldenSpiralOverlay({
   if (!visible) return null;
 
   const { w, h } = viewport;
-  const cx = w * 0.5;
+  const cx = w * 0.5 + shiftX;
   // Center the guide in the free area between header and dock
   const cy = (64 + h - dockHeight - 16) / 2;
 
   // Base unit size H in viewport pixels such that golden rect φ·H × H fits comfortably
-  const availW = Math.max(220, w - 120);
+  const availW = Math.max(220, w - 120 - 2 * shiftX);
   const availH = Math.max(180, h - dockHeight - 130);
   const baseH = Math.min(availH, availW / PHI);
   const pxScale = baseH * (scalePct / 100);

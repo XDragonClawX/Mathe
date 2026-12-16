@@ -54,8 +54,8 @@ export const SpiralControls: React.FC<SpiralControlsProps> = ({
     min: number,
     max: number
   ) => (
-    <label className="inline-flex items-center gap-1.5 text-[11px] text-neutral-400 whitespace-nowrap">
-      <span>{label}</span>
+    <label className="w-full flex items-center gap-2.5 text-[11px] text-neutral-400 whitespace-nowrap">
+      <span className="w-14 shrink-0">{label}</span>
       <input
         type="range"
         min={min}
@@ -64,7 +64,7 @@ export const SpiralControls: React.FC<SpiralControlsProps> = ({
         value={settings[key]}
         onChange={(e) => update({ [key]: Number(e.target.value) })}
         aria-label={`${label} der Goldenen Spirale`}
-        className="phi-slider w-20"
+        className="phi-slider flex-1 min-w-0"
         style={
           {
             '--slider-accent': palette.accentHex,
