@@ -1,7 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Box, Compass, Crosshair, Grid3x3, Info, Orbit, RotateCw, Sun, X } from 'lucide-react';
+import {
+  CSSProperties,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  Info,
+  Keyboard,
+  X,
+} from 'lucide-react';
 import { AmbientSynth } from './audio/AmbientSynth';
-import { BloomPanel } from './components/BloomPanel';
 import { ControlDock } from './components/ControlDock';
 import { FibonacciGrowthChart } from './components/FibonacciGrowthChart';
 import { GoldenSpiralOverlay } from './components/GoldenSpiralOverlay';
@@ -10,7 +23,13 @@ import {
   PiConvergenceChart,
   PiHistoryPoint,
 } from './components/PiConvergenceChart';
+import { ShortcutHelp } from './components/ShortcutHelp';
+import {
+  DEFAULT_SPIRAL_SETTINGS,
+  SpiralSettings,
+} from './components/SpiralControls';
 import { TechCallouts, TechCalloutsHandle } from './components/TechCallouts';
+import { VIEW_MENU_TRIGGER_ID, ViewMenu } from './components/ViewMenu';
 import {
   BloomConfig,
   DEFAULT_BLOOM_CONFIG,
@@ -18,6 +37,7 @@ import {
 } from './engine/MathSceneController';
 import { PiStats } from './engine/patternBuilders';
 import { PATTERN_CALLOUTS } from './patterns/callouts';
+import { adjacentPattern, supportsSpiralGuide } from './patterns/categories';
 import {
   AllPatternValues,
   createDefaultValues,
@@ -35,6 +55,24 @@ import {
   saveBookmarks,
 } from './utils/bookmarks';
 
+const DEFAULT_PATTERN: PatternId = 'fibonacci';
+
+/** Model named in the URL (#/lorenz), if it exists. */
+function readHashPattern(): PatternId | null {
+  const id = window.location.hash.replace(/^#\/?/, '');
+  return Object.prototype.hasOwnProperty.call(PATTERN_MAP, id)
+    ? (id as PatternId)
+    : null;
+}
+
+const headerButtonClass =
+  'inline-flex items-center justify-center gap-1.5 h-11 min-w-11 sm:h-8 sm:min-w-8 px-2.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/40';
+const headerIdleClass =
+  'bg-[#0c0f16]/85 border-white/10 text-neutral-300 hover:text-white hover:border-white/20';
+const headerActiveClass = 'bg-[#171b25] border-white/25 text-white';
+const stepButtonClass =
+  'inline-flex items-center justify-center w-11 h-11 sm:w-7 sm:h-8 shrink-0 text-neutral-400 hover:text-white cursor-pointer rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40';
+
 export default function App() {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const controllerRef = useRef<MathSceneController | null>(null);
@@ -42,7 +80,21 @@ export default function App() {
   const calloutsRef = useRef<TechCalloutsHandle | null>(null);
   const tweenFrameRef = useRef<number | null>(null);
 
-  const [patternId, setPatternId] = useState<PatternId>('fibonacci');
+  const [initialPattern] = useState<PatternId>(
+    () => readHashPattern() ?? DEFAULT_PATTERN
+  );
+  const [patternId, setPatternId] = useState<PatternId>(initialPattern);
+  const patternIdRef = useRef<PatternId>(patternId);
+  patternIdRef.current = patternId;
+  // Phones start with the sliders folded away so the model stays visible
+  const [startMinimized] = useState(
+    () => window.matchMedia('(max-width: 639px)').matches
+  );
+  const [dockHeight, setDockHeight] = useState(46);
+  const [spiralSettings, setSpiralSettings] = useState<SpiralSettings>(
+    DEFAULT_SPIRAL_SETTINGS
+  );
+  const [helpOpen, setHelpOpen] = useState(false);
   const [allValues, setAllValues] = useState<AllPatternValues>(() =>
     createDefaultValues()
   );
@@ -63,7 +115,7 @@ export default function App() {
   const [bloomConfig, setBloomConfig] = useState<BloomConfig>({
     ...DEFAULT_BLOOM_CONFIG,
   });
-  const [bloomPanelOpen, setBloomPanelOpen] = useState<boolean>(false);
+  const [viewMenuOpen, setViewMenuOpen] = useState<boolean>(false);
   const [bookmarkStore, setBookmarkStore] = useState<BookmarkStore>(() =>
     loadBookmarks()
   );
@@ -89,15 +141,17 @@ export default function App() {
   const activeValues = allValues[patternId];
   const activePalette = PALETTES[paletteId];
   const activeCallouts = PATTERN_CALLOUTS[patternId];
-  const activeSlidersMinimized = Boolean(minimizedByPattern[patternId]);
+  const activeSlidersMinimized =
+    minimizedByPattern[patternId] ?? startMinimized;
+  const spiralShown = spiralGuideVisible && supportsSpiralGuide(patternId);
 
   // Mount Three.js controller & lazy Web Audio synthesizer once
   useEffect(() => {
     const defaults = createDefaultValues();
     const synth = new AmbientSynth(
       {
-        patternId: 'fibonacci',
-        values: defaults.fibonacci,
+        patternId: initialPattern,
+        values: defaults[initialPattern],
         paletteId: 'amber',
         playing: true,
       },
@@ -110,8 +164,8 @@ export default function App() {
       try {
         const ctrl = new MathSceneController(
           container,
-          'fibonacci',
-          defaults.fibonacci,
+          initialPattern,
+          defaults[initialPattern],
           'amber',
           true,
           {
@@ -141,7 +195,9 @@ export default function App() {
           }
         );
         ctrl.setCalloutAnchors(
-          PATTERN_CALLOUTS.fibonacci.map((c) => c.anchor(defaults.fibonacci))
+          PATTERN_CALLOUTS[initialPattern].map((c) =>
+            c.anchor(defaults[initialPattern])
+          )
         );
         controllerRef.current = ctrl;
       } catch {
@@ -159,7 +215,7 @@ export default function App() {
       synthRef.current?.dispose();
       synthRef.current = null;
     };
-  }, []);
+  }, [initialPattern]);
 
   // Keep 3D callout anchor world coordinates synced with pattern & parameter changes
   useEffect(() => {
@@ -181,69 +237,41 @@ export default function App() {
     synthRef.current?.setVolume(volume);
   }, []);
 
-  // Keyboard shortcuts: Space = Play/Pause, L = Models drawer, H = Values minimize, R = Reset Camera, M = Sound toggle
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
-        return;
-      }
-      if (e.code === 'Space') {
-        e.preventDefault();
-        setPlaying((prev) => {
-          const next = !prev;
-          controllerRef.current?.setPlaying(next);
-          synthRef.current?.updateState({ playing: next });
-          return next;
-        });
-      } else if (e.key === 'l' || e.key === 'L') {
-        setModelMenuOpen((prev) => !prev);
-      } else if (e.key === 'h' || e.key === 'H') {
-        setMinimizedByPattern((prev) => ({
-          ...prev,
-          [patternId]: !prev[patternId],
-        }));
-      } else if (e.key === 'c' || e.key === 'C') {
-        setCalloutsVisible((prev) => !prev);
-      } else if (e.key === 'g' || e.key === 'G') {
-        setSpiralGuideVisible((prev) => !prev);
-      } else if (e.key === 'w' || e.key === 'W') {
-        setWireframe((prev) => {
-          const next = !prev;
-          controllerRef.current?.setWireframe(next);
-          return next;
-        });
-      } else if (e.key === 'b' || e.key === 'B') {
-        setBloomConfig((prev) => {
-          const next = { ...prev, enabled: !prev.enabled };
-          controllerRef.current?.setBloomConfig(next);
-          return next;
-        });
-      } else if (e.key === 'p' || e.key === 'P') {
-        setParticlesVisible((prev) => {
-          const next = !prev;
-          controllerRef.current?.setParticlesVisible(next);
-          return next;
-        });
-      } else if (e.key === 'o' || e.key === 'O') {
-        setAutoOrbit((prev) => {
-          const next = !prev;
-          controllerRef.current?.setAutoOrbit(next);
-          return next;
-        });
-      } else if (e.key === 'r' || e.key === 'R') {
-        controllerRef.current?.resetCamera();
-      } else if (e.key === 'm' || e.key === 'M') {
-        handleToggleSound();
-      } else if (e.key === 'Escape') {
-        setInfoOpen(false);
-        setModelMenuOpen(false);
-        setBloomPanelOpen(false);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleToggleSound, patternId]);
+  const toggleSlidersMinimized = useCallback(() => {
+    setMinimizedByPattern((prev) => ({
+      ...prev,
+      [patternId]: !(prev[patternId] ?? startMinimized),
+    }));
+  }, [patternId, startMinimized]);
+
+  // Below lg the drawer and the right-hand panels would cover each other
+  const toggleModelMenu = useCallback(() => {
+    setModelMenuOpen((prev) => !prev);
+    if (window.innerWidth < 1024) {
+      setViewMenuOpen(false);
+      setInfoOpen(false);
+    }
+  }, []);
+
+  const toggleViewMenu = useCallback(() => {
+    setViewMenuOpen((prev) => !prev);
+    setInfoOpen(false);
+    if (window.innerWidth < 1024) setModelMenuOpen(false);
+  }, []);
+
+  const toggleInfo = useCallback(() => {
+    setInfoOpen((prev) => !prev);
+    setViewMenuOpen(false);
+    if (window.innerWidth < 1024) setModelMenuOpen(false);
+  }, []);
+
+  const showShortcuts = useCallback(() => {
+    setViewMenuOpen(false);
+    setInfoOpen(false);
+    setHelpOpen(true);
+  }, []);
+
+  const closeViewMenu = useCallback(() => setViewMenuOpen(false), []);
 
   const cancelTween = useCallback(() => {
     if (tweenFrameRef.current !== null) {
@@ -341,8 +369,11 @@ export default function App() {
   );
 
   const handleSelectPattern = useCallback(
-    (id: PatternId) => {
+    (id: PatternId, updateUrl = true) => {
       cancelTween();
+      if (updateUrl && id !== patternIdRef.current) {
+        window.history.pushState(null, '', `#/${id}`);
+      }
       setPatternId(id);
       const currentVals = allValuesRef.current[id];
       if (id === 'pi') {
@@ -359,6 +390,16 @@ export default function App() {
     },
     [cancelTween]
   );
+
+  // Browser back/forward and hand-edited URLs
+  useEffect(() => {
+    const onPopState = () => {
+      const id = readHashPattern() ?? DEFAULT_PATTERN;
+      if (id !== patternIdRef.current) handleSelectPattern(id, false);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [handleSelectPattern]);
 
   const handleChangeValue = useCallback(
     (key: string, value: number) => {
@@ -496,6 +537,76 @@ export default function App() {
     controllerRef.current?.resetCamera();
   }, []);
 
+  const handleToggleCallouts = useCallback(() => {
+    setCalloutsVisible((prev) => !prev);
+  }, []);
+
+  const handleToggleSpiral = useCallback(() => {
+    setSpiralGuideVisible((prev) => !prev);
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      // Leave browser shortcuts such as Ctrl+P or Ctrl+R alone
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      // The shortcut dialog handles its own keys
+      if (helpOpen) return;
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
+        return;
+      }
+      if (e.code === 'Space') {
+        // Keyboard users activate the focused button with Space
+        if (target?.closest('button')?.matches(':focus-visible')) return;
+        e.preventDefault();
+        handleTogglePlaying();
+      } else if (e.key === 'Escape') {
+        setInfoOpen(false);
+        setModelMenuOpen(false);
+      } else if (e.key === '?') {
+        showShortcuts();
+      } else {
+        const actions: Record<string, () => void> = {
+          l: toggleModelMenu,
+          h: toggleSlidersMinimized,
+          c: handleToggleCallouts,
+          g: () => {
+            if (supportsSpiralGuide(patternId)) handleToggleSpiral();
+          },
+          w: handleToggleWireframe,
+          b: () =>
+            handleChangeBloomConfig({
+              ...bloomConfig,
+              enabled: !bloomConfig.enabled,
+            }),
+          p: handleToggleParticles,
+          o: handleToggleAutoOrbit,
+          r: handleResetCamera,
+          m: handleToggleSound,
+        };
+        actions[e.key.toLowerCase()]?.();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    bloomConfig,
+    helpOpen,
+    patternId,
+    handleChangeBloomConfig,
+    handleResetCamera,
+    handleToggleAutoOrbit,
+    handleToggleCallouts,
+    handleToggleParticles,
+    handleTogglePlaying,
+    handleToggleSound,
+    handleToggleSpiral,
+    handleToggleWireframe,
+    showShortcuts,
+    toggleModelMenu,
+    toggleSlidersMinimized,
+  ]);
+
   const handleChangeBloomProgress = useCallback((progress: number) => {
     setBloomProgress(progress);
     controllerRef.current?.setBloomProgress(progress);
@@ -525,7 +636,10 @@ export default function App() {
   }, []);
 
   return (
-    <div className="relative w-full h-full overflow-hidden bg-[#07090e] select-none">
+    <div
+      className="relative w-full h-full overflow-hidden bg-[#07090e] select-none"
+      style={{ '--dock-h': `${dockHeight}px` } as CSSProperties}
+    >
       {/* Full-viewport 3D Canvas Container */}
       <div
         ref={mountRef}
@@ -547,7 +661,7 @@ export default function App() {
         palette={activePalette}
         visible={calloutsVisible && !webglError && !contextLost}
         sidebarOpen={modelMenuOpen}
-        dockCollapsed={activeSlidersMinimized}
+        dockHeight={dockHeight}
         hasRightChart={patternId === 'fibonacci' || patternId === 'pi'}
         formula={activePattern.formatFormula(activeValues)}
         modelNote={activePattern.natureNote}
@@ -556,9 +670,10 @@ export default function App() {
 
       {/* Optional 2D Golden Ratio Logarithmic Spiral Overlay */}
       <GoldenSpiralOverlay
-        visible={spiralGuideVisible && !webglError && !contextLost}
+        visible={spiralShown && !webglError && !contextLost}
         palette={activePalette}
-        dockCollapsed={activeSlidersMinimized}
+        dockHeight={dockHeight}
+        settings={spiralSettings}
       />
 
       {/* Real-Time Recharts Exponential Growth & Golden Ratio Divergence Graph (Fibonacci only) */}
@@ -569,7 +684,6 @@ export default function App() {
           count={activeValues.count ?? 520}
           dome={activeValues.dome ?? 0.85}
           palette={activePalette}
-          dockCollapsed={activeSlidersMinimized}
         />
       )}
 
@@ -580,7 +694,6 @@ export default function App() {
           history={piHistory}
           polygonN={Math.max(3, Math.round(activeValues.polygon ?? 10))}
           palette={activePalette}
-          dockCollapsed={activeSlidersMinimized}
           onReset={handleResetPi}
         />
       )}
@@ -601,250 +714,123 @@ export default function App() {
         </div>
       )}
 
-      {/* Minimal Top-Left Brand + Live Title & Equation */}
-      <header className="pointer-events-none fixed top-5 left-5 right-5 z-20 flex items-start justify-between gap-6">
-        <div className="min-w-0 max-w-xl">
-          <div className="flex items-baseline gap-3">
-            <h1 className="font-display text-lg font-medium tracking-tight text-white whitespace-nowrap shrink-0">
+      {/* Top bar: which model (left), how it looks (right) */}
+      <header className="pointer-events-none fixed top-3 left-3 right-3 sm:top-5 sm:left-5 sm:right-5 z-20 flex items-start justify-between gap-3">
+        <div className="min-w-0 max-w-2xl">
+          <div className="flex items-center gap-3 min-w-0">
+            <h1 className="sr-only sm:not-sr-only font-display text-lg font-medium tracking-tight text-white whitespace-nowrap shrink-0">
               PhiRaum
             </h1>
-            <span className="text-neutral-600" aria-hidden="true">
+            <span className="hidden sm:inline text-neutral-600" aria-hidden="true">
               /
             </span>
-            <p className="text-sm font-medium text-neutral-200 truncate">
+            <nav
+              aria-label="Modell wechseln"
+              className="pointer-events-auto flex items-center min-w-0 rounded-lg bg-[#0c0f16]/90 border border-white/12"
+            >
+              <button
+                type="button"
+                onClick={() => handleSelectPattern(adjacentPattern(patternId, -1))}
+                aria-label="Vorheriges Modell"
+                title="Vorheriges Modell"
+                className={stepButtonClass}
+              >
+                <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+              </button>
+              <button
+                id="phi-model-switcher"
+                type="button"
+                onClick={toggleModelMenu}
+                aria-expanded={modelMenuOpen}
+                aria-controls="phi-model-drawer"
+                title="Modellauswahl (L)"
+                className="inline-flex items-center gap-1.5 min-w-0 h-11 sm:h-8 px-1 text-sm font-medium text-white cursor-pointer rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40"
+              >
+                <span className="truncate">{activePattern.shortLabel}</span>
+                <ChevronDown
+                  className="w-3.5 h-3.5 shrink-0"
+                  style={{ color: activePalette.accentHex }}
+                  aria-hidden="true"
+                />
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSelectPattern(adjacentPattern(patternId, 1))}
+                aria-label="Nächstes Modell"
+                title="Nächstes Modell"
+                className={stepButtonClass}
+              >
+                <ChevronRight className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </nav>
+            <p className="hidden lg:block text-sm text-neutral-400 truncate">
               {activePattern.title}
             </p>
           </div>
           <p
-            className="font-mono-math mt-1 text-[11px] sm:text-xs text-neutral-400 truncate"
+            className="font-mono-math mt-1 text-[11px] sm:text-xs truncate"
             style={{ color: activePalette.accentHex }}
           >
             {activePattern.formatFormula(activeValues)}
           </p>
         </div>
 
-        {/* Minimal Top-Right Spatial View Controls */}
         <div className="pointer-events-auto flex items-center gap-1 shrink-0">
           <button
+            id={VIEW_MENU_TRIGGER_ID}
             type="button"
-            onClick={() => setSpiralGuideVisible((prev) => !prev)}
-            aria-pressed={spiralGuideVisible}
-            title={
-              spiralGuideVisible
-                ? 'Goldene Spirale ausblenden (G)'
-                : 'Goldene Spirale einblenden (G)'
-            }
-            aria-label={
-              spiralGuideVisible
-                ? 'Goldene Spirale ausblenden'
-                : 'Goldene Spirale einblenden'
-            }
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/40 ${
-              spiralGuideVisible
-                ? 'bg-[#0c0f16]/90 border-white/20 text-white'
-                : 'bg-[#0c0f16]/60 border-white/10 text-neutral-400 hover:text-neutral-200'
-            }`}
+            onClick={toggleViewMenu}
+            aria-expanded={viewMenuOpen}
+            aria-controls="phi-view-menu"
+            aria-label="Ansicht"
+            title="Darstellung, Effekte und Kamera"
+            className={`${headerButtonClass} ${viewMenuOpen ? headerActiveClass : headerIdleClass}`}
           >
-            <svg
-              viewBox="0 0 16 16"
-              className="w-3.5 h-3.5"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={1.5}
-              strokeLinecap="round"
-              aria-hidden="true"
-              style={spiralGuideVisible ? { color: activePalette.accentHex } : undefined}
-            >
-              <path d="M2 13.5 C2 6.8 6.8 2 13.5 2 C13.5 8 9.2 12.2 4.5 12.2 C2.8 12.2 2 10.7 2 9.2 C2 6.4 4.4 4.5 7 4.5 C9.2 4.5 10.5 6 10.5 7.8 C10.5 9.2 9.4 10 8.2 10 C7.3 10 6.8 9.3 6.8 8.6" />
-            </svg>
-            <span className="hidden lg:inline">φ-Spirale</span>
+            <Eye className="w-4 h-4" aria-hidden="true" />
+            <span className="hidden sm:inline">Ansicht</span>
           </button>
-
           <button
             type="button"
-            onClick={handleToggleWireframe}
-            aria-pressed={wireframe}
-            title={
-              wireframe
-                ? 'Vollmodell anzeigen (W)'
-                : 'Drahtgittermodell anzeigen (W)'
-            }
-            aria-label={
-              wireframe ? 'Vollmodell anzeigen' : 'Drahtgittermodell anzeigen'
-            }
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/40 ${
-              wireframe
-                ? 'bg-[#0c0f16]/90 border-white/20 text-white'
-                : 'bg-[#0c0f16]/60 border-white/10 text-neutral-400 hover:text-neutral-200'
-            }`}
-          >
-            <Box
-              className="w-3.5 h-3.5"
-              aria-hidden="true"
-              style={wireframe ? { color: activePalette.accentHex } : undefined}
-            />
-            <span className="hidden lg:inline">Drahtgitter</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setInfoOpen(false);
-              setBloomPanelOpen((prev) => !prev);
-            }}
-            aria-expanded={bloomPanelOpen}
-            title="Glow & Bloom anpassen (B zum Umschalten)"
-            aria-label="Glow und Bloom Einstellungen"
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/40 ${
-              bloomPanelOpen || bloomConfig.enabled
-                ? 'bg-[#0c0f16]/90 border-white/20 text-white'
-                : 'bg-[#0c0f16]/60 border-white/10 text-neutral-400 hover:text-neutral-200'
-            }`}
-          >
-            <Sun
-              className="w-3.5 h-3.5"
-              aria-hidden="true"
-              style={
-                bloomConfig.enabled
-                  ? { color: activePalette.accentHex }
-                  : undefined
-              }
-            />
-            <span className="hidden lg:inline">Glow</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setCalloutsVisible((prev) => !prev)}
-            aria-pressed={calloutsVisible}
-            title={
-              calloutsVisible
-                ? 'Callouts ausblenden (C)'
-                : 'Callouts einblenden (C)'
-            }
-            aria-label={
-              calloutsVisible ? 'Callouts ausblenden' : 'Callouts einblenden'
-            }
-            className={`hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/40 ${
-              calloutsVisible
-                ? 'bg-[#0c0f16]/85 border-white/15 text-neutral-100'
-                : 'bg-[#0c0f16]/60 border-white/10 text-neutral-400 hover:text-neutral-200'
-            }`}
-          >
-            <Crosshair className="w-3.5 h-3.5" aria-hidden="true" />
-            <span className="hidden lg:inline">Callouts</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleToggleParticles}
-            aria-pressed={particlesVisible}
-            title={
-              particlesVisible
-                ? 'Partikel ausblenden (P)'
-                : 'Partikel einblenden (P)'
-            }
-            aria-label={
-              particlesVisible ? 'Partikel ausblenden' : 'Partikel einblenden'
-            }
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/40 ${
-              particlesVisible
-                ? 'bg-[#0c0f16]/85 border-white/15 text-neutral-100'
-                : 'bg-[#0c0f16]/60 border-white/10 text-neutral-400 hover:text-neutral-200'
-            }`}
-          >
-            <Orbit className="w-3.5 h-3.5" aria-hidden="true" />
-            <span className="hidden lg:inline">Partikel</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleToggleGrid}
-            aria-pressed={gridVisible}
-            title={gridVisible ? 'Raumraster ausblenden' : 'Raumraster einblenden'}
-            aria-label={gridVisible ? 'Raumraster ausblenden' : 'Raumraster einblenden'}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/40 ${
-              gridVisible
-                ? 'bg-[#0c0f16]/85 border-white/15 text-neutral-100'
-                : 'bg-[#0c0f16]/60 border-white/10 text-neutral-400 hover:text-neutral-200'
-            }`}
-          >
-            <Grid3x3 className="w-3.5 h-3.5" aria-hidden="true" />
-            <span className="hidden lg:inline">Raumraster</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleToggleAutoOrbit}
-            aria-pressed={autoOrbit}
-            title={
-              autoOrbit
-                ? 'Auto-Orbit pausieren (O)'
-                : 'Auto-Orbit starten (O)'
-            }
-            aria-label={
-              autoOrbit ? 'Auto-Orbit pausieren' : 'Auto-Orbit starten'
-            }
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/40 ${
-              autoOrbit
-                ? 'bg-[#0c0f16]/85 border-white/15 text-neutral-100'
-                : 'bg-[#0c0f16]/60 border-white/10 text-neutral-400 hover:text-neutral-200'
-            }`}
-          >
-            <RotateCw
-              className="w-3.5 h-3.5"
-              aria-hidden="true"
-              style={autoOrbit ? { color: activePalette.accentHex } : undefined}
-            />
-            <span className="hidden lg:inline">Orbit</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleResetCamera}
-            title="Kamera zurücksetzen (R)"
-            aria-label="Kamera zurücksetzen"
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg bg-[#0c0f16]/85 border border-white/10 text-neutral-300 hover:text-white hover:border-white/20 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/40"
-          >
-            <Compass className="w-3.5 h-3.5" aria-hidden="true" />
-            <span className="hidden lg:inline">Ansicht</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setBloomPanelOpen(false);
-              setInfoOpen((prev) => !prev);
-            }}
+            onClick={toggleInfo}
             aria-expanded={infoOpen}
-            title="Über dieses Muster"
             aria-label="Über dieses Muster"
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/40 ${
-              infoOpen
-                ? 'bg-white/12 border-white/25 text-white'
-                : 'bg-[#0c0f16]/85 border-white/10 text-neutral-300 hover:text-white hover:border-white/20'
-            }`}
+            title="Über dieses Muster"
+            className={`${headerButtonClass} ${infoOpen ? headerActiveClass : headerIdleClass}`}
           >
-            <Info className="w-3.5 h-3.5" aria-hidden="true" />
-            <span className="hidden lg:inline">Info</span>
+            <Info className="w-4 h-4" aria-hidden="true" />
+            <span className="hidden sm:inline">Info</span>
           </button>
         </div>
       </header>
 
-      {/* Customizable Post-Processing Glow & Bloom Panel */}
-      <BloomPanel
-        open={bloomPanelOpen}
-        config={bloomConfig}
-        palette={activePalette}
-        onChange={handleChangeBloomConfig}
-        onClose={() => setBloomPanelOpen(false)}
-      />
+      {viewMenuOpen && (
+        <ViewMenu
+          paletteId={paletteId}
+          wireframe={wireframe}
+          particlesVisible={particlesVisible}
+          gridVisible={gridVisible}
+          calloutsVisible={calloutsVisible}
+          autoOrbit={autoOrbit}
+          bloomConfig={bloomConfig}
+          onSelectPalette={handleSelectPalette}
+          onToggleWireframe={handleToggleWireframe}
+          onToggleParticles={handleToggleParticles}
+          onToggleGrid={handleToggleGrid}
+          onToggleCallouts={handleToggleCallouts}
+          onToggleAutoOrbit={handleToggleAutoOrbit}
+          onChangeBloomConfig={handleChangeBloomConfig}
+          onResetCamera={handleResetCamera}
+          onClose={closeViewMenu}
+        />
+      )}
+
+      {helpOpen && <ShortcutHelp onClose={() => setHelpOpen(false)} />}
 
       {/* Optional Compact Context Drawer (Closed by Default for Minimal Viewport) */}
       {infoOpen && (
         <aside
           aria-label="Erläuterung zum Muster"
-          className="fixed top-16 right-5 z-20 w-[calc(100vw-40px)] max-w-xs rounded-2xl bg-[#0c0f16]/94 border border-white/12 p-4 text-left"
+          className="fixed top-[68px] right-3 sm:top-16 sm:right-5 z-30 w-[calc(100vw-24px)] max-w-xs rounded-2xl bg-[#0c0f16]/96 border border-white/12 p-4 text-left"
         >
           <div className="flex items-start justify-between gap-3">
             <h2 className="font-display text-sm font-medium text-white">
@@ -867,9 +853,14 @@ export default function App() {
               {activePattern.natureExamples}
             </p>
           </div>
-          <p className="mt-2.5 text-[11px] text-neutral-500">
-            L Modelle · H Werte · B Glow · W Drahtgitter · G φ-Spirale · O Orbit · P Partikel · M Klang
-          </p>
+          <button
+            type="button"
+            onClick={showShortcuts}
+            className="mt-2.5 inline-flex items-center gap-1.5 min-h-8 text-[11px] text-neutral-400 hover:text-white cursor-pointer rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40"
+          >
+            <Keyboard className="w-3.5 h-3.5" aria-hidden="true" />
+            Tastenkürzel (?)
+          </button>
         </aside>
       )}
 
@@ -878,7 +869,8 @@ export default function App() {
         open={modelMenuOpen}
         activePatternId={patternId}
         palette={activePalette}
-        onToggleOpen={() => setModelMenuOpen((prev) => !prev)}
+        onClose={() => setModelMenuOpen(false)}
+        onShowShortcuts={showShortcuts}
         onSelectPattern={handleSelectPattern}
       />
 
@@ -900,19 +892,17 @@ export default function App() {
         onSaveBookmark={handleSaveBookmark}
         onLoadBookmark={handleLoadBookmark}
         onDeleteBookmark={handleDeleteBookmark}
-        onOpenModelMenu={() => setModelMenuOpen(true)}
+        spiralVisible={spiralGuideVisible}
+        spiralSettings={spiralSettings}
+        onToggleSpiral={handleToggleSpiral}
+        onChangeSpiralSettings={setSpiralSettings}
+        onHeightChange={setDockHeight}
         onChangeValue={handleChangeValue}
         onApplyFourierPreset={handleApplyFourierPreset}
         onResetValues={handleResetValues}
         onResetPi={handleResetPi}
-        onSelectPalette={handleSelectPalette}
         onTogglePlaying={handleTogglePlaying}
-        onToggleSlidersMinimized={() =>
-          setMinimizedByPattern((prev) => ({
-            ...prev,
-            [patternId]: !prev[patternId],
-          }))
-        }
+        onToggleSlidersMinimized={toggleSlidersMinimized}
         onToggleSound={handleToggleSound}
         onChangeVolume={handleChangeVolume}
         onChangeBloomProgress={handleChangeBloomProgress}

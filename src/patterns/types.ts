@@ -296,7 +296,7 @@ export const PATTERNS: PatternDef[] = [
   },
   {
     id: 'nautilus',
-    shortLabel: 'Spirale',
+    shortLabel: 'Nautilus',
     title: 'Logarithmische Raumspirale',
     subtitle: 'Selbstähnliches Wachstum der Nautilus- und Schneckenschale',
     natureNote:
@@ -1043,7 +1043,7 @@ export const PATTERNS: PatternDef[] = [
   },
   {
     id: 'growth',
-    shortLabel: 'Wachstum',
+    shortLabel: 'Wachstumskurven',
     title: 'Wachstumsfunktionen im Vergleich',
     subtitle: 'Linear, exponentiell, logistisch, logarithmisch und Gompertz im 3D-Raum',
     natureNote:

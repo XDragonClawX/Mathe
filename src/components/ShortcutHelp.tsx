@@ -1,0 +1,71 @@
+import React, { useEffect, useRef } from 'react';
+import { X } from 'lucide-react';
+
+const SHORTCUTS: Array<[string, string]> = [
+  ['Leertaste', 'Animation pausieren oder starten'],
+  ['L', 'Modellauswahl'],
+  ['H', 'Regler ein- oder ausklappen'],
+  ['R', 'Ansicht zurücksetzen'],
+  ['O', 'Auto-Orbit'],
+  ['W', 'Drahtgitter'],
+  ['P', 'Partikel'],
+  ['C', 'Callouts'],
+  ['B', 'Glow'],
+  ['G', 'φ-Spirale (Fibonacci und Nautilus)'],
+  ['M', 'Klang'],
+  ['?', 'Diese Übersicht'],
+  ['Esc', 'Offenes Menü schließen'],
+];
+
+export const ShortcutHelp: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (dialog && !dialog.open) dialog.showModal();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialogRef}
+      onClose={onClose}
+      onClick={(e) => {
+        // A click on the backdrop targets the dialog element itself
+        if (e.target === e.currentTarget) onClose();
+      }}
+      aria-labelledby="phi-shortcuts-title"
+      className="m-auto w-[calc(100vw-32px)] max-w-sm rounded-2xl bg-[#0b0e15] border border-white/12 p-0 text-neutral-200 backdrop:bg-black/60"
+    >
+      <div className="p-4">
+        <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-white/[0.08]">
+          <h2
+            id="phi-shortcuts-title"
+            className="font-display text-sm font-medium text-white"
+          >
+            Tastenkürzel
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Schließen"
+            className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-neutral-400 hover:text-white hover:bg-white/[0.08] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40"
+          >
+            <X className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </div>
+        <dl className="mt-2.5 space-y-1.5 text-xs">
+          {SHORTCUTS.map(([key, label]) => (
+            <div key={key} className="flex items-center justify-between gap-3">
+              <dt className="text-neutral-400">{label}</dt>
+              <dd>
+                <kbd className="font-mono-math rounded-md bg-white/[0.08] px-1.5 py-0.5 text-[11px] text-white">
+                  {key}
+                </kbd>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </dialog>
+  );
+};

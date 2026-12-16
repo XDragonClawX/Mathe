@@ -19,7 +19,6 @@ import {
   FOURIER_OVERTONE_KEYS,
   FOURIER_PRESETS,
   FourierPreset,
-  PALETTE_LIST,
   PALETTES,
   PaletteId,
   PatternDef,
@@ -30,6 +29,8 @@ import {
   valuesMatchBookmark,
 } from '../utils/bookmarks';
 import { NumericParamControl } from './NumericParamControl';
+import { SpiralControls, SpiralSettings } from './SpiralControls';
+import { supportsSpiralGuide } from '../patterns/categories';
 
 interface ControlDockProps {
   activePattern: PatternDef;
@@ -50,12 +51,16 @@ interface ControlDockProps {
   onSaveBookmark: (name: string) => void;
   onLoadBookmark: (bookmark: ParamBookmark) => void;
   onDeleteBookmark: (bookmarkId: string) => void;
-  onOpenModelMenu: () => void;
+  spiralVisible: boolean;
+  spiralSettings: SpiralSettings;
+  onToggleSpiral: () => void;
+  onChangeSpiralSettings: (next: SpiralSettings) => void;
+  /** Reports the dock surface height so overlays can keep clear of it */
+  onHeightChange: (height: number) => void;
   onChangeValue: (key: string, value: number) => void;
   onApplyFourierPreset: (preset: FourierPreset) => void;
   onResetValues: () => void;
   onResetPi: () => void;
-  onSelectPalette: (id: PaletteId) => void;
   onTogglePlaying: () => void;
   onToggleSlidersMinimized: () => void;
   onToggleSound: () => void;
@@ -83,12 +88,15 @@ export const ControlDock: React.FC<ControlDockProps> = ({
   onSaveBookmark,
   onLoadBookmark,
   onDeleteBookmark,
-  onOpenModelMenu,
+  spiralVisible,
+  spiralSettings,
+  onToggleSpiral,
+  onChangeSpiralSettings,
+  onHeightChange,
   onChangeValue,
   onApplyFourierPreset,
   onResetValues,
   onResetPi,
-  onSelectPalette,
   onTogglePlaying,
   onToggleSlidersMinimized,
   onToggleSound,
@@ -102,25 +110,32 @@ export const ControlDock: React.FC<ControlDockProps> = ({
   const paramCount = activePattern.params.length;
 
   const [bookmarksOpen, setBookmarksOpen] = useState(false);
-  const [paletteOpen, setPaletteOpen] = useState(false);
   const [bookmarkName, setBookmarkName] = useState('');
   const popoverRef = useRef<HTMLDivElement | null>(null);
   const bookmarkBtnRef = useRef<HTMLButtonElement | null>(null);
-  const palettePopoverRef = useRef<HTMLDivElement | null>(null);
-  const paletteBtnRef = useRef<HTMLButtonElement | null>(null);
   const nameInputRef = useRef<HTMLInputElement | null>(null);
+  const surfaceRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const surface = surfaceRef.current;
+    if (!surface) return;
+    const observer = new ResizeObserver(() =>
+      onHeightChange(surface.offsetHeight)
+    );
+    observer.observe(surface);
+    return () => observer.disconnect();
+  }, [onHeightChange]);
 
   const hasActiveMatch = bookmarks.some((bm) =>
     valuesMatchBookmark(activePattern, values, bm.values)
   );
 
-  // Close popovers on outside click or Escape
+  // Close the bookmarks popover on outside click or Escape
   useEffect(() => {
-    if (!bookmarksOpen && !paletteOpen) return;
+    if (!bookmarksOpen) return;
     const handlePointerDown = (e: MouseEvent) => {
       const target = e.target as Node;
       if (
-        bookmarksOpen &&
         popoverRef.current &&
         !popoverRef.current.contains(target) &&
         bookmarkBtnRef.current &&
@@ -128,21 +143,9 @@ export const ControlDock: React.FC<ControlDockProps> = ({
       ) {
         setBookmarksOpen(false);
       }
-      if (
-        paletteOpen &&
-        palettePopoverRef.current &&
-        !palettePopoverRef.current.contains(target) &&
-        paletteBtnRef.current &&
-        !paletteBtnRef.current.contains(target)
-      ) {
-        setPaletteOpen(false);
-      }
     };
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setBookmarksOpen(false);
-        setPaletteOpen(false);
-      }
+      if (e.key === 'Escape') setBookmarksOpen(false);
     };
     document.addEventListener('mousedown', handlePointerDown);
     document.addEventListener('keydown', handleKeyDown);
@@ -150,7 +153,7 @@ export const ControlDock: React.FC<ControlDockProps> = ({
       document.removeEventListener('mousedown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [bookmarksOpen, paletteOpen]);
+  }, [bookmarksOpen]);
 
   const handleSaveSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -293,88 +296,11 @@ export const ControlDock: React.FC<ControlDockProps> = ({
         </div>
       )}
 
-      {/* Anchored Color Palette Picker Popover */}
-      {paletteOpen && (
-        <div
-          ref={palettePopoverRef}
-          role="dialog"
-          aria-label="Farbstimmung auswählen"
-          className="pointer-events-auto self-end mb-2 w-[min(320px,calc(100vw-24px))] rounded-2xl bg-[#0b0e15]/96 border border-white/14 p-3.5 text-left"
-        >
-          <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-white/[0.08]">
-            <div className="flex items-baseline gap-1.5 min-w-0">
-              <h3 className="font-display text-xs font-medium text-white truncate">
-                Farbstimmung
-              </h3>
-              <span className="text-neutral-600" aria-hidden="true">
-                ·
-              </span>
-              <span
-                className="text-[11px] truncate"
-                style={{ color: palette.accentHex }}
-              >
-                {palette.label}
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setPaletteOpen(false)}
-              aria-label="Schließen"
-              className="p-0.5 rounded-md text-neutral-400 hover:text-white transition-colors cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" aria-hidden="true" />
-            </button>
-          </div>
-
-          <div
-            className="mt-2.5 grid grid-cols-3 gap-1.5"
-            role="group"
-            aria-label="Verfügbare Farbstimmungen"
-          >
-            {PALETTE_LIST.map((item) => {
-              const selected = item.id === paletteId;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => onSelectPalette(item.id)}
-                  className={`group flex flex-col gap-1.5 rounded-xl p-2 text-left transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/50 ${
-                    selected
-                      ? 'bg-white/[0.11]'
-                      : 'bg-white/[0.03] hover:bg-white/[0.07]'
-                  }`}
-                  style={
-                    selected
-                      ? { boxShadow: `inset 0 0 0 1px ${item.accentHex}88` }
-                      : { boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.06)' }
-                  }
-                >
-                  <span
-                    className="w-full h-3.5 rounded-md block"
-                    style={{
-                      background: `linear-gradient(135deg, ${item.outer} 0%, ${item.mid} 55%, ${item.core} 100%)`,
-                    }}
-                    aria-hidden="true"
-                  />
-                  <span
-                    className={`text-[11px] leading-none truncate transition-colors ${
-                      selected
-                        ? 'font-medium text-white'
-                        : 'text-neutral-300 group-hover:text-white'
-                    }`}
-                  >
-                    {item.label}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
       {/* Main Compact Dock Surface */}
-      <div className="pointer-events-auto w-full rounded-2xl bg-[#0b0e15]/93 border border-white/11 overflow-hidden">
+      <div
+        ref={surfaceRef}
+        className="pointer-events-auto w-full rounded-2xl bg-[#0b0e15]/93 border border-white/11 overflow-hidden"
+      >
         {/* Compact Persistent Header Bar (Active Model + Minimize Toggle + Core Actions) */}
         <div
           className={`flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-3 gap-y-2 px-3.5 py-2.5 sm:px-4 ${
@@ -383,18 +309,11 @@ export const ControlDock: React.FC<ControlDockProps> = ({
         >
           {/* Left: Active Model Name & Individual Parameter Minimize/Expand Toggle */}
           <div className="flex items-center gap-2 min-w-0">
-            <button
-              type="button"
-              onClick={onOpenModelMenu}
-              title="Modellauswahl öffnen (L)"
-              className="text-left min-w-0 px-1.5 py-0.5 rounded-md hover:bg-white/[0.06] transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40"
-            >
-              <span className="text-xs font-medium text-white truncate block max-w-[140px] sm:max-w-[180px]">
-                {activePattern.shortLabel}
-              </span>
-            </button>
+            <span className="hidden sm:inline px-1.5 text-xs font-medium text-white truncate max-w-[180px]">
+              {activePattern.shortLabel}
+            </span>
 
-            <span className="h-3.5 w-px bg-white/10 shrink-0" aria-hidden="true" />
+            <span className="hidden sm:inline h-3.5 w-px bg-white/10 shrink-0" aria-hidden="true" />
 
             <button
               type="button"
@@ -410,7 +329,7 @@ export const ControlDock: React.FC<ControlDockProps> = ({
                   ? 'Schieberegler einblenden (H)'
                   : 'Schieberegler minimieren (H)'
               }
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/40 ${
+              className={`inline-flex items-center justify-center gap-1.5 min-h-11 min-w-11 sm:min-h-0 sm:min-w-0 px-2.5 py-1 text-[11px] font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/40 ${
                 slidersMinimized
                   ? 'bg-white/[0.07] border-white/14 text-neutral-100 hover:bg-white/[0.12]'
                   : 'bg-white/[0.03] border-white/[0.08] text-neutral-300 hover:text-white hover:bg-white/[0.08]'
@@ -434,41 +353,8 @@ export const ControlDock: React.FC<ControlDockProps> = ({
             </button>
           </div>
 
-          {/* Right: Color Mood Picker Trigger + Sound / Play / Reset */}
-          <div className="flex items-center gap-2.5 shrink-0 ml-auto">
-            <button
-              ref={paletteBtnRef}
-              type="button"
-              onClick={() => {
-                setBookmarksOpen(false);
-                setPaletteOpen((prev) => !prev);
-              }}
-              aria-expanded={paletteOpen}
-              aria-label={`Farbstimmung ${palette.label} ändern`}
-              title="Farbstimmung wählen"
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/40 ${
-                paletteOpen
-                  ? 'bg-white/[0.14] text-white'
-                  : 'bg-white/[0.06] text-neutral-300 hover:bg-white/[0.12] hover:text-white'
-              }`}
-              style={
-                paletteOpen
-                  ? { boxShadow: `inset 0 0 0 1px ${palette.accentHex}66` }
-                  : undefined
-              }
-            >
-              <span
-                className="w-3 h-3 rounded-full block shrink-0 ring-1 ring-white/25"
-                style={{
-                  background: `linear-gradient(135deg, ${palette.outer} 0%, ${palette.mid} 55%, ${palette.core} 100%)`,
-                }}
-                aria-hidden="true"
-              />
-              <span className="hidden sm:inline">{palette.label}</span>
-            </button>
-
-            <span className="h-3.5 w-px bg-white/10" aria-hidden="true" />
-
+          {/* Right: Sound / Play / Bookmarks / Reset */}
+          <div className="flex items-center gap-1 shrink-0 ml-auto">
             <div className="flex items-center gap-1">
               <button
                 type="button"
@@ -476,7 +362,7 @@ export const ControlDock: React.FC<ControlDockProps> = ({
                 aria-pressed={soundEnabled}
                 aria-label={soundEnabled ? 'Klang ausschalten' : 'Klang einschalten'}
                 title={soundEnabled ? 'Klang ausschalten (M)' : 'Klang einschalten (M)'}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/40 ${
+                className={`inline-flex items-center justify-center gap-1.5 min-h-11 min-w-11 sm:min-h-0 sm:min-w-0 px-2.5 py-1 text-[11px] font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/40 ${
                   soundEnabled
                     ? 'bg-white/[0.14] text-white'
                     : 'bg-white/[0.06] text-neutral-300 hover:bg-white/[0.12] hover:text-white'
@@ -504,7 +390,7 @@ export const ControlDock: React.FC<ControlDockProps> = ({
                 onClick={onTogglePlaying}
                 aria-label={playing ? 'Animation pausieren' : 'Animation starten'}
                 title={playing ? 'Pause (Leertaste)' : 'Abspielen (Leertaste)'}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium rounded-lg text-neutral-200 bg-white/[0.06] hover:bg-white/[0.12] hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/40"
+                className="inline-flex items-center justify-center gap-1.5 min-h-11 min-w-11 sm:min-h-0 sm:min-w-0 px-2.5 py-1 text-[11px] font-medium rounded-lg text-neutral-200 bg-white/[0.06] hover:bg-white/[0.12] hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/40"
               >
                 {playing ? (
                   <>
@@ -523,13 +409,12 @@ export const ControlDock: React.FC<ControlDockProps> = ({
                 ref={bookmarkBtnRef}
                 type="button"
                 onClick={() => {
-                  setPaletteOpen(false);
                   setBookmarksOpen((prev) => !prev);
                 }}
                 aria-expanded={bookmarksOpen}
                 aria-label="Lesezeichen für aktuelle Parameter"
                 title="Favoriten speichern & laden"
-                className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/40 ${
+                className={`inline-flex items-center justify-center gap-1 min-h-11 min-w-11 sm:min-h-0 sm:min-w-0 px-2 py-1 text-[11px] font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/40 ${
                   bookmarksOpen || hasActiveMatch
                     ? 'bg-white/[0.12] text-white'
                     : 'text-neutral-400 hover:text-white hover:bg-white/[0.08]'
@@ -557,7 +442,7 @@ export const ControlDock: React.FC<ControlDockProps> = ({
                 onClick={onResetValues}
                 aria-label={`Werte für ${activePattern.shortLabel} zurücksetzen`}
                 title="Werte zurücksetzen"
-                className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/40"
+                className="inline-flex items-center justify-center min-h-11 min-w-11 sm:min-h-0 sm:min-w-0 p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/40"
               >
                 <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
@@ -567,7 +452,7 @@ export const ControlDock: React.FC<ControlDockProps> = ({
 
         {/* Minimizable Per-Model Parameter Area */}
         {!slidersMinimized && (
-          <div className="px-4 py-3 sm:px-5 sm:py-3.5 space-y-3">
+          <div className="px-4 py-3 sm:px-5 sm:py-3.5 space-y-3 max-h-[45dvh] overflow-y-auto">
             {/* Core Individual Parameter Sliders with Direct Keyboard Input */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-x-5 gap-y-2.5">
               {activePattern.params.map((param) => {
@@ -599,7 +484,7 @@ export const ControlDock: React.FC<ControlDockProps> = ({
                     type="button"
                     onClick={onReplayBloom}
                     title="Spiralförmiges Aufblühen abspielen"
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium rounded-lg bg-white/[0.08] hover:bg-white/[0.15] text-neutral-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/40"
+                    className="inline-flex items-center justify-center gap-1.5 min-h-11 min-w-11 sm:min-h-0 sm:min-w-0 px-2.5 py-1 text-[11px] font-medium rounded-lg bg-white/[0.08] hover:bg-white/[0.15] text-neutral-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/40"
                   >
                     <Sprout
                       className="w-3.5 h-3.5"
@@ -737,7 +622,7 @@ export const ControlDock: React.FC<ControlDockProps> = ({
                 <button
                   type="button"
                   onClick={onResetPi}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium rounded-lg bg-white/[0.07] hover:bg-white/[0.14] text-neutral-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/40"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-11 min-w-11 sm:min-h-0 sm:min-w-0 px-2.5 py-1 text-[11px] font-medium rounded-lg bg-white/[0.07] hover:bg-white/[0.14] text-neutral-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/40"
                 >
                   <RotateCcw
                     className="w-3 h-3"
@@ -747,6 +632,16 @@ export const ControlDock: React.FC<ControlDockProps> = ({
                   <span>Stichprobe neu starten</span>
                 </button>
               </div>
+            )}
+
+            {supportsSpiralGuide(activePattern.id) && (
+              <SpiralControls
+                visible={spiralVisible}
+                settings={spiralSettings}
+                palette={palette}
+                onToggleVisible={onToggleSpiral}
+                onChange={onChangeSpiralSettings}
+              />
             )}
 
             {/* Subtle Ambient Audio Strip when Enabled */}

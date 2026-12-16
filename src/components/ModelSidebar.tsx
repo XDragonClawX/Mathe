@@ -1,5 +1,12 @@
-import React, { useMemo, useRef, useState } from 'react';
-import { ChevronLeft, PanelLeftOpen, Search, X } from 'lucide-react';
+import React, {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { ChevronDown, Keyboard, Search, X } from 'lucide-react';
+import { categoryOf, MODEL_CATEGORIES } from '../patterns/categories';
 import {
   PaletteConfig,
   PATTERN_MAP,
@@ -7,56 +14,12 @@ import {
   PatternId,
 } from '../patterns/types';
 
-interface ModelCategory {
-  label: string;
-  ids: PatternId[];
-}
-
-const MODEL_CATEGORIES: ModelCategory[] = [
-  {
-    label: 'Wachstum & Funktionen',
-    ids: ['fibonacci', 'growth'],
-  },
-  {
-    label: 'Zahlenfolgen & Konstanten',
-    ids: ['pi', 'ulam'],
-  },
-  {
-    label: 'Chaos & Dynamik',
-    ids: ['lorenz', 'rossler', 'aizawa', 'pendulum'],
-  },
-  {
-    label: 'Fraktale & Rekursion',
-    ids: ['lsystem', 'barnsley', 'mandelbrot'],
-  },
-  {
-    label: 'Spiralen & Kurven',
-    ids: ['nautilus', 'rose', 'lissajous', 'spirograph'],
-  },
-  {
-    label: 'Wellen & Schwingungen',
-    ids: ['wave', 'fourier', 'chladni'],
-  },
-  {
-    label: '3D-Körper & Flächen',
-    ids: [
-      'torusknot',
-      'mobius',
-      'klein',
-      'tesseract',
-      'helix',
-      'hyperboloid',
-      'superformula',
-      'platonic',
-    ],
-  },
-];
-
 interface ModelSidebarProps {
   open: boolean;
   activePatternId: PatternId;
   palette: PaletteConfig;
-  onToggleOpen: () => void;
+  onClose: () => void;
+  onShowShortcuts: () => void;
   onSelectPattern: (id: PatternId) => void;
 }
 
@@ -64,17 +27,33 @@ export const ModelSidebar: React.FC<ModelSidebarProps> = ({
   open,
   activePatternId,
   palette,
-  onToggleOpen,
+  onClose,
+  onShowShortcuts,
   onSelectPattern,
 }) => {
   const [query, setQuery] = useState('');
   const searchRef = useRef<HTMLInputElement | null>(null);
-  const activePattern = PATTERN_MAP[activePatternId];
+  const drawerRef = useRef<HTMLElement | null>(null);
+  const [openCategory, setOpenCategory] = useState<string | null>(() =>
+    categoryOf(activePatternId)
+  );
+
+  // Follow the active model (previous/next buttons, browser back)
+  useEffect(() => {
+    setOpenCategory(categoryOf(activePatternId));
+  }, [activePatternId]);
+
+  // Hand focus back to the model switcher when the drawer closes around it
+  useLayoutEffect(() => {
+    if (!open && drawerRef.current?.contains(document.activeElement)) {
+      document.getElementById('phi-model-switcher')?.focus();
+    }
+  }, [open]);
 
   const handleChoose = (id: PatternId) => {
     onSelectPattern(id);
     if (window.innerWidth < 1024) {
-      onToggleOpen();
+      onClose();
     }
   };
 
@@ -105,42 +84,25 @@ export const ModelSidebar: React.FC<ModelSidebarProps> = ({
 
   return (
     <>
-      {/* Collapsed left-edge toggle handle */}
-      <button
-        type="button"
-        onClick={onToggleOpen}
-        aria-expanded={open}
-        aria-controls="phi-model-drawer"
-        title={open ? 'Modellauswahl schließen (L)' : 'Modelle auswählen (L)'}
-        className={`fixed top-[72px] left-5 z-20 inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-lg border transition-all duration-200 ease-out cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/40 ${
-          open
-            ? 'opacity-0 pointer-events-none -translate-x-2'
-            : 'opacity-100 translate-x-0 bg-[#0c0f16]/90 border-white/12 text-neutral-200 hover:text-white hover:border-white/25'
-        }`}
-      >
-        <PanelLeftOpen
-          className="w-3.5 h-3.5"
+      {/* Scrim behind the bottom sheet on small screens */}
+      {open && (
+        <div
+          className="fixed inset-0 z-30 bg-black/50 sm:hidden"
+          onClick={onClose}
           aria-hidden="true"
-          style={{ color: palette.accentHex }}
         />
-        <span>Modelle</span>
-        <span className="text-neutral-600" aria-hidden="true">
-          ·
-        </span>
-        <span className="text-neutral-400 font-normal">
-          {activePattern.shortLabel}
-        </span>
-      </button>
+      )}
 
-      {/* Collapsible Left Model Drawer */}
+      {/* Model Drawer: left column on desktop, bottom sheet on phones */}
       <aside
+        ref={drawerRef}
         id="phi-model-drawer"
         aria-label="Modellauswahl"
-        aria-hidden={!open}
-        className={`fixed top-[70px] left-4 bottom-5 z-30 w-[264px] max-w-[calc(100vw-32px)] flex flex-col rounded-2xl bg-[#0b0e15]/95 border border-white/12 transition-all duration-200 ease-out origin-left ${
+        inert={!open}
+        className={`fixed z-40 flex flex-col bg-[#0b0e15]/97 border border-white/12 transition-all duration-200 ease-out inset-x-0 bottom-0 max-h-[75dvh] rounded-t-2xl sm:inset-x-auto sm:left-4 sm:top-[84px] sm:bottom-5 sm:max-h-none sm:w-[264px] sm:rounded-2xl ${
           open
-            ? 'translate-x-0 opacity-100 pointer-events-auto'
-            : '-translate-x-6 opacity-0 pointer-events-none'
+            ? 'translate-x-0 translate-y-0 opacity-100 pointer-events-auto'
+            : 'translate-y-6 sm:translate-y-0 sm:-translate-x-6 opacity-0 pointer-events-none'
         }`}
       >
         {/* Drawer Header */}
@@ -155,12 +117,12 @@ export const ModelSidebar: React.FC<ModelSidebarProps> = ({
           </div>
           <button
             type="button"
-            onClick={onToggleOpen}
-            title="Modellauswahl einklappen (L)"
-            aria-label="Modellauswahl einklappen"
-            className="p-1 rounded-lg text-neutral-400 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40"
+            onClick={onClose}
+            title="Modellauswahl schließen (L)"
+            aria-label="Modellauswahl schließen"
+            className="inline-flex items-center justify-center w-11 h-11 -my-2 -mr-2 sm:w-7 sm:h-7 sm:my-0 sm:mr-0 rounded-lg text-neutral-400 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40"
           >
-            <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
@@ -207,7 +169,7 @@ export const ModelSidebar: React.FC<ModelSidebarProps> = ({
         {/* Categorized & Filtered Model List */}
         <nav
           aria-label="Mathematische Modelle nach Kategorie"
-          className="flex-1 overflow-y-auto px-2.5 py-3 space-y-4 no-scrollbar"
+          className="flex-1 overflow-y-auto px-2.5 py-2 space-y-1 no-scrollbar"
         >
           {filteredCategories.length === 0 ? (
             <div className="px-3 py-8 text-center">
@@ -224,59 +186,89 @@ export const ModelSidebar: React.FC<ModelSidebarProps> = ({
               </button>
             </div>
           ) : (
-            filteredCategories.map((category) => (
-              <div key={category.label}>
-                <h3 className="px-2 mb-1.5 text-[11px] font-medium text-neutral-500 flex items-center justify-between">
-                  <span className="truncate">{category.label}</span>
-                  <span className="font-mono-math text-[10px] text-neutral-600 ml-2 shrink-0">
-                    {category.ids.length}
-                  </span>
-                </h3>
-                <ul className="space-y-0.5">
-                  {category.ids.map((id) => {
-                    const pattern = PATTERN_MAP[id];
-                    const isActive = id === activePatternId;
-                    return (
-                      <li key={id}>
-                        <button
-                          type="button"
-                          onClick={() => handleChoose(id)}
-                          aria-current={isActive ? 'true' : undefined}
-                          className={`w-full text-left px-2.5 py-2 rounded-xl transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-1px] focus-visible:outline-white/40 ${
-                            isActive
-                              ? 'bg-white/[0.1] text-white'
-                              : 'text-neutral-300 hover:bg-white/[0.05] hover:text-white'
-                          }`}
-                          style={
-                            isActive
-                              ? { boxShadow: `inset 0 0 0 1px ${palette.accentHex}55` }
-                              : undefined
-                          }
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span
-                              className="text-xs font-medium truncate"
-                              style={isActive ? { color: palette.accentHex } : undefined}
+            filteredCategories.map((category) => {
+              const expanded =
+                Boolean(normalizedQuery) || openCategory === category.label;
+              const hasActive = category.ids.includes(activePatternId);
+              return (
+                <div key={category.label}>
+                  <h3>
+                    <button
+                      type="button"
+                      aria-expanded={expanded}
+                      onClick={() =>
+                        setOpenCategory(expanded ? null : category.label)
+                      }
+                      disabled={Boolean(normalizedQuery)}
+                      className="w-full min-h-11 sm:min-h-8 flex items-center gap-2 px-2 rounded-lg text-[11px] font-medium text-neutral-400 enabled:hover:text-white enabled:hover:bg-white/[0.05] enabled:cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40"
+                      style={
+                        hasActive && !expanded
+                          ? { color: palette.accentHex }
+                          : undefined
+                      }
+                    >
+                      <ChevronDown
+                        className={`w-3.5 h-3.5 shrink-0 transition-transform ${
+                          expanded ? '' : '-rotate-90'
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span className="flex-1 text-left truncate">
+                        {category.label}
+                      </span>
+                      <span className="font-mono-math text-[10px] text-neutral-500 shrink-0">
+                        {category.ids.length}
+                      </span>
+                    </button>
+                  </h3>
+                  {expanded && (
+                    <ul className="mt-0.5 mb-1 space-y-0.5">
+                      {category.ids.map((id) => {
+                        const pattern = PATTERN_MAP[id];
+                        const isActive = id === activePatternId;
+                        return (
+                          <li key={id}>
+                            <button
+                              type="button"
+                              onClick={() => handleChoose(id)}
+                              title={pattern.title}
+                              aria-current={isActive ? 'true' : undefined}
+                              className={`w-full min-h-11 sm:min-h-8 text-left pl-7 pr-2.5 rounded-lg text-xs font-medium truncate transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-1px] focus-visible:outline-white/40 ${
+                                isActive
+                                  ? 'bg-white/[0.1]'
+                                  : 'text-neutral-300 hover:bg-white/[0.05] hover:text-white'
+                              }`}
+                              style={
+                                isActive
+                                  ? {
+                                      color: palette.accentHex,
+                                      boxShadow: `inset 0 0 0 1px ${palette.accentHex}55`,
+                                    }
+                                  : undefined
+                              }
                             >
                               {pattern.shortLabel}
-                            </span>
-                          </div>
-                          <p className="mt-0.5 text-[10px] text-neutral-500 truncate">
-                            {pattern.title}
-                          </p>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            ))
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              );
+            })
           )}
         </nav>
 
-        {/* Quiet Shortcut Hint Footer */}
-        <div className="px-4 py-2.5 border-t border-white/[0.07] shrink-0 text-[10px] text-neutral-500">
-          L Menü · H Werte · B Glow · Werte anklicken zum Tippen
+        <div className="px-3 py-1.5 border-t border-white/[0.07] shrink-0 hidden sm:block">
+          <button
+            type="button"
+            onClick={onShowShortcuts}
+            className="w-full min-h-8 flex items-center gap-2 px-2 rounded-lg text-[11px] text-neutral-400 hover:text-white hover:bg-white/[0.05] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40"
+          >
+            <Keyboard className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Tastenkürzel (?)</span>
+          </button>
         </div>
       </aside>
     </>

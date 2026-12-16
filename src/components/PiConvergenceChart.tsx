@@ -24,7 +24,6 @@ interface PiConvergenceChartProps {
   history: PiHistoryPoint[];
   polygonN: number;
   palette: PaletteConfig;
-  dockCollapsed: boolean;
   onReset: () => void;
 }
 
@@ -33,7 +32,6 @@ export const PiConvergenceChart: React.FC<PiConvergenceChartProps> = ({
   history,
   polygonN,
   palette,
-  dockCollapsed,
   onReset,
 }) => {
   const [minimized, setMinimized] = useState(false);
@@ -63,9 +61,7 @@ export const PiConvergenceChart: React.FC<PiConvergenceChartProps> = ({
   return (
     <section
       aria-label="Live Konvergenzdiagramm für Pi"
-      className={`fixed right-5 z-20 hidden md:block w-[290px] bg-[#0a0d14]/90 border border-white/[0.12] transition-all duration-200 ease-out ${
-        dockCollapsed ? 'bottom-[74px]' : 'bottom-[198px]'
-      }`}
+      className={`fixed right-5 z-20 hidden md:block w-[290px] bg-[#0a0d14]/90 border border-white/[0.12] transition-all duration-200 ease-out bottom-[calc(var(--dock-h,46px)+28px)]`}
     >
       {/* Delicate optical corner L-brackets matching TechCallouts */}
       <span

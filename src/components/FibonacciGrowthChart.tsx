@@ -32,7 +32,6 @@ interface FibonacciGrowthChartProps {
   count: number;
   dome: number;
   palette: PaletteConfig;
-  dockCollapsed: boolean;
 }
 
 function computeSeries(angle: number, count: number, dome: number): GrowthPoint[] {
@@ -76,7 +75,6 @@ export const FibonacciGrowthChart: React.FC<FibonacciGrowthChartProps> = ({
   count,
   dome,
   palette,
-  dockCollapsed,
 }) => {
   const [minimized, setMinimized] = useState(false);
 
@@ -103,9 +101,7 @@ export const FibonacciGrowthChart: React.FC<FibonacciGrowthChartProps> = ({
   return (
     <section
       aria-label="Fibonacci Wachstums- und Divergenzdiagramm"
-      className={`fixed right-5 z-20 hidden md:block w-[278px] bg-[#0a0d14]/90 border border-white/[0.12] transition-all duration-200 ease-out ${
-        dockCollapsed ? 'bottom-[74px]' : 'bottom-[218px]'
-      }`}
+      className={`fixed right-5 z-20 hidden md:block w-[278px] bg-[#0a0d14]/90 border border-white/[0.12] transition-all duration-200 ease-out bottom-[calc(var(--dock-h,46px)+28px)]`}
     >
       {/* Delicate optical corner L-brackets matching TechCallouts */}
       <span

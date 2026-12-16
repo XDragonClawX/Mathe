@@ -30,8 +30,8 @@ interface TechCalloutsProps {
   visible: boolean;
   /** Safe-zone awareness for open left model drawer */
   sidebarOpen?: boolean;
-  /** Safe-zone awareness for minimized vs expanded ControlDock */
-  dockCollapsed?: boolean;
+  /** Current ControlDock height in px, for the lower safe-zone bound */
+  dockHeight?: number;
   /** Safe-zone awareness for bottom-right live chart (Fibonacci / Pi) */
   hasRightChart?: boolean;
   /** Active model formula displayed when a box is expanded */
@@ -76,7 +76,7 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
       palette,
       visible,
       sidebarOpen = false,
-      dockCollapsed = false,
+      dockHeight = 46,
       hasRightChart = false,
       formula,
       modelNote,
@@ -107,13 +107,13 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
     });
     const layoutRef = useRef({
       sidebarOpen,
-      dockCollapsed,
+      dockHeight,
       hasRightChart,
     });
 
     activeFocusRef.current.hovered = hoveredId;
     activeFocusRef.current.expanded = expandedId;
-    layoutRef.current = { sidebarOpen, dockCollapsed, hasRightChart };
+    layoutRef.current = { sidebarOpen, dockHeight, hasRightChart };
 
     // Reset transient box positions & expansion cleanly when switching models
     useEffect(() => {
@@ -175,11 +175,11 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
         const boxEl = boxRefs.current[drag.idx];
         const bw = boxEl?.offsetWidth || BASE_BOX_W;
         const bh = boxEl?.offsetHeight || 68;
-        const { sidebarOpen: sb, dockCollapsed: dc } = layoutRef.current;
+        const { sidebarOpen: sb, dockHeight: dh } = layoutRef.current;
         const minX = sb ? 292 : 16;
         const maxX = Math.max(minX, w - bw - 16);
-        const minY = 72;
-        const maxY = Math.max(minY, h - bh - (dc ? 78 : 204));
+        const minY = 86;
+        const maxY = Math.max(minY, h - bh - (dh + 30));
 
         const nx = Math.max(minX, Math.min(maxX, drag.originBoxX + dx));
         const ny = Math.max(minY, Math.min(maxY, drag.originBoxY + dy));
@@ -217,7 +217,7 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
         const h = svg.clientHeight || window.innerHeight;
         if (w < 60 || h < 60) return;
 
-        const { sidebarOpen: sb, dockCollapsed: dc, hasRightChart: rc } =
+        const { sidebarOpen: sb, dockHeight: dh, hasRightChart: rc } =
           layoutRef.current;
         const { hovered, expanded } = activeFocusRef.current;
         const hasFocus = hovered !== null || expanded !== null;
@@ -225,14 +225,14 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
         // Safe floating zone bounds keeping clear of header, left drawer, dock & right chart
         const minX = sb ? 296 : 22;
         const maxX = w - 22;
-        const minY = 78;
-        const maxY = h - (dc ? 84 : 216);
+        const minY = 86;
+        const maxY = h - (dh + 36);
         const safeCenterX = (minX + maxX) * 0.5;
         const safeCenterY = (minY + maxY) * 0.5;
 
         // Reserve bottom-right live chart zone on Fibonacci / Pi
         const chartLeft = w - 318;
-        const chartTop = h - (dc ? 256 : 418);
+        const chartTop = h - (dh + 28 + 200);
 
         // Step 1: Compute target coordinates for every box
         const targets: Array<{

@@ -1,17 +1,13 @@
-import { CSSProperties, useEffect, useMemo, useState } from 'react';
-import {
-  FlipHorizontal2,
-  RotateCw,
-  SlidersHorizontal,
-  Target,
-  X,
-} from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { PaletteConfig } from '../patterns/types';
+import { SpiralSettings } from './SpiralControls';
 
 export interface GoldenSpiralOverlayProps {
   visible: boolean;
   palette: PaletteConfig;
-  dockCollapsed: boolean;
+  /** Current height of the control dock in px, so the guide stays above it */
+  dockHeight: number;
+  settings: SpiralSettings;
 }
 
 const PHI = (1 + Math.sqrt(5)) / 2;
@@ -179,21 +175,23 @@ const CANONICAL_LABELS = ['φ⁰', 'φ⁻¹', 'φ⁻²', 'φ⁻³'];
 export function GoldenSpiralOverlay({
   visible,
   palette,
-  dockCollapsed,
+  dockHeight,
+  settings,
 }: GoldenSpiralOverlayProps) {
   const [viewport, setViewport] = useState<{ w: number; h: number }>(() => ({
     w: typeof window !== 'undefined' ? window.innerWidth : 1280,
     h: typeof window !== 'undefined' ? window.innerHeight : 720,
   }));
 
-  const [rotationDeg, setRotationDeg] = useState<number>(0);
-  const [mirrored, setMirrored] = useState<boolean>(false);
-  const [centerMode, setCenterMode] = useState<'pole' | 'frame'>('frame');
-  const [showSubdivision, setShowSubdivision] = useState<boolean>(true);
-  const [showGoldenRays, setShowGoldenRays] = useState<boolean>(false);
-  const [scalePct, setScalePct] = useState<number>(92);
-  const [opacityPct, setOpacityPct] = useState<number>(72);
-  const [controlsOpen, setControlsOpen] = useState<boolean>(true);
+  const {
+    rotationDeg,
+    mirrored,
+    centerMode,
+    showSubdivision,
+    showGoldenRays,
+    scalePct,
+    opacityPct,
+  } = settings;
 
   const geometry = useMemo(() => buildGoldenGeometry(), []);
 
@@ -231,12 +229,12 @@ export function GoldenSpiralOverlay({
 
   const { w, h } = viewport;
   const cx = w * 0.5;
-  // Slightly raise center when bottom dock is expanded so the guide frames the 3D subject
-  const cy = dockCollapsed ? h * 0.5 : h * 0.455;
+  // Center the guide in the free area between header and dock
+  const cy = (64 + h - dockHeight - 16) / 2;
 
   // Base unit size H in viewport pixels such that golden rect φ·H × H fits comfortably
   const availW = Math.max(220, w - 120);
-  const availH = Math.max(180, h - (dockCollapsed ? 140 : 280));
+  const availH = Math.max(180, h - dockHeight - 130);
   const baseH = Math.min(availH, availW / PHI);
   const pxScale = baseH * (scalePct / 100);
 
@@ -519,165 +517,6 @@ export function GoldenSpiralOverlay({
             </g>
           </g>
         </svg>
-      </div>
-
-      {/* Compact Comparative Calibration Strip (top-center, solid translucent obsidian — no backdrop-filter) */}
-      <div className="fixed top-16 left-1/2 -translate-x-1/2 z-20 max-w-[calc(100vw-32px)]">
-        {!controlsOpen ? (
-          <button
-            type="button"
-            onClick={() => setControlsOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0a0d14]/90 border border-white/12 px-2.5 py-1 text-[11px] font-medium text-neutral-300 hover:text-white hover:border-white/22 transition-colors cursor-pointer"
-          >
-            <SlidersHorizontal
-              className="w-3 h-3"
-              aria-hidden="true"
-              style={{ color: palette.accentHex }}
-            />
-            <span className="font-mono-math">φ = 1.618</span>
-          </button>
-        ) : (
-          <div
-            role="group"
-            aria-label="Ausrichtung der Goldenen Spirale"
-            className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1.5 rounded-xl bg-[#0a0d14]/92 border border-white/12 px-3 py-1.5 text-[11px] text-neutral-300"
-          >
-            <span
-              className="font-mono-math text-[10px] tracking-wide whitespace-nowrap"
-              style={{ color: palette.accentHex }}
-            >
-              r = a·e^(0.306θ)
-            </span>
-
-            <span className="hidden sm:inline-block h-3.5 w-px bg-white/12" aria-hidden="true" />
-
-            <button
-              type="button"
-              onClick={() => setRotationDeg((prev) => (prev + 90) % 360)}
-              title="Um 90° drehen"
-              aria-label={`Um 90 Grad drehen (aktuell ${rotationDeg} Grad)`}
-              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-white/10 text-neutral-300 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <RotateCw className="w-3 h-3" aria-hidden="true" />
-              <span className="font-mono-math text-[10px]">{rotationDeg}°</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setMirrored((prev) => !prev)}
-              aria-pressed={mirrored}
-              title="Horizontal spiegeln"
-              aria-label="Spirale horizontal spiegeln"
-              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded transition-colors cursor-pointer whitespace-nowrap ${
-                mirrored
-                  ? 'bg-white/12 text-white'
-                  : 'text-neutral-400 hover:bg-white/10 hover:text-white'
-              }`}
-            >
-              <FlipHorizontal2 className="w-3 h-3" aria-hidden="true" />
-              <span className="hidden sm:inline text-[10px]">Spiegeln</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() =>
-                setCenterMode((prev) => (prev === 'frame' ? 'pole' : 'frame'))
-              }
-              title="Zentrierung zwischen Goldenem Auge und Rechteck wechseln"
-              aria-label="Zentrierung wechseln"
-              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded transition-colors cursor-pointer whitespace-nowrap ${
-                centerMode === 'pole'
-                  ? 'bg-white/12 text-white'
-                  : 'text-neutral-400 hover:bg-white/10 hover:text-white'
-              }`}
-            >
-              <Target className="w-3 h-3" aria-hidden="true" />
-              <span className="text-[10px]">
-                {centerMode === 'pole' ? 'Auge' : 'Rechteck'}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowSubdivision((prev) => !prev)}
-              aria-pressed={showSubdivision}
-              title="Goldenes Rechteck ein-/ausblenden"
-              className={`px-1.5 py-0.5 rounded text-[10px] transition-colors cursor-pointer whitespace-nowrap ${
-                showSubdivision
-                  ? 'bg-white/12 text-white'
-                  : 'text-neutral-400 hover:bg-white/10 hover:text-white'
-              }`}
-            >
-              Quadrate
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowGoldenRays((prev) => !prev)}
-              aria-pressed={showGoldenRays}
-              title="137,508° Strahlen & φ-Ringe ein-/ausblenden"
-              className={`px-1.5 py-0.5 rounded text-[10px] transition-colors cursor-pointer whitespace-nowrap ${
-                showGoldenRays
-                  ? 'bg-white/12 text-white'
-                  : 'text-neutral-400 hover:bg-white/10 hover:text-white'
-              }`}
-            >
-              137.5°
-            </button>
-
-            <span className="hidden md:inline-block h-3.5 w-px bg-white/12" aria-hidden="true" />
-
-            <label className="hidden md:inline-flex items-center gap-1.5 text-[10px] text-neutral-400 whitespace-nowrap">
-              <span>Größe</span>
-              <input
-                type="range"
-                min={45}
-                max={145}
-                step={1}
-                value={scalePct}
-                onChange={(e) => setScalePct(Number(e.target.value))}
-                aria-label="Skalierung der Goldenen Spirale"
-                className="phi-slider w-16"
-                style={
-                  {
-                    '--slider-accent': palette.accentHex,
-                    '--slider-progress': `${((scalePct - 45) / 100) * 100}%`,
-                  } as CSSProperties
-                }
-              />
-            </label>
-
-            <label className="hidden md:inline-flex items-center gap-1.5 text-[10px] text-neutral-400 whitespace-nowrap">
-              <span>Deckkraft</span>
-              <input
-                type="range"
-                min={25}
-                max={100}
-                step={1}
-                value={opacityPct}
-                onChange={(e) => setOpacityPct(Number(e.target.value))}
-                aria-label="Deckkraft der Goldenen Spirale"
-                className="phi-slider w-14"
-                style={
-                  {
-                    '--slider-accent': palette.accentHex,
-                    '--slider-progress': `${((opacityPct - 25) / 75) * 100}%`,
-                  } as CSSProperties
-                }
-              />
-            </label>
-
-            <button
-              type="button"
-              onClick={() => setControlsOpen(false)}
-              title="Kalibrierleiste einklappen"
-              aria-label="Kalibrierleiste einklappen"
-              className="p-0.5 text-neutral-500 hover:text-white transition-colors cursor-pointer"
-            >
-              <X className="w-3 h-3" aria-hidden="true" />
-            </button>
-          </div>
-        )}
       </div>
     </>
   );

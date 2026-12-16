@@ -1,5 +1,5 @@
 import React from 'react';
-import { RotateCcw, X } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 import { BloomConfig, DEFAULT_BLOOM_CONFIG } from '../engine/MathSceneController';
 import { PaletteConfig } from '../patterns/types';
 import { NumericParamControl } from './NumericParamControl';
@@ -33,83 +33,28 @@ const BLOOM_PRESETS: BloomPreset[] = [
   },
 ];
 
-interface BloomPanelProps {
-  open: boolean;
+interface BloomSettingsProps {
   config: BloomConfig;
   palette: PaletteConfig;
   onChange: (next: BloomConfig) => void;
-  onClose: () => void;
 }
 
-export const BloomPanel: React.FC<BloomPanelProps> = ({
-  open,
+/** Glow presets and sliders, embedded in the view menu. */
+export const BloomSettings: React.FC<BloomSettingsProps> = ({
   config,
   palette,
   onChange,
-  onClose,
 }) => {
-  if (!open) return null;
-
   const update = (patch: Partial<BloomConfig>) => {
     onChange({ ...config, ...patch });
   };
 
   return (
-    <aside
-      aria-label="Glow und Bloom Einstellungen"
-      className="fixed top-16 right-5 z-30 w-[calc(100vw-40px)] max-w-[288px] rounded-2xl bg-[#0b0e15]/95 border border-white/12 p-4"
-      style={
-        {
-          '--slider-accent': palette.accentHex,
-        } as React.CSSProperties
-      }
+    <div
+      className="rounded-xl bg-white/[0.03] p-2.5"
+      style={{ '--slider-accent': palette.accentHex } as React.CSSProperties}
     >
-      {/* Header */}
-      <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-white/[0.08]">
-        <h2 className="font-display text-sm font-medium text-white">
-          Glow &amp; Bloom
-        </h2>
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => onChange({ ...DEFAULT_BLOOM_CONFIG, enabled: config.enabled })}
-            title="Auf Standardwerte zurücksetzen"
-            aria-label="Glow-Werte zurücksetzen"
-            className="p-1 rounded-md text-neutral-400 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40"
-          >
-            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Schließen"
-            className="p-1 rounded-md text-neutral-400 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40"
-          >
-            <X className="w-4 h-4" aria-hidden="true" />
-          </button>
-        </div>
-      </div>
-
-      {/* Active Switch + Presets */}
-      <div className="mt-3 flex items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={() => update({ enabled: !config.enabled })}
-          aria-pressed={config.enabled}
-          className={`px-2.5 py-1 text-[11px] font-medium rounded-lg border transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40 ${
-            config.enabled
-              ? 'bg-white/[0.12] border-white/22 text-white'
-              : 'bg-white/[0.03] border-white/10 text-neutral-400 hover:text-neutral-200'
-          }`}
-          style={
-            config.enabled
-              ? { boxShadow: `inset 0 0 0 1px ${palette.accentHex}44` }
-              : undefined
-          }
-        >
-          {config.enabled ? 'Aktiv' : 'Aus'}
-        </button>
-
+      <div className="flex items-center justify-between gap-2">
         <div
           role="group"
           aria-label="Glow-Vorlagen"
@@ -141,7 +86,7 @@ export const BloomPanel: React.FC<BloomPanelProps> = ({
 
       {/* Direct-Manipulation Post-Processing Parameters (with Keyboard Entry) */}
       <div
-        className={`mt-3.5 space-y-2.5 transition-opacity ${
+        className={`mt-3 space-y-2.5 transition-opacity ${
           config.enabled ? 'opacity-100' : 'opacity-45'
         }`}
       >
@@ -194,9 +139,18 @@ export const BloomPanel: React.FC<BloomPanelProps> = ({
         />
       </div>
 
-      <p className="mt-3 pt-2.5 border-t border-white/[0.07] text-[10px] leading-relaxed text-neutral-500">
-        Taste B schaltet den Effekt ein oder aus. Niedriger Schwellwert lässt mehr Linien und Knoten leuchten.
-      </p>
-    </aside>
+      <div className="mt-2.5 flex justify-end">
+        <button
+          type="button"
+          onClick={() =>
+            onChange({ ...DEFAULT_BLOOM_CONFIG, enabled: config.enabled })
+          }
+          className="inline-flex items-center gap-1.5 min-h-7 px-2 rounded-md text-[11px] text-neutral-400 hover:text-white hover:bg-white/[0.08] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40"
+        >
+          <RotateCcw className="w-3 h-3" aria-hidden="true" />
+          Standardwerte
+        </button>
+      </div>
+    </div>
   );
 };
