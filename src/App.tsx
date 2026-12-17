@@ -104,10 +104,10 @@ function readSharedView(): SharedView {
 }
 
 const headerButtonClass =
-  'inline-flex items-center justify-center gap-1.5 h-11 min-w-11 sm:h-8 sm:min-w-8 px-2.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/40';
+  'inline-flex items-center justify-center gap-1.5 h-11 min-w-11 sm:h-8 sm:min-w-8 px-2.5 text-xs font-medium rounded-lg whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/40';
 const headerIdleClass =
-  'bg-[#0c0f16]/85 border-white/10 text-neutral-300 hover:text-white hover:border-white/20';
-const headerActiveClass = 'bg-[#171b25] border-white/25 text-white';
+  'phi-glass-control text-neutral-300 hover:text-white';
+const headerActiveClass = 'phi-glass-control phi-glass-control-active text-white';
 const stepButtonClass =
   'inline-flex items-center justify-center w-11 h-11 sm:w-7 sm:h-8 shrink-0 text-neutral-400 hover:text-white cursor-pointer rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40';
 
@@ -152,6 +152,9 @@ export default function App() {
   const [bloomConfig, setBloomConfig] = useState<BloomConfig>({
     ...DEFAULT_BLOOM_CONFIG,
   });
+  const [godRaysEnabled, setGodRaysEnabled] = useState<boolean>(true);
+  const [godRayColorShift, setGodRayColorShift] = useState<boolean>(true);
+  const [quantumWebEnabled, setQuantumWebEnabled] = useState<boolean>(true);
   const [openMenu, setOpenMenu] = useState<MenuId | null>(null);
   const [imageOptions, setImageOptions] = useState<ImageOptions>({
     longSide: 3840,
@@ -700,6 +703,30 @@ export default function App() {
     [bloomConfig, handleChangeBloomConfig]
   );
 
+  const handleToggleGodRays = useCallback(() => {
+    setGodRaysEnabled((prev) => {
+      const next = !prev;
+      controllerRef.current?.setGodRaysEnabled(next);
+      return next;
+    });
+  }, []);
+
+  const handleToggleGodRayColorShift = useCallback(() => {
+    setGodRayColorShift((prev) => {
+      const next = !prev;
+      controllerRef.current?.setGodRayColorShift(next);
+      return next;
+    });
+  }, []);
+
+  const handleToggleQuantumWeb = useCallback(() => {
+    setQuantumWebEnabled((prev) => {
+      const next = !prev;
+      controllerRef.current?.setQuantumWebEnabled(next);
+      return next;
+    });
+  }, []);
+
   const handleToggleAutoOrbit = useCallback(() => {
     setAutoOrbit((prev) => {
       const next = !prev;
@@ -823,7 +850,12 @@ export default function App() {
   return (
     <div
       className="relative w-full h-full overflow-hidden bg-[#07090e] select-none"
-      style={{ '--dock-h': `${dockHeight}px` } as CSSProperties}
+      style={
+        {
+          '--dock-h': `${dockHeight}px`,
+          '--panel-glow': activePalette.accentHex,
+        } as CSSProperties
+      }
     >
       {/* Full-viewport 3D Canvas Container */}
       <div
@@ -914,7 +946,7 @@ export default function App() {
       ) : (
         <>
           {/* Top bar: which model (left), share and explanation (right) */}
-          <header className="pointer-events-none fixed top-3 left-3 right-3 sm:top-5 sm:left-5 sm:right-5 z-20 flex items-start justify-between gap-3">
+          <header className="phi-spring-header pointer-events-none fixed top-3 left-3 right-3 sm:top-5 sm:left-5 sm:right-5 z-20 flex items-start justify-between gap-3">
             <div className="min-w-0 max-w-2xl">
               <div className="flex items-center gap-3 min-w-0">
                 <h1 className="sr-only sm:not-sr-only font-display text-lg font-medium tracking-tight text-white whitespace-nowrap shrink-0">
@@ -925,7 +957,9 @@ export default function App() {
                 </span>
                 <nav
                   aria-label="Modell wechseln"
-                  className="pointer-events-auto flex items-center min-w-0 rounded-lg bg-[#0c0f16]/90 border border-white/12"
+                  className={`pointer-events-auto flex items-center min-w-0 rounded-lg phi-glass-control ${
+                    modelMenuOpen ? 'phi-glass-control-active' : ''
+                  }`}
                 >
                   <button
                     type="button"
@@ -1011,6 +1045,9 @@ export default function App() {
               calloutsVisible={calloutsVisible}
               autoOrbit={autoOrbit}
               bloomConfig={bloomConfig}
+              godRaysEnabled={godRaysEnabled}
+              godRayColorShift={godRayColorShift}
+              quantumWebEnabled={quantumWebEnabled}
               onSelectPalette={handleSelectPalette}
               onToggleWireframe={handleToggleWireframe}
               onToggleParticles={handleToggleParticles}
@@ -1018,6 +1055,9 @@ export default function App() {
               onToggleCallouts={handleToggleCallouts}
               onToggleAutoOrbit={handleToggleAutoOrbit}
               onChangeBloomConfig={handleChangeBloomConfig}
+              onToggleGodRays={handleToggleGodRays}
+              onToggleGodRayColorShift={handleToggleGodRayColorShift}
+              onToggleQuantumWeb={handleToggleQuantumWeb}
               onResetCamera={handleResetCamera}
               fullscreen={fullscreen}
               presentation={presentation}
@@ -1032,8 +1072,14 @@ export default function App() {
             <LookMenu
               paletteId={paletteId}
               bloomConfig={bloomConfig}
+              godRaysEnabled={godRaysEnabled}
+              godRayColorShift={godRayColorShift}
+              quantumWebEnabled={quantumWebEnabled}
               onSelectPalette={handleSelectPalette}
               onChangeBloomConfig={handleChangeBloomConfig}
+              onToggleGodRays={handleToggleGodRays}
+              onToggleGodRayColorShift={handleToggleGodRayColorShift}
+              onToggleQuantumWeb={handleToggleQuantumWeb}
               onClose={closeMenu}
             />
           )}
@@ -1064,7 +1110,7 @@ export default function App() {
           {openMenu === 'info' && (
             <aside
               aria-label="Erläuterung zum Muster"
-              className="fixed top-[68px] right-3 sm:top-16 sm:right-5 z-30 w-[calc(100vw-24px)] max-w-xs rounded-2xl bg-[#0c0f16]/96 border border-white/12 p-4 text-left"
+              className="fixed top-[68px] right-3 sm:top-16 sm:right-5 z-30 w-[calc(100vw-24px)] max-w-xs rounded-2xl phi-glass-surface phi-spring-menu-header p-4 text-left"
             >
               <div className="flex items-start justify-between gap-3">
                 <h2 className="font-display text-sm font-medium text-white">

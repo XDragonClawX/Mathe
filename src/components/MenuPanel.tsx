@@ -146,15 +146,18 @@ export const MenuPanel: React.FC<MenuPanelProps> = ({
 
   return (
     <>
-      <div className="fixed inset-0 z-30 bg-black/50 sm:hidden" aria-hidden="true" />
+      <div
+        className="fixed inset-0 z-30 bg-black/45 backdrop-blur-[2px] phi-fade-scrim sm:hidden"
+        aria-hidden="true"
+      />
       <aside
         ref={panelRef}
         id={id}
         aria-label={title}
-        className={`fixed z-40 overflow-y-auto bg-[#0b0e15]/97 border border-white/12 p-3 inset-x-0 bottom-0 max-h-[75dvh] rounded-t-2xl sm:rounded-2xl sm:w-[300px] ${
+        className={`fixed z-40 overflow-y-auto phi-glass-surface p-3 inset-x-0 bottom-0 max-h-[75dvh] rounded-t-2xl sm:rounded-2xl sm:w-[300px] ${
           placement === 'toolbar'
-            ? 'sm:right-auto sm:bottom-[calc(var(--dock-h)+24px)] sm:max-h-[calc(100dvh-var(--dock-h)-40px)]'
-            : 'sm:left-auto sm:bottom-auto sm:right-5 sm:top-16 sm:max-h-[calc(100dvh-84px)]'
+            ? 'phi-spring-menu-toolbar sm:right-auto sm:bottom-[calc(var(--dock-h)+24px)] sm:max-h-[calc(100dvh-var(--dock-h)-40px)]'
+            : 'phi-spring-menu-header sm:left-auto sm:bottom-auto sm:right-5 sm:top-16 sm:max-h-[calc(100dvh-84px)]'
         }`}
         style={{ left }}
       >

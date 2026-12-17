@@ -1269,6 +1269,217 @@ export class AmbientSynth {
           break;
         }
 
+        case 'galaxy': {
+          const arms = Math.max(2, Math.round(v.arms ?? 2));
+          const pitch = v.pitch ?? 0.23;
+          const idx = (i * arms) % LYDIAN_PENTATONIC.length;
+          const freq = midiToHz(root, LYDIAN_PENTATONIC[idx]);
+          this.triggerTone(freq, 4.2, 0.085, Math.sin(i * pitch * 4) * 0.65, 0.28);
+          nextMs = tempo(1020);
+          this.onReadout?.(`${arms} Arme · ${Math.round(freq)} Hz`);
+          break;
+        }
+
+        case 'parker': {
+          const streams = Math.max(4, Math.round(v.streams ?? 8));
+          const idx = i % streams;
+          const freq = midiToHz(root, LYDIAN_PENTATONIC[idx % LYDIAN_PENTATONIC.length]);
+          this.triggerTone(freq, 3.6, 0.08, Math.cos((idx / streams) * Math.PI * 2) * 0.6, 0.24);
+          nextMs = tempo(860);
+          this.onReadout?.(`Sonnenwind ${Math.round(freq)} Hz`);
+          break;
+        }
+
+        case 'inflation':
+        case 'expansion': {
+          const step = i % 8;
+          const freq = this.fitOctave(root * Math.pow(1.14, step), root, root * 4);
+          this.triggerTone(freq, 4.4, 0.09, ((step / 7) - 0.5) * 1.1, 0.34);
+          nextMs = tempo(980);
+          this.onReadout?.(`Skalenfaktor · ${Math.round(freq)} Hz`);
+          break;
+        }
+
+        case 'kepler': {
+          const ecc = v.eccentricity ?? 0.58;
+          const phase = (i % 12) / 12;
+          const nearPeri = Math.cos(phase * Math.PI * 2);
+          const pitchStep = Math.round((nearPeri * 0.5 + 0.5) * (4 + ecc * 7));
+          const freq = midiToHz(root, LYDIAN_PENTATONIC[pitchStep % LYDIAN_PENTATONIC.length]);
+          this.triggerTone(freq, 3.1, 0.075 + ecc * 0.03, Math.sin(phase * Math.PI * 2) * 0.65, 0.24);
+          nextMs = tempo(Math.max(480, 1080 - nearPeri * ecc * 450));
+          this.onReadout?.(`e = ${ecc.toFixed(2).replace('.', ',')} · ${Math.round(freq)} Hz`);
+          break;
+        }
+
+        case 'pulsation':
+        case 'lightcurve': {
+          const har = Math.max(1, Math.round(v.harmonics ?? 4));
+          const k = (i % har) + 1;
+          const freq = this.fitOctave(root * k * 0.5, root, root * 4);
+          this.triggerTone(freq, 3.4, 0.095 / Math.sqrt(k), Math.sin(i * 0.7) * 0.55, 0.22);
+          nextMs = tempo(880);
+          this.onReadout?.(`Mode ${k} · ${Math.round(freq)} Hz`);
+          break;
+        }
+
+        case 'cosmicfractal':
+        case 'voronoi': {
+          const idx = (i * 5) % LYDIAN_PENTATONIC.length;
+          const freq = midiToHz(root, LYDIAN_PENTATONIC[idx]);
+          this.triggerTone(freq, 3.8, 0.085, Math.sin(i * 1.3) * 0.65, 0.3);
+          nextMs = tempo(1040);
+          this.onReadout?.(`Netzstruktur · ${Math.round(freq)} Hz`);
+          break;
+        }
+
+        case 'montecarlo': {
+          const tau = v.opacity ?? 1.6;
+          const step = Math.floor(Math.random() * 10);
+          const freq = midiToHz(root, LYDIAN_PENTATONIC[step]);
+          this.triggerTone(freq, 2.4, 0.08, (Math.random() - 0.5) * 1.3, 0.28);
+          nextMs = tempo(Math.max(380, 920 / (0.6 + tau * 0.3)));
+          this.onReadout?.(`Streuung τ = ${tau.toFixed(1).replace('.', ',')} · ${Math.round(freq)} Hz`);
+          break;
+        }
+
+        case 'gaussian': {
+          const sigma = v.sigma ?? 0.65;
+          const x = ((i % 9) - 4) * 0.45;
+          const amp = Math.exp(-(x * x) / (2 * sigma * sigma));
+          const freq = midiToHz(root, LYDIAN_PENTATONIC[Math.round(amp * 10) % LYDIAN_PENTATONIC.length]);
+          this.triggerTone(freq, 3.4, 0.04 + amp * 0.07, x * 0.35, 0.25);
+          nextMs = tempo(880);
+          this.onReadout?.(`σ = ${sigma.toFixed(2).replace('.', ',')} · ${Math.round(freq)} Hz`);
+          break;
+        }
+
+        case 'accretion':
+        case 'galaxyform':
+        case 'nbody': {
+          const idx = (i * 3) % LYDIAN_PENTATONIC.length;
+          const freq = midiToHz(root, LYDIAN_PENTATONIC[idx]);
+          this.triggerTone(freq, 3.6, 0.09, Math.sin(i * 0.85) * 0.65, 0.28);
+          nextMs = tempo(840);
+          this.onReadout?.(`Dynamik · ${Math.round(freq)} Hz`);
+          break;
+        }
+
+        case 'vectorfield':
+        case 'geodesics': {
+          const step = i % 10;
+          const freq = midiToHz(root, LYDIAN_PENTATONIC[step]);
+          this.triggerTone(freq, 4.0, 0.085, Math.cos(i * 0.9) * 0.6, 0.32);
+          nextMs = tempo(980);
+          this.onReadout?.(`Feldlinie · ${Math.round(freq)} Hz`);
+          break;
+        }
+
+        case 'cmb': {
+          const l = Math.max(1, Math.round(v.degreeL ?? 5));
+          const m = Math.min(l, Math.round(v.orderM ?? 3));
+          const idx = (i * (m + 1) + l) % LYDIAN_PENTATONIC.length;
+          const freq = midiToHz(root, LYDIAN_PENTATONIC[idx]);
+          this.triggerTone(freq, 4.5, 0.09, Math.sin(i * 0.6) * 0.6, 0.35);
+          nextMs = tempo(1100);
+          this.onReadout?.(`Y_${l}^${m} · ${Math.round(freq)} Hz`);
+          break;
+        }
+
+        case 'threebody':
+        case 'lagrange':
+        case 'precession':
+        case 'hohmann':
+        case 'roche': {
+          const step = (i * 2) % LYDIAN_PENTATONIC.length;
+          const freq = midiToHz(root, LYDIAN_PENTATONIC[step]);
+          const pan = Math.sin(i * 0.75) * 0.68;
+          this.triggerTone(freq, 3.8, 0.088, pan, 0.28);
+          nextMs = tempo(860);
+          this.onReadout?.(`Orbit · ${Math.round(freq)} Hz`);
+          break;
+        }
+
+        case 'resonance': {
+          const p = Math.max(1, Math.round(v.ratioA ?? 2));
+          const q = Math.max(2, Math.round(v.ratioB ?? 3));
+          const useFirst = i % 2 === 0;
+          const freq = this.fitOctave(root * (useFirst ? p : q) * 0.5, root, root * 4);
+          this.triggerTone(freq, 3.4, 0.09, useFirst ? -0.45 : 0.45, 0.24);
+          nextMs = tempo(740);
+          this.onReadout?.(`${p}:${q} Resonanz · ${Math.round(freq)} Hz`);
+          break;
+        }
+
+        case 'kerr':
+        case 'gravwaves':
+        case 'bhmerger':
+        case 'timedilation': {
+          const chirp = i % 8;
+          const freq = this.fitOctave(root * (0.75 + chirp * 0.14), root * 0.5, root * 3);
+          this.triggerTone(freq, 4.4, 0.092, Math.cos(i * 0.85) * 0.7, 0.36);
+          nextMs = tempo(Math.max(420, 1080 - chirp * 65));
+          this.onReadout?.(`Raumzeit · ${Math.round(freq)} Hz`);
+          break;
+        }
+
+        case 'galaxymerge':
+        case 'darkmatter':
+        case 'plummer':
+        case 'friedmann':
+        case 'spacetime': {
+          const idx = (i * 3 + 1) % LYDIAN_PENTATONIC.length;
+          const freq = midiToHz(root, LYDIAN_PENTATONIC[idx]);
+          this.triggerTone(freq, 4.6, 0.085, Math.sin(i * 0.55) * 0.62, 0.34);
+          nextMs = tempo(1050);
+          this.onReadout?.(`Kosmos · ${Math.round(freq)} Hz`);
+          break;
+        }
+
+        case 'pulsar': {
+          const spin = Math.max(0.3, v.spin ?? 1.35);
+          const idx = (i * 4) % LYDIAN_PENTATONIC.length;
+          const freq = midiToHz(root, LYDIAN_PENTATONIC[idx]);
+          this.triggerTone(freq, 1.8, 0.095, Math.sin(i * 1.6) * 0.75, 0.16);
+          nextMs = Math.max(240, Math.round(780 / spin));
+          this.onReadout?.(`Pulsar ω=${spin.toFixed(1)} · ${Math.round(freq)} Hz`);
+          break;
+        }
+
+        case 'supernova':
+        case 'planck':
+        case 'hrd': {
+          const idx = (i * 5 + 2) % LYDIAN_PENTATONIC.length;
+          const freq = midiToHz(root, LYDIAN_PENTATONIC[idx]);
+          this.triggerTone(freq, 4.0, 0.088, Math.sin(i * 0.7) * 0.6, 0.3);
+          nextMs = tempo(920);
+          this.onReadout?.(`Sternenphysik · ${Math.round(freq)} Hz`);
+          break;
+        }
+
+        case 'saturnrings':
+        case 'retrograde':
+        case 'eclipse':
+        case 'analemma': {
+          const idx = (i * 2 + 3) % LYDIAN_PENTATONIC.length;
+          const freq = midiToHz(root, LYDIAN_PENTATONIC[idx]);
+          this.triggerTone(freq, 3.6, 0.084, Math.cos(i * 0.65) * 0.58, 0.26);
+          nextMs = tempo(940);
+          this.onReadout?.(`Planetensystem · ${Math.round(freq)} Hz`);
+          break;
+        }
+
+        case 'alfven':
+        case 'kelvinhelmholtz':
+        case 'cme': {
+          const idx = (i * 3 + 4) % LYDIAN_PENTATONIC.length;
+          const freq = midiToHz(root, LYDIAN_PENTATONIC[idx]);
+          this.triggerTone(freq, 3.5, 0.09, Math.sin(i * 1.1) * 0.72, 0.28);
+          nextMs = tempo(820);
+          this.onReadout?.(`Plasma-MHD · ${Math.round(freq)} Hz`);
+          break;
+        }
+
         default: {
           const idx = i % LYDIAN_PENTATONIC.length;
           const freq = midiToHz(root, LYDIAN_PENTATONIC[idx]);

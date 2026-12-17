@@ -108,7 +108,7 @@ export const Presentation: React.FC<PresentationProps> = ({
         ref={barRef}
         role="toolbar"
         aria-label="Vorführung"
-        className={`fixed top-5 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 p-1 rounded-2xl bg-[#0b0e15]/95 border border-white/12 transition-opacity duration-200 ${
+        className={`fixed top-5 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 p-1 rounded-2xl phi-glass-surface transition-opacity duration-200 ${
           idle ? 'opacity-0 pointer-events-none' : 'opacity-100'
         }`}
       >

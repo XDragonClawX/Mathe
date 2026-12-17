@@ -13,6 +13,55 @@ import {
   buildTesseract,
   buildUlam,
 } from './extendedBuilders';
+import {
+  buildAccretion,
+  buildCmb,
+  buildCosmicFractal,
+  buildExpansion,
+  buildGalaxy,
+  buildGalaxyForm,
+  buildGaussian,
+  buildGeodesics,
+  buildInflation,
+  buildKepler,
+  buildLightcurve,
+  buildMontecarlo,
+  buildNBody,
+  buildParker,
+  buildPulsation,
+  buildVectorField,
+  buildVoronoi,
+} from './cosmosBuilders';
+import {
+  buildBhMerger,
+  buildEclipse,
+  buildGravWaves,
+  buildHohmann,
+  buildKerr,
+  buildLagrange,
+  buildPrecession,
+  buildResonance,
+  buildRetrograde,
+  buildRoche,
+  buildSaturnRings,
+  buildThreeBody,
+  buildTimeDilation,
+} from './astroOrbitalBuilders';
+import {
+  buildAlfven,
+  buildAnalemma,
+  buildCme,
+  buildDarkMatter,
+  buildFriedmann,
+  buildGalaxyMerge,
+  buildHrd,
+  buildKelvinHelmholtz,
+  buildPlanck,
+  buildPlummer,
+  buildPulsar,
+  buildSpacetime,
+  buildSupernova,
+} from './astroCosmosBuilders';
 
 export interface PiStats {
   estimate: number;
@@ -349,7 +398,7 @@ export function applyWireframeToGroup(
 
 /* ============================================================================
  * 1. FIBONACCI / PHYLLOTAXIS
- * Sculpted metallic seed capsules arranged by divergence angle on a dome.
+ * Sculpted metallic seed capsules, parastichy spirals, receptacle cup & ray petals.
  * ============================================================================ */
 function buildFibonacci(
   initialValues: Record<string, number>,
@@ -357,21 +406,23 @@ function buildFibonacci(
 ): ActivePatternObject {
   const group = new THREE.Group();
   const MAX_COUNT = 900;
+  const MAX_PETALS = 55;
 
-  // Sculpted seed teardrop via LatheGeometry (richer silhouette than spheres)
+  // Sculpted seed teardrop via LatheGeometry
   const profile: THREE.Vector2[] = [
     new THREE.Vector2(0.001, -0.14),
-    new THREE.Vector2(0.08, -0.09),
-    new THREE.Vector2(0.115, 0.0),
-    new THREE.Vector2(0.085, 0.11),
-    new THREE.Vector2(0.025, 0.21),
-    new THREE.Vector2(0.001, 0.24),
+    new THREE.Vector2(0.082, -0.09),
+    new THREE.Vector2(0.118, 0.0),
+    new THREE.Vector2(0.088, 0.115),
+    new THREE.Vector2(0.028, 0.215),
+    new THREE.Vector2(0.001, 0.25),
   ];
-  const seedGeo = new THREE.LatheGeometry(profile, 14);
-  const seedMat = new THREE.MeshStandardMaterial({
+  const seedGeo = new THREE.LatheGeometry(profile, 16);
+  const seedMat = new THREE.MeshPhysicalMaterial({
     color: 0xffffff,
-    roughness: 0.28,
+    roughness: 0.26,
     metalness: 0.72,
+    clearcoat: 0.5,
   });
 
   const seeds = new THREE.InstancedMesh(seedGeo, seedMat, MAX_COUNT);
@@ -383,31 +434,109 @@ function buildFibonacci(
   seeds.userData.wireOpacity = 0.88;
   group.add(seeds);
 
-  // Subtle guiding Fibonacci spiral line connecting inner-to-outer points (pre-allocated)
-  const MAX_GUIDE = Math.ceil(MAX_COUNT / 8) + 2;
-  const guideBuffer = new Float32Array(MAX_GUIDE * 3);
-  const guideAttr = new THREE.BufferAttribute(guideBuffer, 3);
-  const guideMat = new THREE.LineBasicMaterial({
-    color: initialPalette.wire,
+  // Subtle apical floret crown tips sitting atop emerging/mature seeds
+  const floretGeo = new THREE.OctahedronGeometry(0.036, 0);
+  const floretMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.2,
+    metalness: 0.5,
+    emissive: new THREE.Color(initialPalette.core),
+    emissiveIntensity: 0.45,
+  });
+  const florets = new THREE.InstancedMesh(floretGeo, floretMat, MAX_COUNT);
+  florets.frustumCulled = false;
+  florets.instanceColor = new THREE.InstancedBufferAttribute(
+    new Float32Array(MAX_COUNT * 3),
+    3
+  );
+  florets.userData.wireOpacity = 0.65;
+  group.add(florets);
+
+  // Sculpted beveled botanical ray petals framing the outer Fibonacci perimeter
+  const petalShape = new THREE.Shape();
+  petalShape.moveTo(0, 0);
+  petalShape.bezierCurveTo(0.24, 0.22, 0.26, 0.88, 0.0, 1.38);
+  petalShape.bezierCurveTo(-0.26, 0.88, -0.24, 0.22, 0, 0);
+  const petalGeo = new THREE.ExtrudeGeometry(petalShape, {
+    depth: 0.024,
+    bevelEnabled: true,
+    bevelThickness: 0.01,
+    bevelSize: 0.012,
+    bevelSegments: 2,
+    curveSegments: 14,
+  });
+  petalGeo.translate(0, 0, -0.012);
+  petalGeo.rotateX(Math.PI / 2); // Extend radially along +Z in local space
+  const petalMat = new THREE.MeshPhysicalMaterial({
+    color: 0xffffff,
+    roughness: 0.34,
+    metalness: 0.32,
+    clearcoat: 0.65,
     transparent: true,
-    opacity: 0.24,
+    opacity: 0.84,
+    side: THREE.DoubleSide,
+  });
+  const petals = new THREE.InstancedMesh(petalGeo, petalMat, MAX_PETALS);
+  petals.frustumCulled = false;
+  petals.instanceColor = new THREE.InstancedBufferAttribute(
+    new Float32Array(MAX_PETALS * 3),
+    3
+  );
+  petals.userData.wireOpacity = 0.72;
+  group.add(petals);
+
+  // Domed botanical receptacle calyx base cradling the seed spiral
+  const recProfile: THREE.Vector2[] = [
+    new THREE.Vector2(0.001, -0.68),
+    new THREE.Vector2(1.4, -0.58),
+    new THREE.Vector2(3.1, -0.35),
+    new THREE.Vector2(4.42, -0.08),
+    new THREE.Vector2(4.56, 0.04),
+    new THREE.Vector2(4.2, 0.06),
+    new THREE.Vector2(2.4, 0.14),
+    new THREE.Vector2(0.001, 0.18),
+  ];
+  const recGeo = new THREE.LatheGeometry(recProfile, 48);
+  const recMat = new THREE.MeshStandardMaterial({
+    color: initialPalette.outer,
+    roughness: 0.65,
+    metalness: 0.25,
+    transparent: true,
+    opacity: 0.32,
     depthWrite: false,
   });
-  const guideGeo = new THREE.BufferGeometry();
-  guideGeo.setAttribute('position', guideAttr);
-  guideGeo.setDrawRange(0, 0);
-  const guideLine = new THREE.Line(guideGeo, guideMat);
-  guideLine.userData.wireOpacity = 0.58;
-  group.add(guideLine);
+  const receptacle = new THREE.Mesh(recGeo, recMat);
+  receptacle.userData.hideInWireframe = true;
+  group.add(receptacle);
+
+  // Twin counter-winding Parastichy Fibonacci spiral families (13 CW & 21 CCW arms)
+  const MAX_PARA_SEGS = 900 * 2;
+  const paraBuffer = new Float32Array(MAX_PARA_SEGS * 6);
+  const paraColors = new Float32Array(MAX_PARA_SEGS * 6);
+  const paraPosAttr = new THREE.BufferAttribute(paraBuffer, 3);
+  const paraColAttr = new THREE.BufferAttribute(paraColors, 3);
+  const paraGeo = new THREE.BufferGeometry();
+  paraGeo.setAttribute('position', paraPosAttr);
+  paraGeo.setAttribute('color', paraColAttr);
+  paraGeo.setDrawRange(0, 0);
+  const paraMat = new THREE.LineBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.42,
+    depthWrite: false,
+  });
+  const paraLines = new THREE.LineSegments(paraGeo, paraMat);
+  paraLines.userData.wireOpacity = 0.72;
+  group.add(paraLines);
 
   // Subtle equatorial base ring framing the phyllotaxis disc
-  const rimGeo = new THREE.TorusGeometry(4.7, 0.018, 12, 128);
+  const rimGeo = new THREE.TorusGeometry(4.7, 0.02, 12, 128);
   const rimMat = new THREE.MeshStandardMaterial({
     color: initialPalette.wire,
     roughness: 0.35,
     metalness: 0.85,
     transparent: true,
-    opacity: 0.45,
+    opacity: 0.48,
   });
   const rimMesh = new THREE.Mesh(rimGeo, rimMat);
   rimMesh.rotation.x = Math.PI / 2;
@@ -415,16 +544,20 @@ function buildFibonacci(
   rimMesh.userData.wireOpacity = 0.55;
   group.add(rimMesh);
 
+  // Pre-allocated seed coordinates for parastichy connection lookups
+  const seedPosX = new Float32Array(MAX_COUNT);
+  const seedPosY = new Float32Array(MAX_COUNT);
+  const seedPosZ = new Float32Array(MAX_COUNT);
+  const seedLife = new Float32Array(MAX_COUNT);
+
   let phase = 0;
-  // Smooth organic sunflower blooming state (auto-blooms gracefully on mount)
   let bloomProgress = 0.0;
   let bloomSpeed = 1.0;
   let autoBloom = true;
   let bloomLoop = false;
   let loopHoldTimer = 0;
-  const BLOOM_DURATION = 5.4; // seconds for full graceful opening at 1.0x speed
+  const BLOOM_DURATION = 5.4;
 
-  // Gentle botanical ease-out with subtle natural overshoot on individual seed unfurl
   function easeOutBackSoft(x: number): number {
     const c1 = 0.95;
     const c3 = c1 + 1;
@@ -450,41 +583,40 @@ function buildFibonacci(
     const bp = Math.max(0, Math.min(1, bloomProgress));
 
     seeds.count = count;
-    let guideIdx = 0;
+    florets.count = count;
 
-    // Outer frame ring breathes delicately in sync with overall blossom radius
     const rimScale = 0.18 + 0.82 * easeOutCubic(Math.min(1, bp * 1.15));
     rimMesh.scale.setScalar(rimScale);
-    rimMat.opacity = 0.12 + 0.34 * easeOutCubic(bp);
+    rimMat.opacity = 0.12 + 0.36 * easeOutCubic(bp);
+    receptacle.scale.set(rimScale, 0.5 + 0.5 * Math.abs(dome), rimScale);
+    receptacle.position.y = dome * (1.25 - 1.9 * easeOutCubic(bp)) - 0.12;
 
     for (let i = 0; i < count; i++) {
       const frac = i / count;
-
-      // Staggered seed emergence: inner meristem buds first, outer spiral unfurls outward
       const birthStart = frac * 0.8;
       const birthWindow = 0.22;
       const rawLife = (bp - birthStart) / birthWindow;
 
       if (rawLife <= 0) {
-        // Seed has not sprouted yet
+        seedLife[i] = 0;
         _dummy.position.set(0, dome * 1.25, 0);
         _dummy.scale.setScalar(0.0001);
         _dummy.updateMatrix();
         seeds.setMatrixAt(i, _dummy.matrix);
+        florets.setMatrixAt(i, _dummy.matrix);
         continue;
       }
 
       const life = Math.min(1, rawLife);
+      seedLife[i] = life;
       const radialEase = easeOutCubic(life);
       const scaleEase = Math.max(0.001, easeOutBackSoft(life));
 
-      // Subtle spiral unwind rotation as each seed opens from the center
       const unwindOffset = (1 - radialEase) * 0.85;
       const rTarget = scaleNorm * Math.sqrt(i + 0.5);
       const r = rTarget * (0.06 + 0.94 * radialEase);
       const theta = i * angleRad - unwindOffset;
 
-      // Smooth parabolic dome or chalice curvature + gentle traveling ripple
       const wave =
         Math.sin(rTarget * 1.45 - t * 2.1) *
         0.16 *
@@ -495,10 +627,12 @@ function buildFibonacci(
 
       const x = Math.cos(theta) * r;
       const z = Math.sin(theta) * r;
+      seedPosX[i] = x;
+      seedPosY[i] = y;
+      seedPosZ[i] = z;
 
       _dummy.position.set(x, y, z);
 
-      // Young buds stand nearly upright; mature seeds gracefully open along dome normal
       const openFactor = easeOutCubic(life);
       const slope = -dome * 3.8 * frac * 0.18 * openFactor - (1 - openFactor) * 0.08;
       _vecA.set(Math.cos(theta) * slope, 1, Math.sin(theta) * slope).normalize();
@@ -507,30 +641,114 @@ function buildFibonacci(
       const baseSize =
         (0.58 + frac * 0.68) * (1 + 0.08 * Math.sin(rTarget * 1.45 - t * 2.1) * radialEase);
       const size = baseSize * scaleEase;
-      _dummy.scale.set(size * 0.95, size * 1.05, size * 0.95);
+      _dummy.scale.set(size * 0.95, size * 1.08, size * 0.95);
       _dummy.updateMatrix();
       seeds.setMatrixAt(i, _dummy.matrix);
 
-      // Newly emerging seeds glow warmly from the core before ripening to outer hue
+      // Floret crown perched at the seed tip
+      _dummy.position.set(
+        x + _vecA.x * 0.21 * size,
+        y + _vecA.y * 0.21 * size,
+        z + _vecA.z * 0.21 * size
+      );
+      _dummy.scale.setScalar(size * (0.65 + 0.45 * (1 - frac)));
+      _dummy.updateMatrix();
+      florets.setMatrixAt(i, _dummy.matrix);
+
       const ripen = easeOutCubic(life);
       const glowBoost = 0.08 * Math.sin(rTarget * 1.45 - t * 2.1) * radialEase;
       const colorPos = Math.min(1, Math.max(0, frac * 1.05 * ripen - glowBoost));
       sampleGradient(colorPos, palette, _colOut);
       seeds.setColorAt(i, _colOut);
-
-      // Record every 8th sprouted seed for unfolding Fibonacci parastichy trace
-      if (i % 8 === 0 && life > 0.2 && guideIdx < MAX_GUIDE) {
-        guideAttr.setXYZ(guideIdx, x, y - 0.12, z);
-        guideIdx++;
-      }
+      sampleGradient(Math.max(0, colorPos - 0.18), palette, _colOut);
+      florets.setColorAt(i, _colOut);
     }
     seeds.instanceMatrix.needsUpdate = true;
     if (seeds.instanceColor) seeds.instanceColor.needsUpdate = true;
     seeds.computeBoundingSphere();
 
-    guideAttr.needsUpdate = true;
-    guideGeo.setDrawRange(0, guideIdx);
-    rimMesh.position.y = dome * (1.25 - 1.9 * easeOutCubic(bp)) - 0.15;
+    florets.instanceMatrix.needsUpdate = true;
+    if (florets.instanceColor) florets.instanceColor.needsUpdate = true;
+    florets.computeBoundingSphere();
+
+    // Update 13- and 21-parastichy Fibonacci spiral families connecting adjacent spiral seeds
+    let segIdx = 0;
+    _colA.set(palette.core);
+    _colB.set(palette.outer);
+    for (let i = 0; i < count && segIdx + 2 < MAX_PARA_SEGS; i++) {
+      if (seedLife[i] < 0.25) continue;
+      if (i + 13 < count && seedLife[i + 13] > 0.25) {
+        const p = segIdx * 6;
+        paraBuffer[p] = seedPosX[i];
+        paraBuffer[p + 1] = seedPosY[i] - 0.06;
+        paraBuffer[p + 2] = seedPosZ[i];
+        paraBuffer[p + 3] = seedPosX[i + 13];
+        paraBuffer[p + 4] = seedPosY[i + 13] - 0.06;
+        paraBuffer[p + 5] = seedPosZ[i + 13];
+        paraColors[p] = _colA.r;
+        paraColors[p + 1] = _colA.g;
+        paraColors[p + 2] = _colA.b;
+        paraColors[p + 3] = _colA.r;
+        paraColors[p + 4] = _colA.g;
+        paraColors[p + 5] = _colA.b;
+        segIdx++;
+      }
+      if (i + 21 < count && seedLife[i + 21] > 0.25) {
+        const p = segIdx * 6;
+        paraBuffer[p] = seedPosX[i];
+        paraBuffer[p + 1] = seedPosY[i] - 0.08;
+        paraBuffer[p + 2] = seedPosZ[i];
+        paraBuffer[p + 3] = seedPosX[i + 21];
+        paraBuffer[p + 4] = seedPosY[i + 21] - 0.08;
+        paraBuffer[p + 5] = seedPosZ[i + 21];
+        paraColors[p] = _colB.r;
+        paraColors[p + 1] = _colB.g;
+        paraColors[p + 2] = _colB.b;
+        paraColors[p + 3] = _colB.r;
+        paraColors[p + 4] = _colB.g;
+        paraColors[p + 5] = _colB.b;
+        segIdx++;
+      }
+    }
+    paraPosAttr.needsUpdate = true;
+    paraColAttr.needsUpdate = true;
+    paraGeo.setDrawRange(0, segIdx * 2);
+
+    // Outer ray petals unfurl around rim in staggered Fibonacci sequence
+    const petalLife = THREE.MathUtils.clamp((bp - 0.35) / 0.65, 0, 1);
+    const petalEase = easeOutCubic(petalLife);
+    petals.count = MAX_PETALS;
+    const outerY = dome * (1.25 - 1.9 * easeOutCubic(bp));
+    for (let p = 0; p < MAX_PETALS; p++) {
+      const tier = p < 21 ? 0 : 1;
+      const theta = p * angleRad + tier * 0.14;
+      const rRing = (4.22 + tier * 0.18) * (0.25 + 0.75 * petalEase);
+      const px = Math.cos(theta) * rRing;
+      const pz = Math.sin(theta) * rRing;
+      const waveP = Math.sin(theta * 3 - t * 1.4) * 0.08 * petalEase;
+      _dummy.position.set(px, outerY - tier * 0.08 + waveP, pz);
+      // Young petals curl upright toward center, mature petals open outward along dome rim
+      const pitch = THREE.MathUtils.lerp(
+        -1.15,
+        0.18 + tier * 0.14 - dome * 0.16,
+        petalEase
+      );
+      _dummy.rotation.set(0, -theta + Math.PI / 2, 0);
+      _dummy.rotateX(pitch);
+      const pScale = Math.max(0.001, petalEase * (tier === 0 ? 0.92 : 1.08));
+      _dummy.scale.set(pScale, pScale, pScale);
+      _dummy.updateMatrix();
+      petals.setMatrixAt(p, _dummy.matrix);
+      sampleGradient(0.76 + tier * 0.2, palette, _colOut);
+      petals.setColorAt(p, _colOut);
+    }
+    petals.instanceMatrix.needsUpdate = true;
+    if (petals.instanceColor) petals.instanceColor.needsUpdate = true;
+    petals.computeBoundingSphere();
+
+    rimMesh.position.y = outerY - 0.15;
+    floretMat.emissive.set(palette.core);
+    recMat.color.set(palette.outer);
   }
 
   let lastValues = initialValues;
@@ -548,7 +766,6 @@ function buildFibonacci(
     updatePalette(palette, values) {
       lastValues = values;
       lastPalette = palette;
-      guideMat.color.set(palette.wire);
       rimMat.color.set(palette.wire);
       applyLayout(values, palette, phase);
     },
@@ -557,7 +774,6 @@ function buildFibonacci(
       lastPalette = palette;
       if (playing) {
         phase += delta * Math.max(0, values.speed);
-        // Gentle golden spiral rotation slows slightly as flower reaches full bloom
         const spinBoost = autoBloom
           ? 0.14 + 0.1 * Math.min(2, bloomSpeed)
           : 0.08;
@@ -613,7 +829,7 @@ function buildFibonacci(
 
 /* ============================================================================
  * 2. NAUTILUS / LOGARITHMIC SPIRAL
- * Sculptural 3D tapering shell with metallic chamber septum rings.
+ * Nacreous fluted shell, concave chamber septa, central siphuncle & φ-spokes.
  * ============================================================================ */
 function buildNautilus(
   initialValues: Record<string, number>,
@@ -623,36 +839,105 @@ function buildNautilus(
 
   const shellMat = new THREE.MeshPhysicalMaterial({
     vertexColors: true,
-    roughness: 0.34,
-    metalness: 0.42,
-    clearcoat: 0.65,
-    clearcoatRoughness: 0.25,
+    roughness: 0.28,
+    metalness: 0.36,
+    clearcoat: 0.85,
+    clearcoatRoughness: 0.18,
+    iridescence: 0.42,
+    iridescenceIOR: 1.33,
+    transparent: true,
+    opacity: 0.72,
+    depthWrite: true,
     side: THREE.DoubleSide,
   });
-  let shellMesh = new THREE.Mesh(new THREE.BufferGeometry(), shellMat);
-  shellMesh.userData.wireOpacity = 0.72;
+  const shellMesh = new THREE.Mesh(new THREE.BufferGeometry(), shellMat);
+  shellMesh.userData.wireOpacity = 0.65;
   group.add(shellMesh);
 
+  // Inner pearl-metallic siphuncle tube threading all chamber centers
+  const siphoMat = new THREE.MeshPhysicalMaterial({
+    color: initialPalette.core,
+    emissive: new THREE.Color(initialPalette.mid),
+    emissiveIntensity: 0.35,
+    roughness: 0.18,
+    metalness: 0.88,
+    clearcoat: 0.9,
+  });
+  const siphoMesh = new THREE.Mesh(new THREE.BufferGeometry(), siphoMat);
+  siphoMesh.userData.wireOpacity = 0.92;
+  group.add(siphoMesh);
+
+  // Outer logarithmic spine guide & radial φ-vector spokes
   const wireMat = new THREE.LineBasicMaterial({
     color: initialPalette.wire,
     transparent: true,
-    opacity: 0.45,
+    opacity: 0.48,
   });
   const spineLine = new THREE.Line(new THREE.BufferGeometry(), wireMat);
   spineLine.userData.wireOpacity = 0.9;
   group.add(spineLine);
 
+  const spokeMat = new THREE.LineBasicMaterial({
+    color: initialPalette.core,
+    transparent: true,
+    opacity: 0.34,
+  });
+  const spokeLines = new THREE.LineSegments(new THREE.BufferGeometry(), spokeMat);
+  spokeLines.userData.wireOpacity = 0.72;
+  group.add(spokeLines);
+
   const MAX_CHAMBERS = 64;
-  const ringGeo = new THREE.TorusGeometry(1, 0.028, 10, 36);
+  // Metallic outer suture collar rings
+  const ringGeo = new THREE.TorusGeometry(1, 0.026, 10, 42);
   const ringMat = new THREE.MeshStandardMaterial({
     color: initialPalette.core,
-    roughness: 0.22,
-    metalness: 0.88,
+    roughness: 0.2,
+    metalness: 0.9,
   });
   const chambers = new THREE.InstancedMesh(ringGeo, ringMat, MAX_CHAMBERS);
   chambers.frustumCulled = false;
-  chambers.userData.wireOpacity = 0.75;
+  chambers.userData.wireOpacity = 0.78;
   group.add(chambers);
+
+  // Concave nacreous internal septum walls (LatheGeometry saucer membrane)
+  const septaProfile: THREE.Vector2[] = [
+    new THREE.Vector2(0.08, -0.18),
+    new THREE.Vector2(0.32, -0.16),
+    new THREE.Vector2(0.65, -0.1),
+    new THREE.Vector2(0.92, -0.02),
+    new THREE.Vector2(0.98, 0.01),
+  ];
+  const septaGeo = new THREE.LatheGeometry(septaProfile, 28);
+  septaGeo.rotateX(Math.PI / 2); // Cup opens along +Z
+  const septaMat = new THREE.MeshPhysicalMaterial({
+    color: 0xffffff,
+    roughness: 0.22,
+    metalness: 0.55,
+    clearcoat: 0.75,
+    transparent: true,
+    opacity: 0.52,
+    side: THREE.DoubleSide,
+  });
+  const septa = new THREE.InstancedMesh(septaGeo, septaMat, MAX_CHAMBERS);
+  septa.frustumCulled = false;
+  septa.instanceColor = new THREE.InstancedBufferAttribute(
+    new Float32Array(MAX_CHAMBERS * 3),
+    3
+  );
+  septa.userData.wireOpacity = 0.52;
+  group.add(septa);
+
+  // Flared sculptural aperture rim at the shell mouth
+  const lipGeo = new THREE.TorusGeometry(1, 0.06, 14, 48);
+  const lipMat = new THREE.MeshPhysicalMaterial({
+    color: initialPalette.core,
+    roughness: 0.18,
+    metalness: 0.88,
+    clearcoat: 0.9,
+  });
+  const lipMesh = new THREE.Mesh(lipGeo, lipMat);
+  lipMesh.userData.wireOpacity = 0.88;
+  group.add(lipMesh);
 
   let animTime = 0;
 
@@ -663,9 +948,8 @@ function buildNautilus(
     const chamberCount = Math.max(8, Math.min(MAX_CHAMBERS, Math.round(values.chambers)));
 
     const maxTheta = turns * Math.PI * 2;
-    const uSegs = 140;
-    const vSegs = 28;
-    // Normalize radius so shell fits nicely regardless of growth rate
+    const uSegs = 180;
+    const vSegs = 34;
     const rawMaxR = Math.exp(b * maxTheta);
     const scaleFactor = 3.85 / rawMaxR;
 
@@ -673,6 +957,8 @@ function buildNautilus(
     const colors: number[] = [];
     const indices: number[] = [];
     const spinePts: number[] = [];
+    const siphoCurvePts: THREE.Vector3[] = [];
+    const spokePts: number[] = [];
 
     for (let i = 0; i <= uSegs; i++) {
       const u = i / uSegs;
@@ -684,11 +970,12 @@ function buildNautilus(
       const cx = Math.cos(theta) * R;
       const cz = Math.sin(theta) * R;
       spinePts.push(cx, centerY, cz);
+      if (i % 3 === 0 || i === uSegs) {
+        siphoCurvePts.push(new THREE.Vector3(cx, centerY, cz));
+      }
 
-      // Subtle spiral rib modulation for tactile natural shell texture
-      const rib = 1 + 0.045 * Math.sin(u * chamberCount * Math.PI * 2);
-
-      // Local frame
+      // Pronounced suture growth-band ribs + fine longitudinal striations
+      const rib = 1 + 0.048 * Math.sin(u * chamberCount * Math.PI * 2);
       const radX = Math.cos(theta);
       const radZ = Math.sin(theta);
 
@@ -699,15 +986,17 @@ function buildNautilus(
         const phi = v * Math.PI * 2;
         const cosP = Math.cos(phi);
         const sinP = Math.sin(phi);
+        const flute = 1 + 0.022 * Math.cos(phi * 10);
 
-        const px = cx + radX * cosP * tubeR * rib;
-        const py = centerY + sinP * tubeR * 1.12 * rib;
-        const pz = cz + radZ * cosP * tubeR * rib;
+        const px = cx + radX * cosP * tubeR * rib * flute;
+        const py = centerY + sinP * tubeR * 1.12 * rib * flute;
+        const pz = cz + radZ * cosP * tubeR * rib * flute;
 
         positions.push(px, py, pz);
 
-        // Shade crest subtly brighter for sculptural readability
-        const crestShade = 0.78 + 0.28 * Math.max(0, sinP * 0.6 + 0.4);
+        const crestShade =
+          (0.74 + 0.3 * Math.max(0, sinP * 0.6 + 0.4)) *
+          (0.92 + 0.1 * Math.sin(u * chamberCount * Math.PI * 2));
         colors.push(
           Math.min(1, _colOut.r * crestShade),
           Math.min(1, _colOut.g * crestShade),
@@ -736,24 +1025,44 @@ function buildNautilus(
     shellMesh.geometry.dispose();
     shellMesh.geometry = newGeo;
 
+    // Continuous siphuncle pearl-tube through all chambers
+    const siphoCurve = new THREE.CatmullRomCurve3(siphoCurvePts);
+    siphoMesh.geometry.dispose();
+    siphoMesh.geometry = new THREE.TubeGeometry(siphoCurve, 140, 0.055, 10, false);
+
     spineLine.geometry.dispose();
     spineLine.geometry = new THREE.BufferGeometry().setAttribute(
       'position',
       new THREE.Float32BufferAttribute(spinePts, 3)
     );
 
-    // Metallic chamber septum rings along the spiral
+    // Quarter-turn logarithmic radial vectors r(θ) from central axis
+    const quarterSteps = Math.max(4, Math.floor(turns * 4));
+    for (let q = 1; q <= quarterSteps; q++) {
+      const u = q / quarterSteps;
+      const theta = u * maxTheta;
+      const R = Math.exp(b * theta) * scaleFactor;
+      const cy = (u - 0.5) * pitch * 3.4;
+      spokePts.push(0, cy, 0, Math.cos(theta) * R, cy, Math.sin(theta) * R);
+    }
+    spokeLines.geometry.dispose();
+    spokeLines.geometry = new THREE.BufferGeometry().setAttribute(
+      'position',
+      new THREE.Float32BufferAttribute(spokePts, 3)
+    );
+
+    // Metallic chamber suture rings & concave internal septa membranes
     chambers.count = chamberCount;
+    septa.count = chamberCount;
     for (let i = 0; i < chamberCount; i++) {
       const u = (i + 1) / (chamberCount + 0.5);
       const theta = u * maxTheta;
       const R = Math.exp(b * theta) * scaleFactor;
-      const tubeR = R * 0.46 * (0.28 + 0.72 * u);
+      const tubeR = R * 0.45 * (0.28 + 0.72 * u);
       const cy = (u - 0.5) * pitch * 3.4;
 
       _dummy.position.set(Math.cos(theta) * R, cy, Math.sin(theta) * R);
 
-      // Align torus normal with spiral tangent
       const dt = 0.01;
       const R2 = Math.exp(b * (theta + dt)) * scaleFactor;
       _vecA.set(
@@ -766,12 +1075,41 @@ function buildNautilus(
       _dummy.scale.set(tubeR, tubeR * 1.12, 1);
       _dummy.updateMatrix();
       chambers.setMatrixAt(i, _dummy.matrix);
+
+      _dummy.scale.set(tubeR * 0.96, tubeR * 1.08, tubeR * 0.85);
+      _dummy.updateMatrix();
+      septa.setMatrixAt(i, _dummy.matrix);
+      sampleGradient(1 - u * 0.88, palette, _colOut);
+      septa.setColorAt(i, _colOut);
     }
     chambers.instanceMatrix.needsUpdate = true;
     chambers.computeBoundingSphere();
+    septa.instanceMatrix.needsUpdate = true;
+    if (septa.instanceColor) septa.instanceColor.needsUpdate = true;
+    septa.computeBoundingSphere();
+
+    // Aperture lip collar at shell mouth (u = 1)
+    const mouthR = Math.exp(b * maxTheta) * scaleFactor;
+    const mouthTubeR = mouthR * 0.45;
+    const mouthY = 0.5 * pitch * 3.4;
+    lipMesh.position.set(Math.cos(maxTheta) * mouthR, mouthY, Math.sin(maxTheta) * mouthR);
+    const dtM = 0.01;
+    const Rprev = Math.exp(b * (maxTheta - dtM)) * scaleFactor;
+    _vecA.set(
+      Math.cos(maxTheta) * mouthR - Math.cos(maxTheta - dtM) * Rprev,
+      (dtM / maxTheta) * pitch * 3.4,
+      Math.sin(maxTheta) * mouthR - Math.sin(maxTheta - dtM) * Rprev
+    ).normalize();
+    _vecB.set(0, 0, 1);
+    lipMesh.quaternion.setFromUnitVectors(_vecB, _vecA);
+    lipMesh.scale.set(mouthTubeR, mouthTubeR * 1.12, 1);
 
     ringMat.color.set(palette.core);
+    lipMat.color.set(palette.core);
+    siphoMat.color.set(palette.core);
+    siphoMat.emissive.set(palette.mid);
     wireMat.color.set(palette.wire);
+    spokeMat.color.set(palette.core);
   }
 
   rebuild(initialValues, initialPalette);
@@ -2218,22 +2556,35 @@ function buildSuperformula(
 
 /* ============================================================================
  * 11. L-SYSTEM & FRACTAL GROWTH TREE
- * 3-way 3D golden-twist recursive botanical branching with terminal buds.
+ * Flared organic limbs, vascular fork collars, beveled 3-leaf whorls,
+ * apical meristem buds, mirroring fractal root network & ascending sap flow.
  * ============================================================================ */
 function buildLSystem(
   initialValues: Record<string, number>,
   initialPalette: PaletteConfig
 ): ActivePatternObject {
   const group = new THREE.Group();
-  const MAX_BRANCHES = 1200;
-  const MAX_BUDS = 800;
+  const MAX_BRANCHES = 1350;
+  const MAX_COLLARS = 650;
+  const MAX_LEAVES = 1900;
+  const MAX_BUDS = 750;
+  const MAX_ROOTS = 64;
+  const MAX_SAP = 180;
 
-  const branchGeo = new THREE.CylinderGeometry(0.68, 1.0, 1.0, 7, 1);
-  branchGeo.translate(0, 0.5, 0);
+  // Organically flared limb segment via LatheGeometry (y ∈ [0, 1])
+  const limbProfile: THREE.Vector2[] = [
+    new THREE.Vector2(1.22, 0.0),
+    new THREE.Vector2(1.02, 0.12),
+    new THREE.Vector2(0.88, 0.45),
+    new THREE.Vector2(0.75, 0.84),
+    new THREE.Vector2(0.78, 0.96),
+    new THREE.Vector2(0.66, 1.0),
+  ];
+  const branchGeo = new THREE.LatheGeometry(limbProfile, 12);
   const branchMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
-    roughness: 0.42,
-    metalness: 0.48,
+    roughness: 0.48,
+    metalness: 0.38,
   });
   const branches = new THREE.InstancedMesh(branchGeo, branchMat, MAX_BRANCHES);
   branches.frustumCulled = false;
@@ -2244,27 +2595,107 @@ function buildLSystem(
   branches.userData.wireOpacity = 0.85;
   group.add(branches);
 
-  const budGeo = new THREE.SphereGeometry(0.085, 10, 10);
-  const budMat = new THREE.MeshBasicMaterial({ color: initialPalette.core });
+  // Vascular node collars at every branch bifurcation
+  const collarGeo = new THREE.TorusGeometry(1.02, 0.16, 8, 16);
+  collarGeo.rotateX(Math.PI / 2);
+  const collarMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.32,
+    metalness: 0.65,
+  });
+  const collars = new THREE.InstancedMesh(collarGeo, collarMat, MAX_COLLARS);
+  collars.frustumCulled = false;
+  collars.instanceColor = new THREE.InstancedBufferAttribute(
+    new Float32Array(MAX_COLLARS * 3),
+    3
+  );
+  collars.userData.wireOpacity = 0.78;
+  group.add(collars);
+
+  // Sculpted beveled botanical leaf blade (ExtrudeGeometry)
+  const leafShape = new THREE.Shape();
+  leafShape.moveTo(0, 0);
+  leafShape.bezierCurveTo(0.11, 0.12, 0.14, 0.34, 0.0, 0.54);
+  leafShape.bezierCurveTo(-0.14, 0.34, -0.11, 0.12, 0, 0);
+  const leafGeo = new THREE.ExtrudeGeometry(leafShape, {
+    depth: 0.014,
+    bevelEnabled: true,
+    bevelThickness: 0.006,
+    bevelSize: 0.006,
+    bevelSegments: 1,
+    curveSegments: 8,
+  });
+  leafGeo.translate(0, 0, -0.007);
+  leafGeo.rotateX(Math.PI / 2); // Blade points along +Z
+  const leafMat = new THREE.MeshPhysicalMaterial({
+    color: 0xffffff,
+    roughness: 0.34,
+    metalness: 0.22,
+    clearcoat: 0.55,
+    side: THREE.DoubleSide,
+  });
+  const leaves = new THREE.InstancedMesh(leafGeo, leafMat, MAX_LEAVES);
+  leaves.frustumCulled = false;
+  leaves.instanceColor = new THREE.InstancedBufferAttribute(
+    new Float32Array(MAX_LEAVES * 3),
+    3
+  );
+  leaves.userData.wireOpacity = 0.74;
+  group.add(leaves);
+
+  // Glowing apical meristem blossom buds nestled in terminal whorls
+  const budGeo = new THREE.IcosahedronGeometry(0.068, 1);
+  const budMat = new THREE.MeshStandardMaterial({
+    color: initialPalette.core,
+    emissive: new THREE.Color(initialPalette.core),
+    emissiveIntensity: 0.75,
+    roughness: 0.2,
+    metalness: 0.3,
+  });
   const buds = new THREE.InstancedMesh(budGeo, budMat, MAX_BUDS);
   buds.frustumCulled = false;
-  buds.userData.wireOpacity = 0.9;
+  buds.userData.wireOpacity = 0.92;
   group.add(buds);
 
-  // Subtle base soil ring anchoring the trunk
-  const baseGeo = new THREE.TorusGeometry(1.65, 0.02, 10, 72);
+  // Mirroring subterranean fractal root buttress network
+  const roots = new THREE.InstancedMesh(branchGeo, branchMat, MAX_ROOTS);
+  roots.frustumCulled = false;
+  roots.instanceColor = new THREE.InstancedBufferAttribute(
+    new Float32Array(MAX_ROOTS * 3),
+    3
+  );
+  roots.userData.wireOpacity = 0.72;
+  group.add(roots);
+
+  // Bioluminescent sap / auxin flow pulses ascending the vascular tree
+  const sapGeo = new THREE.SphereGeometry(0.042, 8, 8);
+  const sapMat = new THREE.MeshBasicMaterial({ color: initialPalette.core });
+  const sapPulses = new THREE.InstancedMesh(sapGeo, sapMat, MAX_SAP);
+  sapPulses.frustumCulled = false;
+  sapPulses.userData.wireOpacity = 0.95;
+  group.add(sapPulses);
+
+  // Tiered architectural astrolabe root-collar pedestal
+  const baseGeo = new THREE.TorusGeometry(1.75, 0.022, 10, 84);
   baseGeo.rotateX(Math.PI / 2);
   const baseMat = new THREE.MeshStandardMaterial({
     color: initialPalette.wire,
     roughness: 0.35,
     metalness: 0.8,
     transparent: true,
-    opacity: 0.45,
+    opacity: 0.48,
   });
   const baseRing = new THREE.Mesh(baseGeo, baseMat);
   baseRing.position.y = -2.35;
   baseRing.userData.wireOpacity = 0.58;
   group.add(baseRing);
+
+  const innerBaseGeo = new THREE.TorusGeometry(0.95, 0.015, 8, 64);
+  innerBaseGeo.rotateX(Math.PI / 2);
+  const innerBaseRing = new THREE.Mesh(innerBaseGeo, baseMat);
+  innerBaseRing.position.y = -2.35;
+  innerBaseRing.userData.wireOpacity = 0.52;
+  group.add(innerBaseRing);
 
   const _dir = new THREE.Vector3();
   const _start = new THREE.Vector3();
@@ -2272,8 +2703,10 @@ function buildLSystem(
   const _orthoA = new THREE.Vector3();
   const _orthoB = new THREE.Vector3();
   const _childDir = new THREE.Vector3();
+  const _leafDir = new THREE.Vector3();
   const _qSpin = new THREE.Quaternion();
   const _qTilt = new THREE.Quaternion();
+  const _zAxis = new THREE.Vector3(0, 0, 1);
 
   let phase = 0;
 
@@ -2294,7 +2727,7 @@ function buildLSystem(
     const angleRad = THREE.MathUtils.degToRad(values.angle ?? 28);
     const ratio = values.ratio ?? 0.72;
     const growth = Math.max(0.08, Math.min(1, values.growth ?? 1));
-    const sway = Math.sin(t * 0.9) * 0.032;
+    const sway = Math.sin(t * 0.9) * 0.03;
 
     const stack: Node[] = [
       {
@@ -2305,13 +2738,16 @@ function buildLSystem(
         dy: 1,
         dz: 0,
         len: 1.85,
-        rad: 0.145,
+        rad: 0.155,
         depth: 0,
       },
     ];
 
     let bCount = 0;
+    let cCount = 0;
+    let lCount = 0;
     let budCount = 0;
+    let sapCount = 0;
     const maxDepthFloat = growth * gens;
 
     while (stack.length > 0 && bCount < MAX_BRANCHES) {
@@ -2340,23 +2776,67 @@ function buildLSystem(
 
       _end.copy(_start).addScaledVector(_dir, effLen);
 
-      if (node.depth >= gens - 1 || stageLife < 0.28) {
-        if (budCount < MAX_BUDS && node.depth >= Math.max(1, gens - 2)) {
-          _dummy.position.copy(_end);
-          _dummy.scale.setScalar(0.55 + easeLife * 0.65);
-          _dummy.updateMatrix();
-          buds.setMatrixAt(budCount++, _dummy.matrix);
-        }
-        continue;
+      // Ascending bioluminescent sap droplet along trunk & main branches
+      if (node.depth <= 3 && sapCount < MAX_SAP && easeLife > 0.35) {
+        const sapU = (t * 0.55 + node.depth * 0.27 + bCount * 0.13) % 1;
+        _dummy.position.copy(_start).lerp(_end, sapU);
+        _dummy.quaternion.identity();
+        const sScale = Math.max(0.35, 1.15 - node.depth * 0.22);
+        _dummy.scale.setScalar(sScale);
+        _dummy.updateMatrix();
+        sapPulses.setMatrixAt(sapCount++, _dummy.matrix);
       }
 
-      // Build stable orthonormal basis around parent branch direction
       if (Math.abs(_dir.y) < 0.92) {
         _orthoA.set(0, 1, 0).cross(_dir).normalize();
       } else {
         _orthoA.set(1, 0, 0).cross(_dir).normalize();
       }
       _orthoB.copy(_dir).cross(_orthoA).normalize();
+
+      // Add botanical 3-leaf phyllotaxis whorl on outer living twigs
+      if (node.depth >= Math.max(1, gens - 2) && stageLife > 0.22) {
+        const leafProgress = THREE.MathUtils.clamp((stageLife - 0.15) / 0.85, 0.05, 1);
+        const whorlCount = node.depth >= gens - 1 ? 3 : 2;
+        for (let lf = 0; lf < whorlCount && lCount < MAX_LEAVES; lf++) {
+          const az = node.depth * 2.39996 + (lf / whorlCount) * Math.PI * 2 + bCount * 0.7;
+          _qSpin.setFromAxisAngle(_dir, az);
+          _qTilt.setFromAxisAngle(_orthoA, THREE.MathUtils.lerp(0.35, 1.05, leafProgress));
+          _leafDir.copy(_dir).applyQuaternion(_qTilt).applyQuaternion(_qSpin).normalize();
+          _dummy.position.copy(_end).addScaledVector(_dir, -effLen * 0.18 * (lf % 2));
+          _dummy.quaternion.setFromUnitVectors(_zAxis, _leafDir);
+          const lScale = (0.55 + leafProgress * 0.65) * (node.depth >= gens - 1 ? 0.92 : 1.08);
+          _dummy.scale.setScalar(lScale);
+          _dummy.updateMatrix();
+          leaves.setMatrixAt(lCount, _dummy.matrix);
+          sampleGradient(Math.max(0, 0.12 + (1 - colorT) * 0.45 - lf * 0.08), palette, _colOut);
+          leaves.setColorAt(lCount, _colOut);
+          lCount++;
+        }
+      }
+
+      if (node.depth >= gens - 1 || stageLife < 0.28) {
+        if (budCount < MAX_BUDS && node.depth >= Math.max(1, gens - 2)) {
+          _dummy.position.copy(_end);
+          _dummy.quaternion.identity();
+          _dummy.scale.setScalar(0.55 + easeLife * 0.72);
+          _dummy.updateMatrix();
+          buds.setMatrixAt(budCount++, _dummy.matrix);
+        }
+        continue;
+      }
+
+      // Fork collar ring at branching node
+      if (cCount < MAX_COLLARS && stageLife > 0.35) {
+        _dummy.position.copy(_end);
+        _dummy.quaternion.setFromUnitVectors(_up, _dir);
+        _dummy.scale.set(effRad * 0.72, effRad * 0.72, effRad * 0.72);
+        _dummy.updateMatrix();
+        collars.setMatrixAt(cCount, _dummy.matrix);
+        sampleGradient(Math.max(0, 0.9 - colorT * 0.8), palette, _colOut);
+        collars.setColorAt(cCount, _colOut);
+        cCount++;
+      }
 
       const childBranches = node.depth >= 4 ? 2 : 3;
       const goldenTwist = node.depth * 2.3999632 + 0.35;
@@ -2379,16 +2859,73 @@ function buildLSystem(
       }
     }
 
+    // Mirroring fractal root buttress system radiating below base collar
+    let rCount = 0;
+    const rootEase = Math.min(1, growth * 1.45);
+    const primaryRoots = 5;
+    for (let r = 0; r < primaryRoots && rCount < MAX_ROOTS; r++) {
+      const rAz = (r / primaryRoots) * Math.PI * 2 + 0.4;
+      const tilt = 1.18;
+      _dir.set(Math.cos(rAz) * Math.sin(tilt), -Math.cos(tilt), Math.sin(rAz) * Math.sin(tilt)).normalize();
+      const rLen = 0.88 * rootEase;
+      const rRad = 0.11 * (0.5 + 0.5 * rootEase);
+      _dummy.position.set(0, -2.32, 0);
+      _dummy.quaternion.setFromUnitVectors(_up, _dir);
+      _dummy.scale.set(rRad, Math.max(0.01, rLen), rRad);
+      _dummy.updateMatrix();
+      roots.setMatrixAt(rCount, _dummy.matrix);
+      sampleGradient(0.95, palette, _colOut);
+      roots.setColorAt(rCount++, _colOut);
+
+      _end.set(0, -2.32, 0).addScaledVector(_dir, rLen);
+      for (let sr = 0; sr < 2 && rCount < MAX_ROOTS; sr++) {
+        const subAz = rAz + (sr === 0 ? -0.45 : 0.45);
+        _childDir.set(
+          Math.cos(subAz) * 0.92,
+          -0.38,
+          Math.sin(subAz) * 0.92
+        ).normalize();
+        _dummy.position.copy(_end);
+        _dummy.quaternion.setFromUnitVectors(_up, _childDir);
+        _dummy.scale.set(rRad * 0.58, Math.max(0.01, rLen * 0.65), rRad * 0.58);
+        _dummy.updateMatrix();
+        roots.setMatrixAt(rCount, _dummy.matrix);
+        sampleGradient(0.82, palette, _colOut);
+        roots.setColorAt(rCount++, _colOut);
+      }
+    }
+
     branches.count = bCount;
     branches.instanceMatrix.needsUpdate = true;
     if (branches.instanceColor) branches.instanceColor.needsUpdate = true;
     branches.computeBoundingSphere();
 
+    collars.count = cCount;
+    collars.instanceMatrix.needsUpdate = true;
+    if (collars.instanceColor) collars.instanceColor.needsUpdate = true;
+    collars.computeBoundingSphere();
+
+    leaves.count = lCount;
+    leaves.instanceMatrix.needsUpdate = true;
+    if (leaves.instanceColor) leaves.instanceColor.needsUpdate = true;
+    leaves.computeBoundingSphere();
+
     buds.count = budCount;
     buds.instanceMatrix.needsUpdate = true;
     buds.computeBoundingSphere();
 
+    roots.count = rCount;
+    roots.instanceMatrix.needsUpdate = true;
+    if (roots.instanceColor) roots.instanceColor.needsUpdate = true;
+    roots.computeBoundingSphere();
+
+    sapPulses.count = sapCount;
+    sapPulses.instanceMatrix.needsUpdate = true;
+    sapPulses.computeBoundingSphere();
+
     budMat.color.set(palette.core);
+    budMat.emissive.set(palette.core);
+    sapMat.color.set(palette.core);
     baseMat.color.set(palette.wire);
   }
 
@@ -2417,7 +2954,9 @@ function buildLSystem(
 
 /* ============================================================================
  * 12. DNA DOUBLE HELIX
- * Antiparallel metallic strands connected by dual-tone base-pair rungs.
+ * Realistic B-DNA architecture: Major & Minor grooves (138° offset),
+ * phosphate-oxygen hubs, beveled deoxyribose pentose rings, 5'→3' chevrons,
+ * fused purine (6+5) & pyrimidine (6) bases with A=T (2) / G≡C (3) H-bonds.
  * ============================================================================ */
 function buildHelix(
   initialValues: Record<string, number>,
@@ -2426,67 +2965,245 @@ function buildHelix(
   const group = new THREE.Group();
   const MAX_RUNGS = 56;
   const HEIGHT = 6.2;
+  const GROOVE_ANGLE = 2.41; // ~138° B-DNA Major/Minor groove asymmetry
 
+  // Antiparallel phosphodiester ribbon backbones
   const strandMatA = new THREE.MeshPhysicalMaterial({
     color: initialPalette.core,
-    roughness: 0.22,
-    metalness: 0.78,
-    clearcoat: 0.85,
+    roughness: 0.2,
+    metalness: 0.82,
+    clearcoat: 0.9,
   });
   const strandMatB = new THREE.MeshPhysicalMaterial({
     color: initialPalette.mid,
-    roughness: 0.24,
-    metalness: 0.72,
-    clearcoat: 0.8,
+    roughness: 0.22,
+    metalness: 0.76,
+    clearcoat: 0.85,
   });
   const strandMeshA = new THREE.Mesh(new THREE.BufferGeometry(), strandMatA);
   const strandMeshB = new THREE.Mesh(new THREE.BufferGeometry(), strandMatB);
   strandMeshA.userData.wireOpacity = 0.88;
-  strandMeshB.userData.wireOpacity = 0.82;
+  strandMeshB.userData.wireOpacity = 0.84;
   group.add(strandMeshA, strandMeshB);
 
-  // Dual-tone base-pair half-rungs
-  const rungGeo = new THREE.CylinderGeometry(0.045, 0.045, 1.0, 8);
-  rungGeo.rotateZ(Math.PI / 2);
-  const rungMatA = new THREE.MeshStandardMaterial({
+  // Sculpted tetrahedral phosphate hubs (PO4-) along both backbones
+  const phosphateGeo = new THREE.IcosahedronGeometry(0.105, 1);
+  const phosphateMat = new THREE.MeshPhysicalMaterial({
     color: initialPalette.core,
-    roughness: 0.28,
-    metalness: 0.55,
+    emissive: new THREE.Color(initialPalette.mid),
+    emissiveIntensity: 0.25,
+    roughness: 0.18,
+    metalness: 0.85,
+    clearcoat: 0.9,
   });
-  const rungMatB = new THREE.MeshStandardMaterial({
-    color: initialPalette.outer,
-    roughness: 0.28,
-    metalness: 0.55,
-  });
-  const rungsA = new THREE.InstancedMesh(rungGeo, rungMatA, MAX_RUNGS);
-  const rungsB = new THREE.InstancedMesh(rungGeo, rungMatB, MAX_RUNGS);
-  rungsA.frustumCulled = false;
-  rungsB.frustumCulled = false;
-  rungsA.userData.wireOpacity = 0.82;
-  rungsB.userData.wireOpacity = 0.82;
-  group.add(rungsA, rungsB);
+  const phosphates = new THREE.InstancedMesh(phosphateGeo, phosphateMat, MAX_RUNGS * 2);
+  phosphates.frustumCulled = false;
+  phosphates.userData.wireOpacity = 0.92;
+  group.add(phosphates);
 
-  // Nucleotide spheres along both strands
-  const nodeGeo = new THREE.SphereGeometry(0.125, 12, 12);
-  const nodeMat = new THREE.MeshBasicMaterial({ color: initialPalette.core });
-  const nodes = new THREE.InstancedMesh(nodeGeo, nodeMat, MAX_RUNGS * 2);
-  nodes.frustumCulled = false;
-  nodes.userData.wireOpacity = 0.9;
-  group.add(nodes);
+  // Non-bridging oxygen satellites bonded radially to each phosphate hub
+  const oxyGeo = new THREE.SphereGeometry(0.044, 8, 8);
+  const oxyMat = new THREE.MeshStandardMaterial({
+    color: initialPalette.outer,
+    emissive: new THREE.Color(initialPalette.core),
+    emissiveIntensity: 0.35,
+    roughness: 0.25,
+    metalness: 0.65,
+  });
+  const oxygens = new THREE.InstancedMesh(oxyGeo, oxyMat, MAX_RUNGS * 4);
+  oxygens.frustumCulled = false;
+  oxygens.userData.wireOpacity = 0.78;
+  group.add(oxygens);
+
+  // Deoxyribose 5-membered pentose sugar ring (ExtrudeGeometry with hollow core)
+  const pentShape = new THREE.Shape();
+  const pRad = 0.125;
+  for (let k = 0; k < 5; k++) {
+    const a = (k / 5) * Math.PI * 2 - Math.PI / 2;
+    const x = Math.cos(a) * pRad;
+    const y = Math.sin(a) * pRad;
+    if (k === 0) pentShape.moveTo(x, y);
+    else pentShape.lineTo(x, y);
+  }
+  pentShape.closePath();
+  const pentHole = new THREE.Path();
+  pentHole.absarc(0, 0, 0.048, 0, Math.PI * 2, true);
+  pentShape.holes.push(pentHole);
+  const sugarGeo = new THREE.ExtrudeGeometry(pentShape, {
+    depth: 0.042,
+    bevelEnabled: true,
+    bevelThickness: 0.01,
+    bevelSize: 0.008,
+    bevelSegments: 2,
+  });
+  sugarGeo.translate(0, 0, -0.021);
+  const sugarMat = new THREE.MeshPhysicalMaterial({
+    color: initialPalette.mid,
+    roughness: 0.26,
+    metalness: 0.68,
+    clearcoat: 0.75,
+  });
+  const sugars = new THREE.InstancedMesh(sugarGeo, sugarMat, MAX_RUNGS * 2);
+  sugars.frustumCulled = false;
+  sugars.userData.wireOpacity = 0.85;
+  group.add(sugars);
+
+  // 5' -> 3' Antiparallel polarity collar chevrons on strands
+  const chevronGeo = new THREE.ConeGeometry(0.088, 0.16, 10);
+  const chevronMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.22,
+    metalness: 0.8,
+  });
+  const chevrons = new THREE.InstancedMesh(chevronGeo, chevronMat, MAX_RUNGS * 2);
+  chevrons.frustumCulled = false;
+  chevrons.instanceColor = new THREE.InstancedBufferAttribute(
+    new Float32Array(MAX_RUNGS * 2 * 3),
+    3
+  );
+  chevrons.userData.wireOpacity = 0.88;
+  group.add(chevrons);
+
+  // Purine (A, G): fused double-ring (hexagon + pentagon) extruded slab along +X ∈ [0, 1]
+  const purineShape = new THREE.Shape();
+  purineShape.moveTo(0.0, 0.0);
+  purineShape.lineTo(0.18, 0.16);
+  purineShape.lineTo(0.46, 0.16);
+  purineShape.lineTo(0.62, 0.09);
+  purineShape.lineTo(0.88, 0.14);
+  purineShape.lineTo(1.0, 0.0);
+  purineShape.lineTo(0.88, -0.14);
+  purineShape.lineTo(0.62, -0.09);
+  purineShape.lineTo(0.46, -0.16);
+  purineShape.lineTo(0.18, -0.16);
+  purineShape.closePath();
+  const purineGeo = new THREE.ExtrudeGeometry(purineShape, {
+    depth: 0.036,
+    bevelEnabled: true,
+    bevelThickness: 0.01,
+    bevelSize: 0.01,
+    bevelSegments: 2,
+  });
+  purineGeo.translate(0, 0, -0.018);
+
+  // Pyrimidine (T, C): single hexagonal ring slab along +X ∈ [0, 1]
+  const pyrShape = new THREE.Shape();
+  pyrShape.moveTo(0.0, 0.0);
+  pyrShape.lineTo(0.24, 0.155);
+  pyrShape.lineTo(0.76, 0.155);
+  pyrShape.lineTo(1.0, 0.0);
+  pyrShape.lineTo(0.76, -0.155);
+  pyrShape.lineTo(0.24, -0.155);
+  pyrShape.closePath();
+  const pyrGeo = new THREE.ExtrudeGeometry(pyrShape, {
+    depth: 0.036,
+    bevelEnabled: true,
+    bevelThickness: 0.01,
+    bevelSize: 0.01,
+    bevelSegments: 2,
+  });
+  pyrGeo.translate(0, 0, -0.018);
+
+  const baseMat = new THREE.MeshPhysicalMaterial({
+    color: 0xffffff,
+    roughness: 0.28,
+    metalness: 0.52,
+    clearcoat: 0.72,
+  });
+  const purines = new THREE.InstancedMesh(purineGeo, baseMat, MAX_RUNGS);
+  const pyrimidines = new THREE.InstancedMesh(pyrGeo, baseMat, MAX_RUNGS);
+  purines.frustumCulled = false;
+  pyrimidines.frustumCulled = false;
+  purines.instanceColor = new THREE.InstancedBufferAttribute(
+    new Float32Array(MAX_RUNGS * 3),
+    3
+  );
+  pyrimidines.instanceColor = new THREE.InstancedBufferAttribute(
+    new Float32Array(MAX_RUNGS * 3),
+    3
+  );
+  purines.userData.wireOpacity = 0.86;
+  pyrimidines.userData.wireOpacity = 0.86;
+  group.add(purines, pyrimidines);
+
+  // Glycosidic C1'-N bond stems joining each pentose ring to its nitrogenous base
+  const bondGeo = new THREE.CylinderGeometry(0.022, 0.022, 1.0, 8);
+  bondGeo.rotateZ(Math.PI / 2);
+  const bondMat = new THREE.MeshStandardMaterial({
+    color: initialPalette.wire,
+    roughness: 0.35,
+    metalness: 0.7,
+  });
+  const glycosidicBonds = new THREE.InstancedMesh(bondGeo, bondMat, MAX_RUNGS * 2);
+  glycosidicBonds.frustumCulled = false;
+  glycosidicBonds.userData.wireOpacity = 0.75;
+  group.add(glycosidicBonds);
+
+  // Hydrogen bond bridges: 2 for A=T, 3 for G≡C (up to 3 * 2 dashes per rung)
+  const hBondGeo = new THREE.CapsuleGeometry(0.016, 0.055, 4, 8);
+  hBondGeo.rotateZ(Math.PI / 2);
+  const hBondMat = new THREE.MeshBasicMaterial({
+    color: initialPalette.core,
+  });
+  const hBonds = new THREE.InstancedMesh(hBondGeo, hBondMat, MAX_RUNGS * 6);
+  hBonds.frustumCulled = false;
+  hBonds.userData.wireOpacity = 0.95;
+  group.add(hBonds);
+
+  // Central helical axis spindle & major-groove electrostatic spiral guide
+  const axisGeo = new THREE.CylinderGeometry(0.014, 0.014, HEIGHT + 0.7, 8);
+  const axisMat = new THREE.MeshBasicMaterial({
+    color: initialPalette.wire,
+    transparent: true,
+    opacity: 0.28,
+  });
+  const axisMesh = new THREE.Mesh(axisGeo, axisMat);
+  axisMesh.userData.wireOpacity = 0.55;
+  group.add(axisMesh);
+
+  const capRingGeo = new THREE.TorusGeometry(1, 0.016, 8, 72);
+  capRingGeo.rotateX(Math.PI / 2);
+  const topCapRing = new THREE.Mesh(capRingGeo, axisMat);
+  const botCapRing = new THREE.Mesh(capRingGeo, axisMat);
+  topCapRing.position.y = HEIGHT * 0.5 + 0.15;
+  botCapRing.position.y = -HEIGHT * 0.5 - 0.15;
+  group.add(topCapRing, botCapRing);
+
+  const grooveGuideMat = new THREE.LineBasicMaterial({
+    color: initialPalette.outer,
+    transparent: true,
+    opacity: 0.3,
+  });
+  const grooveGuide = new THREE.Line(new THREE.BufferGeometry(), grooveGuideMat);
+  grooveGuide.userData.wireOpacity = 0.52;
+  group.add(grooveGuide);
 
   const _pA = new THREE.Vector3();
   const _pB = new THREE.Vector3();
+  const _tanA = new THREE.Vector3();
+  const _tanB = new THREE.Vector3();
+  const _radA = new THREE.Vector3();
+  const _radB = new THREE.Vector3();
+  const _chord = new THREE.Vector3();
+  const _perp = new THREE.Vector3();
   const _xAxis = new THREE.Vector3(1, 0, 0);
+  const _qTwist = new THREE.Quaternion();
+
+  // Deterministic biological base-pair pattern (0: A=T, 1: G≡C, 2: T=A, 3: C≡G)
+  const SEQ_PATTERN = [0, 1, 2, 1, 3, 0, 3, 2, 1, 0, 2, 3, 1, 3, 0, 2];
 
   function rebuild(values: Record<string, number>, palette: PaletteConfig) {
     const turns = values.turns ?? 2.6;
     const radius = values.radius ?? 1.55;
     const rungCount = Math.max(10, Math.min(MAX_RUNGS, Math.round(values.rungs ?? 30)));
     const maxAngle = turns * Math.PI * 2;
+    const dyDu = HEIGHT;
+    const dThetaDu = maxAngle;
 
     const ptsA: THREE.Vector3[] = [];
     const ptsB: THREE.Vector3[] = [];
-    const curveSamples = 140;
+    const groovePts: THREE.Vector3[] = [];
+    const curveSamples = 180;
     for (let i = 0; i <= curveSamples; i++) {
       const u = i / curveSamples;
       const theta = u * maxAngle;
@@ -2494,9 +3211,17 @@ function buildHelix(
       ptsA.push(new THREE.Vector3(Math.cos(theta) * radius, y, Math.sin(theta) * radius));
       ptsB.push(
         new THREE.Vector3(
-          Math.cos(theta + Math.PI) * radius,
+          Math.cos(theta + GROOVE_ANGLE) * radius,
           y,
-          Math.sin(theta + Math.PI) * radius
+          Math.sin(theta + GROOVE_ANGLE) * radius
+        )
+      );
+      const majorTheta = theta + GROOVE_ANGLE + (Math.PI * 2 - GROOVE_ANGLE) * 0.5;
+      groovePts.push(
+        new THREE.Vector3(
+          Math.cos(majorTheta) * (radius * 0.86),
+          y,
+          Math.sin(majorTheta) * (radius * 0.86)
         )
       );
     }
@@ -2505,62 +3230,252 @@ function buildHelix(
     const curveB = new THREE.CatmullRomCurve3(ptsB);
     strandMeshA.geometry.dispose();
     strandMeshB.geometry.dispose();
-    strandMeshA.geometry = new THREE.TubeGeometry(curveA, 180, 0.085, 12, false);
-    strandMeshB.geometry = new THREE.TubeGeometry(curveB, 180, 0.085, 12, false);
+    strandMeshA.geometry = new THREE.TubeGeometry(curveA, 220, 0.052, 14, false);
+    strandMeshB.geometry = new THREE.TubeGeometry(curveB, 220, 0.052, 14, false);
 
-    rungsA.count = rungCount;
-    rungsB.count = rungCount;
-    nodes.count = rungCount * 2;
+    grooveGuide.geometry.dispose();
+    grooveGuide.geometry = new THREE.BufferGeometry().setFromPoints(groovePts);
+
+    topCapRing.scale.setScalar(radius * 1.06);
+    botCapRing.scale.setScalar(radius * 1.06);
+
+    phosphates.count = rungCount * 2;
+    oxygens.count = rungCount * 4;
+    sugars.count = rungCount * 2;
+    chevrons.count = rungCount * 2;
+    purines.count = rungCount;
+    pyrimidines.count = rungCount;
+    glycosidicBonds.count = rungCount * 2;
+
+    let hCount = 0;
 
     for (let i = 0; i < rungCount; i++) {
       const u = (i + 0.5) / rungCount;
       const theta = u * maxAngle;
       const y = (u - 0.5) * HEIGHT;
       _pA.set(Math.cos(theta) * radius, y, Math.sin(theta) * radius);
-      _pB.set(Math.cos(theta + Math.PI) * radius, y, Math.sin(theta + Math.PI) * radius);
+      _pB.set(
+        Math.cos(theta + GROOVE_ANGLE) * radius,
+        y,
+        Math.sin(theta + GROOVE_ANGLE) * radius
+      );
 
-      // Direction vector from A to B
-      _vecA.copy(_pB).sub(_pA);
-      const halfLen = _vecA.length() * 0.46;
-      _vecA.normalize();
-      _dummy.quaternion.setFromUnitVectors(_xAxis, _vecA);
+      _radA.set(Math.cos(theta), 0, Math.sin(theta)).normalize();
+      _radB.set(Math.cos(theta + GROOVE_ANGLE), 0, Math.sin(theta + GROOVE_ANGLE)).normalize();
 
-      // First half-rung near strand A
-      _dummy.position.copy(_pA).addScaledVector(_vecA, halfLen * 0.52);
-      _dummy.scale.set(halfLen, 1, 1);
-      _dummy.updateMatrix();
-      rungsA.setMatrixAt(i, _dummy.matrix);
+      // Exact helix tangents along Strand A (+5'->3') and Strand B (-3'<-5')
+      _tanA
+        .set(-Math.sin(theta) * radius * dThetaDu, dyDu, Math.cos(theta) * radius * dThetaDu)
+        .normalize();
+      _tanB
+        .set(
+          -Math.sin(theta + GROOVE_ANGLE) * radius * dThetaDu,
+          dyDu,
+          Math.cos(theta + GROOVE_ANGLE) * radius * dThetaDu
+        )
+        .normalize();
 
-      // Second half-rung near strand B
-      _dummy.position.copy(_pB).addScaledVector(_vecA, -halfLen * 0.52);
-      _dummy.scale.set(halfLen, 1, 1);
-      _dummy.updateMatrix();
-      rungsB.setMatrixAt(i, _dummy.matrix);
-
-      // Nucleotide beads
-      _dummy.quaternion.identity();
-      _dummy.scale.setScalar(1);
+      // 1) Phosphate hubs (PO4-) + 2 non-bridging oxygen satellites per nucleotide
       _dummy.position.copy(_pA);
+      _dummy.quaternion.setFromUnitVectors(_up, _tanA);
+      _dummy.scale.setScalar(1);
       _dummy.updateMatrix();
-      nodes.setMatrixAt(i * 2, _dummy.matrix);
+      phosphates.setMatrixAt(i * 2, _dummy.matrix);
 
       _dummy.position.copy(_pB);
+      _dummy.quaternion.setFromUnitVectors(_up, _tanB);
       _dummy.updateMatrix();
-      nodes.setMatrixAt(i * 2 + 1, _dummy.matrix);
+      phosphates.setMatrixAt(i * 2 + 1, _dummy.matrix);
+
+      // Two tetrahedral oxygen atoms projecting outward from each phosphate
+      for (let side = 0; side < 2; side++) {
+        const pHub = side === 0 ? _pA : _pB;
+        const radDir = side === 0 ? _radA : _radB;
+        const tanDir = side === 0 ? _tanA : _tanB;
+        for (let ox = 0; ox < 2; ox++) {
+          const sign = ox === 0 ? 1 : -1;
+          _vecA
+            .copy(radDir)
+            .multiplyScalar(0.115)
+            .addScaledVector(tanDir, sign * 0.075);
+          _dummy.position.copy(pHub).add(_vecA);
+          _dummy.quaternion.identity();
+          _dummy.scale.setScalar(1);
+          _dummy.updateMatrix();
+          oxygens.setMatrixAt(i * 4 + side * 2 + ox, _dummy.matrix);
+        }
+      }
+
+      // 2) Deoxyribose pentose rings stepped slightly inward & along backbone toward base C1'
+      _chord.copy(_pB).sub(_pA);
+      const chordLen = _chord.length();
+      const chordDir = _chord.clone().normalize();
+      _perp.crossVectors(chordDir, _up).normalize();
+
+      const sugarPosA = _pA
+        .clone()
+        .addScaledVector(chordDir, 0.24)
+        .addScaledVector(_tanA, 0.09);
+      const sugarPosB = _pB
+        .clone()
+        .addScaledVector(chordDir, -0.24)
+        .addScaledVector(_tanB, -0.09);
+
+      _dummy.position.copy(sugarPosA);
+      _dummy.quaternion.setFromUnitVectors(_up, chordDir);
+      _dummy.rotateX(0.45);
+      _dummy.scale.setScalar(1);
+      _dummy.updateMatrix();
+      sugars.setMatrixAt(i * 2, _dummy.matrix);
+
+      _dummy.position.copy(sugarPosB);
+      _dummy.quaternion.setFromUnitVectors(_up, chordDir);
+      _dummy.rotateX(-0.45);
+      _dummy.scale.setScalar(1);
+      _dummy.updateMatrix();
+      sugars.setMatrixAt(i * 2 + 1, _dummy.matrix);
+
+      // 3) 5' -> 3' Antiparallel polarity collar chevrons midway between phosphates
+      const chevPosA = _pA.clone().addScaledVector(_tanA, -0.24);
+      _dummy.position.copy(chevPosA);
+      _dummy.quaternion.setFromUnitVectors(_up, _tanA);
+      _dummy.scale.setScalar(1);
+      _dummy.updateMatrix();
+      chevrons.setMatrixAt(i * 2, _dummy.matrix);
+      chevrons.setColorAt(i * 2, _colA.set(palette.core));
+
+      const chevPosB = _pB.clone().addScaledVector(_tanB, 0.24);
+      _vecA.copy(_tanB).negate(); // Antiparallel!
+      _dummy.position.copy(chevPosB);
+      _dummy.quaternion.setFromUnitVectors(_up, _vecA);
+      _dummy.updateMatrix();
+      chevrons.setMatrixAt(i * 2 + 1, _dummy.matrix);
+      chevrons.setColorAt(i * 2 + 1, _colB.set(palette.mid));
+
+      // 4) Complementary Purine (6+5 rings) & Pyrimidine (6 ring) Base Pairs + H-Bonds
+      const seqCode = SEQ_PATTERN[i % SEQ_PATTERN.length];
+      const isGC = seqCode === 1 || seqCode === 3; // G≡C has 3 H-bonds, A=T has 2 H-bonds
+      const purineOnA = seqCode === 0 || seqCode === 1;
+
+      const innerSpan = Math.max(0.45, chordLen - 0.56);
+      const purineLen = innerSpan * 0.52;
+      const pyrLen = innerSpan * 0.34;
+
+      // Glycosidic C1'-N bond stems from sugar ring into base plane
+      const startA = _pA.clone().addScaledVector(chordDir, 0.14);
+      const startB = _pB.clone().addScaledVector(chordDir, -0.14);
+      const baseOriginA = _pA.clone().addScaledVector(chordDir, 0.3);
+      const baseOriginB = _pB.clone().addScaledVector(chordDir, -0.3);
+
+      _dummy.position.copy(startA).lerp(baseOriginA, 0.5);
+      _dummy.quaternion.setFromUnitVectors(_xAxis, chordDir);
+      _dummy.scale.set(0.22, 1, 1);
+      _dummy.updateMatrix();
+      glycosidicBonds.setMatrixAt(i * 2, _dummy.matrix);
+
+      _dummy.position.copy(startB).lerp(baseOriginB, 0.5);
+      _dummy.scale.set(0.22, 1, 1);
+      _dummy.updateMatrix();
+      glycosidicBonds.setMatrixAt(i * 2 + 1, _dummy.matrix);
+
+      // Assign distinct harmonious base hues (A, T, G, C) from palette gradient
+      const colPurine = sampleGradient(isGC ? 0.12 : 0.34, palette, new THREE.Color());
+      const colPyr = sampleGradient(isGC ? 0.88 : 0.66, palette, new THREE.Color());
+
+      const dirFromA = chordDir;
+      const dirFromB = _vecB.copy(chordDir).negate();
+      const propellerTwist = 0.13; // ~7.5° realistic B-DNA base propeller twist
+
+      if (purineOnA) {
+        _dummy.position.copy(baseOriginA);
+        _dummy.quaternion.setFromUnitVectors(_xAxis, dirFromA);
+        _qTwist.setFromAxisAngle(_xAxis, propellerTwist);
+        _dummy.quaternion.multiply(_qTwist);
+        _dummy.scale.set(purineLen, 1, 1);
+        _dummy.updateMatrix();
+        purines.setMatrixAt(i, _dummy.matrix);
+
+        _dummy.position.copy(baseOriginB);
+        _dummy.quaternion.setFromUnitVectors(_xAxis, dirFromB);
+        _qTwist.setFromAxisAngle(_xAxis, -propellerTwist);
+        _dummy.quaternion.multiply(_qTwist);
+        _dummy.scale.set(pyrLen, 1, 1);
+        _dummy.updateMatrix();
+        pyrimidines.setMatrixAt(i, _dummy.matrix);
+      } else {
+        _dummy.position.copy(baseOriginB);
+        _dummy.quaternion.setFromUnitVectors(_xAxis, dirFromB);
+        _qTwist.setFromAxisAngle(_xAxis, propellerTwist);
+        _dummy.quaternion.multiply(_qTwist);
+        _dummy.scale.set(purineLen, 1, 1);
+        _dummy.updateMatrix();
+        purines.setMatrixAt(i, _dummy.matrix);
+
+        _dummy.position.copy(baseOriginA);
+        _dummy.quaternion.setFromUnitVectors(_xAxis, dirFromA);
+        _qTwist.setFromAxisAngle(_xAxis, -propellerTwist);
+        _dummy.quaternion.multiply(_qTwist);
+        _dummy.scale.set(pyrLen, 1, 1);
+        _dummy.updateMatrix();
+        pyrimidines.setMatrixAt(i, _dummy.matrix);
+      }
+      purines.setColorAt(i, colPurine);
+      pyrimidines.setColorAt(i, colPyr);
+
+      // 5) Hydrogen bond bridges spanning the central gap (2 for A=T, 3 for G≡C)
+      const gapCenterFrac = purineOnA ? 0.59 : 0.41;
+      const gapCenter = baseOriginA.clone().lerp(baseOriginB, gapCenterFrac);
+      const bondCount = isGC ? 3 : 2;
+      for (let hb = 0; hb < bondCount; hb++) {
+        const latOffset =
+          bondCount === 3 ? (hb - 1) * 0.082 : (hb === 0 ? -0.055 : 0.055);
+        for (let dash = 0; dash < 2; dash++) {
+          const axOffset = dash === 0 ? -0.045 : 0.045;
+          _dummy.position
+            .copy(gapCenter)
+            .addScaledVector(chordDir, axOffset)
+            .addScaledVector(_perp, latOffset);
+          _dummy.quaternion.setFromUnitVectors(_xAxis, chordDir);
+          _dummy.scale.setScalar(1);
+          _dummy.updateMatrix();
+          hBonds.setMatrixAt(hCount++, _dummy.matrix);
+        }
+      }
     }
 
-    rungsA.instanceMatrix.needsUpdate = true;
-    rungsB.instanceMatrix.needsUpdate = true;
-    nodes.instanceMatrix.needsUpdate = true;
-    rungsA.computeBoundingSphere();
-    rungsB.computeBoundingSphere();
-    nodes.computeBoundingSphere();
+    hBonds.count = hCount;
+    phosphates.instanceMatrix.needsUpdate = true;
+    oxygens.instanceMatrix.needsUpdate = true;
+    sugars.instanceMatrix.needsUpdate = true;
+    chevrons.instanceMatrix.needsUpdate = true;
+    if (chevrons.instanceColor) chevrons.instanceColor.needsUpdate = true;
+    purines.instanceMatrix.needsUpdate = true;
+    pyrimidines.instanceMatrix.needsUpdate = true;
+    if (purines.instanceColor) purines.instanceColor.needsUpdate = true;
+    if (pyrimidines.instanceColor) pyrimidines.instanceColor.needsUpdate = true;
+    glycosidicBonds.instanceMatrix.needsUpdate = true;
+    hBonds.instanceMatrix.needsUpdate = true;
+
+    phosphates.computeBoundingSphere();
+    oxygens.computeBoundingSphere();
+    sugars.computeBoundingSphere();
+    chevrons.computeBoundingSphere();
+    purines.computeBoundingSphere();
+    pyrimidines.computeBoundingSphere();
+    glycosidicBonds.computeBoundingSphere();
+    hBonds.computeBoundingSphere();
 
     strandMatA.color.set(palette.core);
     strandMatB.color.set(palette.mid);
-    rungMatA.color.set(palette.mid);
-    rungMatB.color.set(palette.outer);
-    nodeMat.color.set(palette.core);
+    phosphateMat.color.set(palette.core);
+    phosphateMat.emissive.set(palette.mid);
+    oxyMat.color.set(palette.outer);
+    oxyMat.emissive.set(palette.core);
+    sugarMat.color.set(palette.mid);
+    bondMat.color.set(palette.wire);
+    hBondMat.color.set(palette.core);
+    axisMat.color.set(palette.wire);
+    grooveGuideMat.color.set(palette.outer);
   }
 
   rebuild(initialValues, initialPalette);
@@ -3343,5 +4258,91 @@ export function createPatternObject(
       return buildKlein(values, palette);
     case 'tesseract':
       return buildTesseract(values, palette);
+    case 'galaxy':
+      return buildGalaxy(values, palette);
+    case 'parker':
+      return buildParker(values, palette);
+    case 'inflation':
+      return buildInflation(values, palette);
+    case 'expansion':
+      return buildExpansion(values, palette);
+    case 'kepler':
+      return buildKepler(values, palette);
+    case 'pulsation':
+      return buildPulsation(values, palette);
+    case 'lightcurve':
+      return buildLightcurve(values, palette);
+    case 'cosmicfractal':
+      return buildCosmicFractal(values, palette);
+    case 'montecarlo':
+      return buildMontecarlo(values, palette);
+    case 'gaussian':
+      return buildGaussian(values, palette);
+    case 'voronoi':
+      return buildVoronoi(values, palette);
+    case 'accretion':
+      return buildAccretion(values, palette);
+    case 'galaxyform':
+      return buildGalaxyForm(values, palette);
+    case 'nbody':
+      return buildNBody(values, palette);
+    case 'vectorfield':
+      return buildVectorField(values, palette);
+    case 'geodesics':
+      return buildGeodesics(values, palette);
+    case 'cmb':
+      return buildCmb(values, palette);
+    case 'threebody':
+      return buildThreeBody(values, palette);
+    case 'lagrange':
+      return buildLagrange(values, palette);
+    case 'resonance':
+      return buildResonance(values, palette);
+    case 'precession':
+      return buildPrecession(values, palette);
+    case 'hohmann':
+      return buildHohmann(values, palette);
+    case 'roche':
+      return buildRoche(values, palette);
+    case 'kerr':
+      return buildKerr(values, palette);
+    case 'gravwaves':
+      return buildGravWaves(values, palette);
+    case 'bhmerger':
+      return buildBhMerger(values, palette);
+    case 'timedilation':
+      return buildTimeDilation(values, palette);
+    case 'galaxymerge':
+      return buildGalaxyMerge(values, palette);
+    case 'darkmatter':
+      return buildDarkMatter(values, palette);
+    case 'plummer':
+      return buildPlummer(values, palette);
+    case 'friedmann':
+      return buildFriedmann(values, palette);
+    case 'spacetime':
+      return buildSpacetime(values, palette);
+    case 'pulsar':
+      return buildPulsar(values, palette);
+    case 'supernova':
+      return buildSupernova(values, palette);
+    case 'planck':
+      return buildPlanck(values, palette);
+    case 'hrd':
+      return buildHrd(values, palette);
+    case 'saturnrings':
+      return buildSaturnRings(values, palette);
+    case 'retrograde':
+      return buildRetrograde(values, palette);
+    case 'eclipse':
+      return buildEclipse(values, palette);
+    case 'analemma':
+      return buildAnalemma(values, palette);
+    case 'alfven':
+      return buildAlfven(values, palette);
+    case 'kelvinhelmholtz':
+      return buildKelvinHelmholtz(values, palette);
+    case 'cme':
+      return buildCme(values, palette);
   }
 }

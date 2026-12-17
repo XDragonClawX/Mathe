@@ -19,7 +19,12 @@ import {
   PiStats,
   updateWireframeGlow,
 } from './patternBuilders';
+import {
+  CelestialRadianceRig,
+  createCelestialRadianceRig,
+} from './celestialRadiance';
 import { createParticleField, ParticleField } from './particleField';
+import { createQuantumStorm, QuantumStormLayer } from './quantumStorm';
 import { createSpatialStage, SpatialStage } from './spatialStage';
 
 export interface BloomConfig {
@@ -83,6 +88,8 @@ export class MathSceneController {
   private controls: OrbitControls;
   private stage: SpatialStage;
   private particles: ParticleField;
+  private celestialRadiance: CelestialRadianceRig;
+  private quantumStorm: QuantumStormLayer;
   private keyLight: THREE.DirectionalLight;
   private rimLight: THREE.DirectionalLight;
 
@@ -109,14 +116,24 @@ export class MathSceneController {
   private _orbitOffset = new THREE.Vector3();
   private _orbitSpherical = new THREE.Spherical();
 
+  // Second-order spherical spring-physics camera transition state
+  private camTransitionActive = false;
+  private _curTarget = new THREE.Vector3();
+  private _goalTarget = new THREE.Vector3();
+  private _targetVel = new THREE.Vector3();
+  private _curOffset = new THREE.Vector3();
+  private _goalOffset = new THREE.Vector3();
+  private _curSph = new THREE.Spherical();
+  private _goalSph = new THREE.Spherical();
+  private camSphVelRadius = 0;
+  private camSphVelPhi = 0;
+  private camSphVelTheta = 0;
+  private currentAutoOrbitRate = 0;
+
   private frameId = 0;
   private disposed = false;
   private lastTime = 0;
   private elapsed = 0;
-
-  // Smooth exponential camera preset transition
-  private cameraGoalPos: THREE.Vector3 | null = null;
-  private cameraGoalTarget: THREE.Vector3 | null = null;
 
   // Pixels the scene sits right of center, to stay clear of the left column
   private viewShift = 0;
@@ -128,6 +145,9 @@ export class MathSceneController {
   private handleContextRestored: () => void;
   private handleControlsStart: () => void;
   private handleControlsEnd: () => void;
+  private handlePointerMove: (e: PointerEvent) => void;
+  private handlePointerDown: (e: PointerEvent) => void;
+  private handlePointerLeave: () => void;
 
   constructor(
     container: HTMLElement,
@@ -194,7 +214,8 @@ export class MathSceneController {
         this.bloomConfig.radius,
         this.bloomConfig.threshold
       );
-      this.bloomPass.enabled = this.bloomConfig.enabled;
+      this.bloomPass.enabled =
+        this.bloomConfig.enabled && this.bloomConfig.strength > 0.001;
       this.composer.addPass(this.bloomPass);
 
       this.outputPass = new OutputPass();
@@ -232,6 +253,19 @@ export class MathSceneController {
     this.particles = createParticleField(this.currentPalette);
     this.scene.add(this.particles.group);
 
+    // Dynamic center point lights & volumetric god-rays for celestial models
+    this.celestialRadiance = createCelestialRadianceRig(this.currentPalette);
+    this.scene.add(this.celestialRadiance.coreLight);
+    this.scene.add(this.celestialRadiance.coronaLight);
+    this.scene.add(this.celestialRadiance.godRayGroup);
+
+    // Interactive quantum entanglement web & particle storm reactive to 3D pointer velocity
+    this.quantumStorm = createQuantumStorm(
+      this.currentPalette,
+      this.renderer.getPixelRatio()
+    );
+    this.scene.add(this.quantumStorm.group);
+
     // Smooth OrbitControls
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = !this.isSoftwareGl;
@@ -245,8 +279,8 @@ export class MathSceneController {
 
     // Cancel automated camera transition & yield auto-orbit when user interacts
     this.handleControlsStart = () => {
-      this.cameraGoalPos = null;
-      this.cameraGoalTarget = null;
+      this.cancelCameraTransition();
+      this.currentAutoOrbitRate = 0;
       this.isUserDragging = true;
       this.orbitResumeDelay = 1.6;
     };
@@ -256,6 +290,34 @@ export class MathSceneController {
     };
     this.controls.addEventListener('start', this.handleControlsStart);
     this.controls.addEventListener('end', this.handleControlsEnd);
+
+    // Pointer velocity tracking across the 3D viewport for the quantum storm layer
+    const toNdc = (e: PointerEvent): [number, number] | null => {
+      const rect = this.renderer.domElement.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return null;
+      return [
+        ((e.clientX - rect.left) / rect.width) * 2 - 1,
+        -((e.clientY - rect.top) / rect.height) * 2 + 1,
+      ];
+    };
+    this.handlePointerMove = (e: PointerEvent) => {
+      const ndc = toNdc(e);
+      if (ndc) {
+        this.quantumStorm.onPointerMove(ndc[0], ndc[1], this.camera, this.controls.target);
+      }
+    };
+    this.handlePointerDown = (e: PointerEvent) => {
+      const ndc = toNdc(e);
+      if (ndc) {
+        this.quantumStorm.onPointerImpulse(ndc[0], ndc[1], this.camera, this.controls.target);
+      }
+    };
+    this.handlePointerLeave = () => {
+      this.quantumStorm.onPointerLeave();
+    };
+    this.renderer.domElement.addEventListener('pointermove', this.handlePointerMove);
+    this.renderer.domElement.addEventListener('pointerdown', this.handlePointerDown);
+    this.renderer.domElement.addEventListener('pointerleave', this.handlePointerLeave);
 
     // WebGL context safety handlers
     this.handleContextLost = (e: Event) => {
@@ -279,6 +341,16 @@ export class MathSceneController {
 
     // Mount initial pattern sculpture
     this.mountPattern(initialPattern, initialValues);
+    this.celestialRadiance.update(
+      this.currentPatternId,
+      this.currentValues,
+      this.currentPalette,
+      this.activePattern?.group ?? null,
+      this.camera,
+      this.elapsed,
+      0.016,
+      this.playing
+    );
 
     if (!this.isSoftwareGl) {
       this.renderer.compile(this.scene, this.camera);
@@ -327,8 +399,7 @@ export class MathSceneController {
     }
     this.mountPattern(id, values);
     const pDef = PATTERN_MAP[id];
-    this.cameraGoalPos = new THREE.Vector3(...pDef.cameraPosition);
-    this.cameraGoalTarget = new THREE.Vector3(...pDef.cameraTarget);
+    this.beginCameraTransition(pDef.cameraPosition, pDef.cameraTarget, true);
   }
 
   public updateValues(values: Record<string, number>): void {
@@ -366,6 +437,8 @@ export class MathSceneController {
     this.rimLight.color.setHex(this.currentPalette.rimLight);
     this.stage.updatePalette(this.currentPalette.wire);
     this.particles.updatePalette(this.currentPalette);
+    this.celestialRadiance.updatePalette(this.currentPalette);
+    this.quantumStorm.updatePalette(this.currentPalette);
     this.activePattern?.updatePalette(this.currentPalette, this.currentValues);
     if (this.wireframe && this.activePattern) {
       applyWireframeToGroup(
@@ -399,6 +472,18 @@ export class MathSceneController {
 
   public setParticlesVisible(visible: boolean): void {
     this.particles.setVisible(visible);
+  }
+
+  public setGodRaysEnabled(enabled: boolean): void {
+    this.celestialRadiance.setEnabled(enabled);
+  }
+
+  public setGodRayColorShift(enabled: boolean): void {
+    this.celestialRadiance.setColorShiftEnabled(enabled);
+  }
+
+  public setQuantumWebEnabled(enabled: boolean): void {
+    this.quantumStorm.setEnabled(enabled);
   }
 
   public setAutoOrbit(enabled: boolean): void {
@@ -466,8 +551,177 @@ export class MathSceneController {
 
   public resetCamera(): void {
     const pDef = PATTERN_MAP[this.currentPatternId];
-    this.cameraGoalPos = new THREE.Vector3(...pDef.cameraPosition);
-    this.cameraGoalTarget = new THREE.Vector3(...pDef.cameraTarget);
+    this.beginCameraTransition(pDef.cameraPosition, pDef.cameraTarget, false);
+  }
+
+  private cancelCameraTransition(): void {
+    this.camTransitionActive = false;
+    this.camSphVelRadius = 0;
+    this.camSphVelPhi = 0;
+    this.camSphVelTheta = 0;
+    this._targetVel.set(0, 0, 0);
+  }
+
+  private beginCameraTransition(
+    goalPos: [number, number, number],
+    goalTarget: [number, number, number],
+    isModelSwitch: boolean
+  ): void {
+    this._goalTarget.set(goalTarget[0], goalTarget[1], goalTarget[2]);
+    this._goalOffset
+      .set(goalPos[0], goalPos[1], goalPos[2])
+      .sub(this._goalTarget);
+    this._goalSph.setFromVector3(this._goalOffset);
+    this._goalSph.radius = THREE.MathUtils.clamp(
+      this._goalSph.radius,
+      this.controls.minDistance,
+      this.controls.maxDistance
+    );
+    this._goalSph.phi = THREE.MathUtils.clamp(
+      this._goalSph.phi,
+      0.12,
+      this.controls.maxPolarAngle
+    );
+
+    if (this.prefersReducedMotion) {
+      this.cancelCameraTransition();
+      this.controls.target.copy(this._goalTarget);
+      this._goalOffset.setFromSpherical(this._goalSph);
+      this.camera.position.copy(this._goalTarget).add(this._goalOffset);
+      this.controls.update();
+      return;
+    }
+
+    if (!this.camTransitionActive) {
+      // Flush any residual OrbitControls fling delta cleanly before capturing pose
+      if (this.controls.enableDamping) {
+        this.controls.enableDamping = false;
+        this.controls.update();
+        this.controls.enableDamping = true;
+      }
+      this._curTarget.copy(this.controls.target);
+      this._curOffset.copy(this.camera.position).sub(this._curTarget);
+      this._curSph.setFromVector3(this._curOffset);
+      this._targetVel.set(0, 0, 0);
+      this.camSphVelRadius = 0;
+      this.camSphVelPhi = 0;
+      this.camSphVelTheta =
+        this.autoOrbit && !this.isUserDragging && this.orbitResumeDelay <= 0
+          ? this.currentAutoOrbitRate
+          : 0;
+    }
+
+    // Wrap target azimuth into [-PI, PI] relative to current theta for shortest orbital arc
+    const tau = Math.PI * 2;
+    const dTheta =
+      ((((this._goalSph.theta - this._curSph.theta + Math.PI) % tau) + tau) %
+        tau) -
+      Math.PI;
+    this._goalSph.theta = this._curSph.theta + dTheta;
+
+    // Subtle spatial pull-back impulse on large model-to-model sweeps for cinematic depth
+    if (isModelSwitch) {
+      const dPhi = this._goalSph.phi - this._curSph.phi;
+      const angularTravel = Math.hypot(dTheta, dPhi);
+      if (angularTravel > 0.25 && Math.abs(this.camSphVelRadius) < 0.6) {
+        this.camSphVelRadius += Math.min(2.6, angularTravel * 1.1);
+      }
+    }
+
+    this.camTransitionActive = true;
+  }
+
+  private stepCameraSpring(delta: number): void {
+    const subSteps = 4;
+    const dt = delta / subSteps;
+
+    // Spherical orbit spring: unhurried cosmic weight with crisp, minimal-overshoot settle
+    const omegaAngle = 5.0;
+    const zetaAngle = 0.92;
+    const kAngle = omegaAngle * omegaAngle;
+    const cAngle = 2 * zetaAngle * omegaAngle;
+
+    const omegaRad = 4.6;
+    const zetaRad = 0.94;
+    const kRad = omegaRad * omegaRad;
+    const cRad = 2 * zetaRad * omegaRad;
+
+    // Focal target spring arrives smoothly alongside the orbital sweep
+    const omegaTarget = 6.0;
+    const zetaTarget = 0.96;
+    const kTarget = omegaTarget * omegaTarget;
+    const cTarget = 2 * zetaTarget * omegaTarget;
+
+    for (let s = 0; s < subSteps; s++) {
+      const aRad =
+        kRad * (this._goalSph.radius - this._curSph.radius) -
+        cRad * this.camSphVelRadius;
+      this.camSphVelRadius += aRad * dt;
+      this._curSph.radius = THREE.MathUtils.clamp(
+        this._curSph.radius + this.camSphVelRadius * dt,
+        this.controls.minDistance,
+        this.controls.maxDistance
+      );
+
+      const aPhi =
+        kAngle * (this._goalSph.phi - this._curSph.phi) -
+        cAngle * this.camSphVelPhi;
+      this.camSphVelPhi += aPhi * dt;
+      this._curSph.phi = THREE.MathUtils.clamp(
+        this._curSph.phi + this.camSphVelPhi * dt,
+        0.1,
+        this.controls.maxPolarAngle
+      );
+
+      const aTheta =
+        kAngle * (this._goalSph.theta - this._curSph.theta) -
+        cAngle * this.camSphVelTheta;
+      this.camSphVelTheta += aTheta * dt;
+      this._curSph.theta += this.camSphVelTheta * dt;
+
+      const ax =
+        kTarget * (this._goalTarget.x - this._curTarget.x) -
+        cTarget * this._targetVel.x;
+      const ay =
+        kTarget * (this._goalTarget.y - this._curTarget.y) -
+        cTarget * this._targetVel.y;
+      const az =
+        kTarget * (this._goalTarget.z - this._curTarget.z) -
+        cTarget * this._targetVel.z;
+      this._targetVel.x += ax * dt;
+      this._targetVel.y += ay * dt;
+      this._targetVel.z += az * dt;
+      this._curTarget.x += this._targetVel.x * dt;
+      this._curTarget.y += this._targetVel.y * dt;
+      this._curTarget.z += this._targetVel.z * dt;
+    }
+
+    this._curOffset.setFromSpherical(this._curSph);
+    this.controls.target.copy(this._curTarget);
+    this.camera.position.copy(this._curTarget).add(this._curOffset);
+    this.camera.lookAt(this.controls.target);
+
+    const posErr =
+      Math.abs(this._goalSph.radius - this._curSph.radius) +
+      (Math.abs(this._goalSph.phi - this._curSph.phi) +
+        Math.abs(this._goalSph.theta - this._curSph.theta)) *
+        this._curSph.radius +
+      this._curTarget.distanceTo(this._goalTarget);
+    const velMag =
+      Math.abs(this.camSphVelRadius) +
+      (Math.abs(this.camSphVelPhi) + Math.abs(this.camSphVelTheta)) *
+        this._curSph.radius +
+      this._targetVel.length();
+
+    if (posErr < 0.015 && velMag < 0.03) {
+      this._goalOffset.setFromSpherical(this._goalSph);
+      this.controls.target.copy(this._goalTarget);
+      this.camera.position.copy(this._goalTarget).add(this._goalOffset);
+      this.camera.lookAt(this.controls.target);
+      this.controls.update();
+      this.cancelCameraTransition();
+      this.currentAutoOrbitRate = 0;
+    }
   }
 
   /** Glides the scene sideways by this many pixels. */
@@ -575,11 +829,9 @@ export class MathSceneController {
   }
 
   private drawFrame(): void {
-    if (
-      this.composer &&
-      this.bloomConfig.enabled &&
-      this.bloomConfig.strength > 0.001
-    ) {
+    const bloomActive =
+      this.bloomConfig.enabled && this.bloomConfig.strength > 0.001;
+    if (this.composer && bloomActive) {
       this.composer.render();
     } else {
       this.renderer.render(this.scene, this.camera);
@@ -589,6 +841,7 @@ export class MathSceneController {
   private setRenderScale(pixelRatio: number): void {
     this.renderer.setPixelRatio(pixelRatio);
     this.composer?.setPixelRatio(pixelRatio);
+    this.quantumStorm.setPixelRatio(pixelRatio);
   }
 
   /**
@@ -699,61 +952,24 @@ export class MathSceneController {
       this.elapsed += delta;
     }
 
-    // Smooth camera damping transitions when switching patterns / resetting
-    if (this.cameraGoalPos && this.cameraGoalTarget) {
-      const lambda = 4.6;
-      this.camera.position.x = THREE.MathUtils.damp(
-        this.camera.position.x,
-        this.cameraGoalPos.x,
-        lambda,
-        delta
-      );
-      this.camera.position.y = THREE.MathUtils.damp(
-        this.camera.position.y,
-        this.cameraGoalPos.y,
-        lambda,
-        delta
-      );
-      this.camera.position.z = THREE.MathUtils.damp(
-        this.camera.position.z,
-        this.cameraGoalPos.z,
-        lambda,
-        delta
-      );
-      this.controls.target.x = THREE.MathUtils.damp(
-        this.controls.target.x,
-        this.cameraGoalTarget.x,
-        lambda,
-        delta
-      );
-      this.controls.target.y = THREE.MathUtils.damp(
-        this.controls.target.y,
-        this.cameraGoalTarget.y,
-        lambda,
-        delta
-      );
-      this.controls.target.z = THREE.MathUtils.damp(
-        this.controls.target.z,
-        this.cameraGoalTarget.z,
-        lambda,
-        delta
-      );
-
-      if (
-        this.camera.position.distanceTo(this.cameraGoalPos) < 0.04 &&
-        this.controls.target.distanceTo(this.cameraGoalTarget) < 0.04
-      ) {
-        this.cameraGoalPos = null;
-        this.cameraGoalTarget = null;
-      }
+    // Second-order spherical spring transitions when switching patterns / resetting
+    if (this.camTransitionActive) {
+      this.stepCameraSpring(delta);
     } else if (this.autoOrbit && !this.prefersReducedMotion && !this.isUserDragging) {
       if (this.orbitResumeDelay > 0) {
         this.orbitResumeDelay = Math.max(0, this.orbitResumeDelay - delta);
+        this.currentAutoOrbitRate = 0;
       } else {
-        // Gentle, serene orbital revolution around the mathematical center
+        // Smoothly ramp into serene orbital revolution around the mathematical center
+        this.currentAutoOrbitRate = THREE.MathUtils.damp(
+          this.currentAutoOrbitRate,
+          0.13,
+          2.8,
+          delta
+        );
         this._orbitOffset.copy(this.camera.position).sub(this.controls.target);
         this._orbitSpherical.setFromVector3(this._orbitOffset);
-        this._orbitSpherical.theta += delta * 0.13;
+        this._orbitSpherical.theta += delta * this.currentAutoOrbitRate;
         // Subtle vertical horizon breathing clamped safely above/below poles
         this._orbitSpherical.phi = THREE.MathUtils.clamp(
           this._orbitSpherical.phi + Math.sin(this.elapsed * 0.22) * delta * 0.018,
@@ -763,6 +979,8 @@ export class MathSceneController {
         this._orbitOffset.setFromSpherical(this._orbitSpherical);
         this.camera.position.copy(this.controls.target).add(this._orbitOffset);
       }
+    } else {
+      this.currentAutoOrbitRate = 0;
     }
 
     if (this.viewShift !== this.viewShiftGoal) {
@@ -774,7 +992,9 @@ export class MathSceneController {
       this.applyViewShift(this.viewShift);
     }
 
-    this.controls.update();
+    if (!this.camTransitionActive) {
+      this.controls.update();
+    }
     this.stage.update(this.elapsed);
     this.particles.update(
       this.elapsed,
@@ -789,6 +1009,24 @@ export class MathSceneController {
       this.currentValues,
       this.currentPalette,
       activePlay
+    );
+    this.celestialRadiance.update(
+      this.currentPatternId,
+      this.currentValues,
+      this.currentPalette,
+      this.activePattern?.group ?? null,
+      this.camera,
+      this.elapsed,
+      delta,
+      activePlay
+    );
+    this.quantumStorm.update(
+      this.elapsed,
+      delta,
+      this.camera,
+      this.controls.target,
+      activePlay,
+      this.prefersReducedMotion
     );
 
     if (this.wireframe && this.activePattern) {
@@ -833,6 +1071,9 @@ export class MathSceneController {
     this.controls.removeEventListener('start', this.handleControlsStart);
     this.controls.removeEventListener('end', this.handleControlsEnd);
     this.controls.dispose();
+    this.renderer.domElement.removeEventListener('pointermove', this.handlePointerMove);
+    this.renderer.domElement.removeEventListener('pointerdown', this.handlePointerDown);
+    this.renderer.domElement.removeEventListener('pointerleave', this.handlePointerLeave);
     this.renderer.domElement.removeEventListener(
       'webglcontextlost',
       this.handleContextLost
@@ -846,6 +1087,8 @@ export class MathSceneController {
       this.activePattern.dispose();
     }
     this.particles.dispose();
+    this.celestialRadiance.dispose();
+    this.quantumStorm.dispose();
     this.stage.dispose();
     if (this.scene.environment) {
       this.scene.environment.dispose();

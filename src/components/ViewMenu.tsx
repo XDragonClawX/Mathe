@@ -26,6 +26,9 @@ interface ViewMenuProps {
   calloutsVisible: boolean;
   autoOrbit: boolean;
   bloomConfig: BloomConfig;
+  godRaysEnabled: boolean;
+  godRayColorShift: boolean;
+  quantumWebEnabled: boolean;
   onSelectPalette: (id: PaletteId) => void;
   onToggleWireframe: () => void;
   onToggleParticles: () => void;
@@ -33,6 +36,9 @@ interface ViewMenuProps {
   onToggleCallouts: () => void;
   onToggleAutoOrbit: () => void;
   onChangeBloomConfig: (next: BloomConfig) => void;
+  onToggleGodRays: () => void;
+  onToggleGodRayColorShift: () => void;
+  onToggleQuantumWeb: () => void;
   onResetCamera: () => void;
   fullscreen: boolean;
   presentation: PresentationSettings;
@@ -142,31 +148,74 @@ const PresentationOptions: React.FC<{
 export const LookMenu: React.FC<{
   paletteId: PaletteId;
   bloomConfig: BloomConfig;
+  godRaysEnabled: boolean;
+  godRayColorShift: boolean;
+  quantumWebEnabled: boolean;
   onSelectPalette: (id: PaletteId) => void;
   onChangeBloomConfig: (next: BloomConfig) => void;
+  onToggleGodRays: () => void;
+  onToggleGodRayColorShift: () => void;
+  onToggleQuantumWeb: () => void;
   onClose: () => void;
-}> = ({ paletteId, bloomConfig, onSelectPalette, onChangeBloomConfig, onClose }) => (
-  <MenuPanel
-    id="phi-look-menu"
-    title="Farbe und Glow"
-    triggerId={LOOK_MENU_TRIGGER_ID}
-    placement="toolbar"
-    onClose={onClose}
-  >
-    <section className="mt-3">
-      <GroupTitle>Farbstimmung</GroupTitle>
-      <PalettePicker paletteId={paletteId} onSelect={onSelectPalette} />
-    </section>
-    <section className="mt-2 pt-2.5 border-t border-white/[0.08]">
-      <GroupTitle>Glow</GroupTitle>
-      <BloomSettings
-        config={bloomConfig}
-        palette={PALETTES[paletteId]}
-        onChange={onChangeBloomConfig}
-      />
-    </section>
-  </MenuPanel>
-);
+}> = ({
+  paletteId,
+  bloomConfig,
+  godRaysEnabled,
+  godRayColorShift,
+  quantumWebEnabled,
+  onSelectPalette,
+  onChangeBloomConfig,
+  onToggleGodRays,
+  onToggleGodRayColorShift,
+  onToggleQuantumWeb,
+  onClose,
+}) => {
+  const palette = PALETTES[paletteId];
+  return (
+    <MenuPanel
+      id="phi-look-menu"
+      title="Farbe und Glow"
+      triggerId={LOOK_MENU_TRIGGER_ID}
+      placement="toolbar"
+      onClose={onClose}
+    >
+      <section className="mt-3">
+        <GroupTitle>Farbstimmung</GroupTitle>
+        <PalettePicker paletteId={paletteId} onSelect={onSelectPalette} />
+      </section>
+      <section className="mt-2 pt-2.5 border-t border-white/[0.08]">
+        <GroupTitle>Licht &amp; Glow</GroupTitle>
+        <div className="mb-2 space-y-0.5">
+          <SwitchRow
+            label="Lichtstrahlen"
+            checked={godRaysEnabled}
+            palette={palette}
+            onToggle={onToggleGodRays}
+          />
+          {godRaysEnabled && (
+            <SwitchRow
+              label="Distanz-Farbwechsel"
+              checked={godRayColorShift}
+              palette={palette}
+              onToggle={onToggleGodRayColorShift}
+            />
+          )}
+          <SwitchRow
+            label="Quantennetz"
+            checked={quantumWebEnabled}
+            palette={palette}
+            onToggle={onToggleQuantumWeb}
+          />
+        </div>
+        <BloomSettings
+          config={bloomConfig}
+          palette={palette}
+          onChange={onChangeBloomConfig}
+        />
+      </section>
+    </MenuPanel>
+  );
+};
 
 /** Presentation settings, opened from the bottom bar. */
 export const ShowMenu: React.FC<{
@@ -201,6 +250,9 @@ export const ViewMenu: React.FC<ViewMenuProps> = ({
   calloutsVisible,
   autoOrbit,
   bloomConfig,
+  godRaysEnabled,
+  godRayColorShift,
+  quantumWebEnabled,
   onSelectPalette,
   onToggleWireframe,
   onToggleParticles,
@@ -208,6 +260,9 @@ export const ViewMenu: React.FC<ViewMenuProps> = ({
   onToggleCallouts,
   onToggleAutoOrbit,
   onChangeBloomConfig,
+  onToggleGodRays,
+  onToggleGodRayColorShift,
+  onToggleQuantumWeb,
   onResetCamera,
   fullscreen,
   presentation,
@@ -239,6 +294,26 @@ export const ViewMenu: React.FC<ViewMenuProps> = ({
       <section className="mt-3 pt-2.5 border-t border-white/[0.08]">
         <GroupTitle>Effekte</GroupTitle>
         <SwitchRow
+          label="Lichtstrahlen"
+          checked={godRaysEnabled}
+          palette={palette}
+          onToggle={onToggleGodRays}
+        />
+        {godRaysEnabled && (
+          <SwitchRow
+            label="Distanz-Farbwechsel"
+            checked={godRayColorShift}
+            palette={palette}
+            onToggle={onToggleGodRayColorShift}
+          />
+        )}
+        <SwitchRow
+          label="Quantennetz"
+          checked={quantumWebEnabled}
+          palette={palette}
+          onToggle={onToggleQuantumWeb}
+        />
+        <SwitchRow
           label="Glow"
           shortcut="B"
           checked={bloomConfig.enabled}
@@ -260,11 +335,13 @@ export const ViewMenu: React.FC<ViewMenuProps> = ({
           />
         </button>
         {glowSettingsOpen && (
-          <BloomSettings
-            config={bloomConfig}
-            palette={palette}
-            onChange={onChangeBloomConfig}
-          />
+          <div className="phi-spring-section">
+            <BloomSettings
+              config={bloomConfig}
+              palette={palette}
+              onChange={onChangeBloomConfig}
+            />
+          </div>
         )}
       </section>
 

@@ -101,101 +101,248 @@ export function buildGrowth(
   initialPalette: PaletteConfig
 ): ActivePatternObject {
   const group = new THREE.Group();
-  const SEGMENTS = 72;
+  const SEGMENTS = 84;
   const CURVE_COUNT = 5;
+  const TICKS = 10;
+  const TOTAL_TICKS = CURVE_COUNT * TICKS;
+  const BASE_Y = -1.55;
 
   const baseGridMat = new THREE.LineBasicMaterial({
     color: new THREE.Color(initialPalette.wire),
     transparent: true,
-    opacity: 0.25,
+    opacity: 0.28,
   });
-  // Minimal axis floor frame
+  // Architectural coordinate stage floor + vertical Y calibration stanchions
   const floorVerts: number[] = [];
   for (let i = 0; i <= 10; i++) {
     const x = -4.2 + (i / 10) * 8.4;
-    floorVerts.push(x, -1.6, -2.4, x, -1.6, 2.4);
+    floorVerts.push(x, BASE_Y, -2.5, x, BASE_Y, 2.5);
   }
   for (let j = 0; j < CURVE_COUNT; j++) {
     const z = (j - 2) * 1.05;
-    floorVerts.push(-4.2, -1.6, z, 4.2, -1.6, z);
+    floorVerts.push(-4.2, BASE_Y, z, 4.2, BASE_Y, z);
+  }
+  // Vertical axis posts & Y-tick rungs on back plane
+  for (const cx of [-4.2, 4.2]) {
+    for (const cz of [-2.5, 2.5]) {
+      floorVerts.push(cx, BASE_Y, cz, cx, 3.6, cz);
+    }
+  }
+  for (let yTick = 0; yTick <= 5; yTick++) {
+    const yy = BASE_Y + (yTick / 5) * 4.4;
+    floorVerts.push(-4.2, yy, -2.5, 4.2, yy, -2.5);
   }
   const floorGeo = new THREE.BufferGeometry();
   floorGeo.setAttribute('position', new THREE.Float32BufferAttribute(floorVerts, 3));
-  group.add(new THREE.LineSegments(floorGeo, baseGridMat));
+  const floorGrid = new THREE.LineSegments(floorGeo, baseGridMat);
+  floorGrid.userData.wireOpacity = 0.45;
+  group.add(floorGrid);
 
   const tubeMeshes: THREE.Mesh[] = [];
-  const curveMats: THREE.MeshStandardMaterial[] = [];
+  const curtainMeshes: THREE.Mesh[] = [];
+  const curveMats: THREE.MeshPhysicalMaterial[] = [];
+  const curtainMats: THREE.MeshBasicMaterial[] = [];
   const beaconMeshes: THREE.Mesh[] = [];
+  const slopeCones: THREE.Mesh[] = [];
+  const beaconRings: THREE.Mesh[] = [];
   const curvePaths: THREE.Vector3[][] = [];
 
-  const beaconGeo = new THREE.SphereGeometry(0.14, 16, 16);
+  const beaconGeo = new THREE.SphereGeometry(0.115, 16, 16);
+  const coneGeo = new THREE.ConeGeometry(0.068, 0.24, 12);
+  coneGeo.rotateZ(-Math.PI / 2); // Points along +X when identity
+  const haloGeo = new THREE.TorusGeometry(0.18, 0.016, 8, 28);
   const hueMix = [0.05, 0.28, 0.5, 0.72, 0.94];
 
   for (let c = 0; c < CURVE_COUNT; c++) {
-    const mat = new THREE.MeshStandardMaterial({
-      color: sampleGrad(hueMix[c], initialPalette, new THREE.Color()),
-      emissive: sampleGrad(hueMix[c], initialPalette, new THREE.Color()),
+    const gradCol = sampleGrad(hueMix[c], initialPalette, new THREE.Color());
+    const mat = new THREE.MeshPhysicalMaterial({
+      color: gradCol.clone(),
+      emissive: gradCol.clone(),
       emissiveIntensity: 0.35 + (c === 0 ? 0.25 : 0),
-      roughness: 0.28,
-      metalness: 0.45,
+      roughness: 0.22,
+      metalness: 0.55,
+      clearcoat: 0.7,
     });
     curveMats.push(mat);
 
     const mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat);
+    mesh.userData.wireOpacity = 0.88;
     tubeMeshes.push(mesh);
     group.add(mesh);
 
+    const cMat = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.17,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    curtainMats.push(cMat);
+    const cMesh = new THREE.Mesh(new THREE.BufferGeometry(), cMat);
+    cMesh.userData.wireOpacity = 0.24;
+    curtainMeshes.push(cMesh);
+    group.add(cMesh);
+
     const bMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
-      emissive: sampleGrad(hueMix[c], initialPalette, new THREE.Color()),
-      emissiveIntensity: 1.4,
+      emissive: gradCol.clone(),
+      emissiveIntensity: 1.35,
       roughness: 0.15,
-      metalness: 0.2,
+      metalness: 0.25,
     });
     const beacon = new THREE.Mesh(beaconGeo, bMat);
+    beacon.userData.wireOpacity = 0.92;
     beaconMeshes.push(beacon);
     group.add(beacon);
+
+    const cone = new THREE.Mesh(coneGeo, bMat);
+    cone.userData.wireOpacity = 0.9;
+    slopeCones.push(cone);
+    group.add(cone);
+
+    const halo = new THREE.Mesh(haloGeo, bMat);
+    halo.userData.wireOpacity = 0.85;
+    beaconRings.push(halo);
+    group.add(halo);
+
     curvePaths.push([]);
   }
 
-  // Cap line representing logistic limit L
+  // Integer time-step milestone rings & vertical sample drop pins (t = 1..10)
+  const tickRingGeo = new THREE.TorusGeometry(0.115, 0.018, 8, 22);
+  tickRingGeo.rotateY(Math.PI / 2);
+  const tickRingMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.2,
+    metalness: 0.75,
+  });
+  const tickRings = new THREE.InstancedMesh(tickRingGeo, tickRingMat, TOTAL_TICKS);
+  tickRings.frustumCulled = false;
+  tickRings.instanceColor = new THREE.InstancedBufferAttribute(
+    new Float32Array(TOTAL_TICKS * 3),
+    3
+  );
+  tickRings.userData.wireOpacity = 0.78;
+  group.add(tickRings);
+
+  const pinGeo = new THREE.CylinderGeometry(0.012, 0.012, 1.0, 6);
+  pinGeo.translate(0, 0.5, 0);
+  const pinMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.34,
+  });
+  const tickPins = new THREE.InstancedMesh(pinGeo, pinMat, TOTAL_TICKS);
+  tickPins.frustumCulled = false;
+  tickPins.instanceColor = new THREE.InstancedBufferAttribute(
+    new Float32Array(TOTAL_TICKS * 3),
+    3
+  );
+  tickPins.userData.wireOpacity = 0.45;
+  group.add(tickPins);
+
+  // Dynamic probe drop lines connecting animated beacons straight to time plane
+  const dropLinePositions = new Float32Array(CURVE_COUNT * 6);
+  const dropLineAttr = new THREE.BufferAttribute(dropLinePositions, 3);
+  const dropLineGeo = new THREE.BufferGeometry();
+  dropLineGeo.setAttribute('position', dropLineAttr);
+  const dropLineMat = new THREE.LineBasicMaterial({
+    color: new THREE.Color(initialPalette.core),
+    transparent: true,
+    opacity: 0.55,
+  });
+  const dropLines = new THREE.LineSegments(dropLineGeo, dropLineMat);
+  dropLines.userData.wireOpacity = 0.75;
+  group.add(dropLines);
+
+  // Inflection point markers (Wendepunkte) for Logistic (L/2) & Gompertz (L/e)
+  const infGeo = new THREE.OctahedronGeometry(0.14, 0);
+  const infMat = new THREE.MeshStandardMaterial({
+    color: initialPalette.core,
+    emissive: new THREE.Color(initialPalette.core),
+    emissiveIntensity: 0.9,
+    roughness: 0.15,
+    metalness: 0.6,
+  });
+  const infLogi = new THREE.Mesh(infGeo, infMat);
+  const infGomp = new THREE.Mesh(infGeo, infMat);
+  infLogi.userData.wireOpacity = 0.95;
+  infGomp.userData.wireOpacity = 0.95;
+  group.add(infLogi, infGomp);
+
+  // Start-value 'a' crossbar linking all 5 curve origins at t = 0
+  const startBarGeo = new THREE.CylinderGeometry(0.025, 0.025, 4.4, 10);
+  startBarGeo.rotateX(Math.PI / 2);
+  const startBarMat = new THREE.MeshStandardMaterial({
+    color: initialPalette.core,
+    roughness: 0.25,
+    metalness: 0.8,
+  });
+  const startBar = new THREE.Mesh(startBarGeo, startBarMat);
+  startBar.position.x = -4.2;
+  startBar.userData.wireOpacity = 0.8;
+  group.add(startBar);
+
+  // Translucent Carrying Capacity L ceiling plane + border frame
   const limitMat = new THREE.LineBasicMaterial({
     color: new THREE.Color(initialPalette.core),
     transparent: true,
-    opacity: 0.4,
+    opacity: 0.55,
   });
   const limitGeo = new THREE.BufferGeometry().setFromPoints([
-    new THREE.Vector3(-4.2, 1.5, -2.2),
-    new THREE.Vector3(4.2, 1.5, -2.2),
-    new THREE.Vector3(4.2, 1.5, 2.2),
-    new THREE.Vector3(-4.2, 1.5, 2.2),
-    new THREE.Vector3(-4.2, 1.5, -2.2),
+    new THREE.Vector3(-4.2, 1.5, -2.35),
+    new THREE.Vector3(4.2, 1.5, -2.35),
+    new THREE.Vector3(4.2, 1.5, 2.35),
+    new THREE.Vector3(-4.2, 1.5, 2.35),
+    new THREE.Vector3(-4.2, 1.5, -2.35),
   ]);
   const limitLine = new THREE.Line(limitGeo, limitMat);
+  limitLine.userData.wireOpacity = 0.8;
   group.add(limitLine);
 
-  function evalY(curveIdx: number, tNorm: number, rate: number, start: number, limit: number): number {
-    const t = tNorm * 10; // t ∈ [0..10]
-    let val = 0;
+  const limitPlaneGeo = new THREE.PlaneGeometry(8.4, 4.7);
+  limitPlaneGeo.rotateX(-Math.PI / 2);
+  const limitPlaneMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(initialPalette.core),
+    transparent: true,
+    opacity: 0.06,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const limitPlane = new THREE.Mesh(limitPlaneGeo, limitPlaneMat);
+  limitPlane.userData.hideInWireframe = true;
+  group.add(limitPlane);
+
+  const _xAxis = new THREE.Vector3(1, 0, 0);
+  const _slopeVec = new THREE.Vector3();
+
+  function evalVal(
+    curveIdx: number,
+    tNorm: number,
+    rate: number,
+    start: number,
+    limit: number
+  ): number {
+    const t = tNorm * 10;
     if (curveIdx === 0) {
-      // Exponentiell (clamped gracefully into viewport height)
-      val = Math.min(limit * 1.35, start * Math.exp(rate * t));
-    } else if (curveIdx === 1) {
-      // Logistisch
-      val = limit / (1 + ((limit - start) / Math.max(0.1, start)) * Math.exp(-rate * 1.6 * t));
-    } else if (curveIdx === 2) {
-      // Gompertz (asymmetrische S-Kurve)
-      const b = Math.log(Math.max(1.2, limit / Math.max(0.1, start)));
-      val = limit * Math.exp(-b * Math.exp(-rate * 1.15 * t));
-    } else if (curveIdx === 3) {
-      // Linear
-      val = start + rate * 3.8 * t;
-    } else {
-      // Logarithmisch
-      val = start + Math.log(1 + t * (1 + rate * 3)) * 2.2;
+      return Math.min(limit * 1.35, start * Math.exp(rate * t));
     }
+    if (curveIdx === 1) {
+      return limit / (1 + ((limit - start) / Math.max(0.1, start)) * Math.exp(-rate * 1.6 * t));
+    }
+    if (curveIdx === 2) {
+      const b = Math.log(Math.max(1.2, limit / Math.max(0.1, start)));
+      return limit * Math.exp(-b * Math.exp(-rate * 1.15 * t));
+    }
+    if (curveIdx === 3) {
+      return start + rate * 3.8 * t;
+    }
+    return start + Math.log(1 + t * (1 + rate * 3)) * 2.2;
+  }
+
+  function valToY(val: number, limit: number): number {
     const maxScale = Math.max(10, limit * 1.25);
-    return -1.55 + Math.min(1.18, val / maxScale) * 4.4;
+    return BASE_Y + Math.min(1.18, val / maxScale) * 4.4;
   }
 
   function rebuild(values: Record<string, number>, palette: PaletteConfig) {
@@ -204,12 +351,16 @@ export function buildGrowth(
     const limit = values.limit ?? 14;
 
     const maxScale = Math.max(10, limit * 1.25);
-    const limY = -1.55 + (limit / maxScale) * 4.4;
+    const limY = BASE_Y + (limit / maxScale) * 4.4;
     const pos = limitGeo.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < pos.count; i++) {
       pos.setY(i, limY);
     }
     pos.needsUpdate = true;
+    limitPlane.position.y = limY;
+    startBar.position.y = valToY(start, limit);
+
+    let tickIdx = 0;
 
     for (let c = 0; c < CURVE_COUNT; c++) {
       const z = (c - 2) * 1.05;
@@ -217,13 +368,13 @@ export function buildGrowth(
       for (let i = 0; i <= SEGMENTS; i++) {
         const u = i / SEGMENTS;
         const x = -4.2 + u * 8.4;
-        const y = evalY(c, u, rate, start, limit);
+        const y = valToY(evalVal(c, u, rate, start, limit), limit);
         pts.push(new THREE.Vector3(x, y, z));
       }
       curvePaths[c] = pts;
 
       const curve = new THREE.CatmullRomCurve3(pts);
-      const nextGeo = new THREE.TubeGeometry(curve, 96, 0.068, 8, false);
+      const nextGeo = new THREE.TubeGeometry(curve, 112, 0.064, 10, false);
       tubeMeshes[c].geometry.dispose();
       tubeMeshes[c].geometry = nextGeo;
 
@@ -231,9 +382,106 @@ export function buildGrowth(
       curveMats[c].color.copy(_colOut);
       curveMats[c].emissive.copy(_colOut);
       (beaconMeshes[c].material as THREE.MeshStandardMaterial).emissive.copy(_colOut);
+
+      // Vertical integral growth curtain connecting curve down to base plane
+      const cPos = new Float32Array((SEGMENTS + 1) * 2 * 3);
+      const cCols = new Float32Array((SEGMENTS + 1) * 2 * 3);
+      const cIndices: number[] = [];
+      for (let i = 0; i <= SEGMENTS; i++) {
+        const pt = pts[i];
+        const b = i * 6;
+        cPos[b] = pt.x;
+        cPos[b + 1] = BASE_Y;
+        cPos[b + 2] = z;
+        cPos[b + 3] = pt.x;
+        cPos[b + 4] = pt.y;
+        cPos[b + 5] = z;
+
+        // Bottom vertex dimmed, top curve vertex luminous
+        cCols[b] = _colOut.r * 0.2;
+        cCols[b + 1] = _colOut.g * 0.2;
+        cCols[b + 2] = _colOut.b * 0.2;
+        cCols[b + 3] = _colOut.r;
+        cCols[b + 4] = _colOut.g;
+        cCols[b + 5] = _colOut.b;
+
+        if (i < SEGMENTS) {
+          const v0 = i * 2;
+          cIndices.push(v0, v0 + 1, v0 + 2, v0 + 1, v0 + 3, v0 + 2);
+        }
+      }
+      const curtainGeo = new THREE.BufferGeometry();
+      curtainGeo.setAttribute('position', new THREE.BufferAttribute(cPos, 3));
+      curtainGeo.setAttribute('color', new THREE.BufferAttribute(cCols, 3));
+      curtainGeo.setIndex(cIndices);
+      curtainGeo.computeVertexNormals();
+      curtainMeshes[c].geometry.dispose();
+      curtainMeshes[c].geometry = curtainGeo;
+
+      // Discrete integer time-step rings & vertical drop pins (t = 1..10)
+      for (let k = 1; k <= TICKS; k++) {
+        const u = k / TICKS;
+        const x = -4.2 + u * 8.4;
+        const y = valToY(evalVal(c, u, rate, start, limit), limit);
+        const yPrev = valToY(evalVal(c, Math.max(0, u - 0.015), rate, start, limit), limit);
+        _slopeVec.set(0.015 * 8.4, y - yPrev, 0).normalize();
+
+        _dummy.position.set(x, y, z);
+        _dummy.quaternion.setFromUnitVectors(_xAxis, _slopeVec);
+        _dummy.scale.setScalar(1);
+        _dummy.updateMatrix();
+        tickRings.setMatrixAt(tickIdx, _dummy.matrix);
+        tickRings.setColorAt(tickIdx, _colOut);
+
+        const pinH = Math.max(0.04, y - BASE_Y);
+        _dummy.position.set(x, BASE_Y, z);
+        _dummy.quaternion.identity();
+        _dummy.scale.set(1, pinH, 1);
+        _dummy.updateMatrix();
+        tickPins.setMatrixAt(tickIdx, _dummy.matrix);
+        tickPins.setColorAt(tickIdx, _colOut);
+
+        tickIdx++;
+      }
     }
+
+    tickRings.instanceMatrix.needsUpdate = true;
+    if (tickRings.instanceColor) tickRings.instanceColor.needsUpdate = true;
+    tickRings.computeBoundingSphere();
+
+    tickPins.instanceMatrix.needsUpdate = true;
+    if (tickPins.instanceColor) tickPins.instanceColor.needsUpdate = true;
+    tickPins.computeBoundingSphere();
+
+    // Logistic inflection point: t_inf = ln((L - a)/a) / (1.6 * rate)
+    const ratioLogi = (limit - start) / Math.max(0.1, start);
+    const tInfLogi = ratioLogi > 1 ? Math.log(ratioLogi) / (1.6 * rate) : -1;
+    if (tInfLogi > 0.1 && tInfLogi < 9.9) {
+      infLogi.visible = true;
+      const uL = tInfLogi / 10;
+      infLogi.position.set(-4.2 + uL * 8.4, valToY(limit * 0.5, limit), (1 - 2) * 1.05);
+    } else {
+      infLogi.visible = false;
+    }
+
+    // Gompertz inflection point: t_inf = ln(b) / (1.15 * rate)
+    const bGomp = Math.log(Math.max(1.2, limit / Math.max(0.1, start)));
+    const tInfGomp = bGomp > 1 ? Math.log(bGomp) / (1.15 * rate) : -1;
+    if (tInfGomp > 0.1 && tInfGomp < 9.9) {
+      infGomp.visible = true;
+      const uG = tInfGomp / 10;
+      infGomp.position.set(-4.2 + uG * 8.4, valToY(limit / Math.E, limit), (2 - 2) * 1.05);
+    } else {
+      infGomp.visible = false;
+    }
+
     baseGridMat.color.set(palette.wire);
     limitMat.color.set(palette.core);
+    limitPlaneMat.color.set(palette.core);
+    startBarMat.color.set(palette.core);
+    dropLineMat.color.set(palette.core);
+    infMat.color.set(palette.core);
+    infMat.emissive.set(palette.core);
   }
 
   rebuild(initialValues, initialPalette);
@@ -255,8 +503,29 @@ export function buildGrowth(
           const frac = fIdx - i0;
           _vecA.copy(pts[i0]).lerp(pts[i0 + 1], frac);
           beaconMeshes[c].position.copy(_vecA);
+
+          // Instantaneous derivative tangent cone aligned along local curve slope
+          _slopeVec.copy(pts[i0 + 1]).sub(pts[i0]).normalize();
+          slopeCones[c].position.copy(_vecA).addScaledVector(_slopeVec, 0.24);
+          slopeCones[c].quaternion.setFromUnitVectors(_xAxis, _slopeVec);
+
+          beaconRings[c].position.copy(_vecA);
+          beaconRings[c].quaternion.setFromUnitVectors(_xAxis, _slopeVec);
+          beaconRings[c].rotateY(Math.PI / 2);
+
+          // Drop line down to base grid
+          const p = c * 6;
+          dropLinePositions[p] = _vecA.x;
+          dropLinePositions[p + 1] = BASE_Y;
+          dropLinePositions[p + 2] = _vecA.z;
+          dropLinePositions[p + 3] = _vecA.x;
+          dropLinePositions[p + 4] = _vecA.y;
+          dropLinePositions[p + 5] = _vecA.z;
         }
       }
+      dropLineAttr.needsUpdate = true;
+      infLogi.rotation.y = elapsed * 1.4;
+      infGomp.rotation.y = -elapsed * 1.4;
     },
     dispose() {
       disposeTree(group);
@@ -815,17 +1084,128 @@ export function buildBarnsley(
 ): ActivePatternObject {
   const group = new THREE.Group();
   const MAX_PTS = 3600;
-  const leafGeo = new THREE.OctahedronGeometry(0.055, 0);
-  const leafMat = new THREE.MeshStandardMaterial({
+  const MAX_SORI = 180;
+  const PINNA_PAIRS = 18;
+
+  // Sculpted 3D V-creased botanical fern pinnule blade (ExtrudeGeometry)
+  const pinnuleShape = new THREE.Shape();
+  pinnuleShape.moveTo(0, -0.025);
+  pinnuleShape.bezierCurveTo(0.052, -0.01, 0.058, 0.06, 0.0, 0.145);
+  pinnuleShape.bezierCurveTo(-0.058, 0.06, -0.052, -0.01, 0, -0.025);
+  const leafGeo = new THREE.ExtrudeGeometry(pinnuleShape, {
+    depth: 0.014,
+    bevelEnabled: true,
+    bevelThickness: 0.005,
+    bevelSize: 0.005,
+    bevelSegments: 1,
+    curveSegments: 6,
+  });
+  leafGeo.translate(0, 0, -0.007);
+  const leafMat = new THREE.MeshPhysicalMaterial({
     color: 0xffffff,
-    roughness: 0.35,
-    metalness: 0.25,
+    roughness: 0.34,
+    metalness: 0.24,
+    clearcoat: 0.45,
     emissive: new THREE.Color(initialPalette.mid),
-    emissiveIntensity: 0.32,
+    emissiveIntensity: 0.28,
+    side: THREE.DoubleSide,
   });
   const mesh = new THREE.InstancedMesh(leafGeo, leafMat, MAX_PTS);
   mesh.frustumCulled = false;
+  mesh.instanceColor = new THREE.InstancedBufferAttribute(
+    new Float32Array(MAX_PTS * 3),
+    3
+  );
+  mesh.userData.wireOpacity = 0.86;
   group.add(mesh);
+
+  const RACHIS_SEGS = 28;
+  // Main central vascular rachis stem (zero-GC InstancedMesh of tapered segments)
+  const rachisSegGeo = new THREE.CylinderGeometry(0.036, 0.044, 1.0, 8);
+  rachisSegGeo.translate(0, 0.5, 0);
+  const rachisMat = new THREE.MeshStandardMaterial({
+    color: initialPalette.core,
+    roughness: 0.38,
+    metalness: 0.52,
+  });
+  const rachisSegs = new THREE.InstancedMesh(rachisSegGeo, rachisMat, RACHIS_SEGS);
+  rachisSegs.frustumCulled = false;
+  rachisSegs.userData.wireOpacity = 0.92;
+  group.add(rachisSegs);
+
+  // Secondary pinna midribs (Fiederrippen) branching off both sides of the rachis
+  const ribProfile: THREE.Vector2[] = [
+    new THREE.Vector2(0.022, 0.0),
+    new THREE.Vector2(0.015, 0.45),
+    new THREE.Vector2(0.006, 1.0),
+  ];
+  const ribGeo = new THREE.LatheGeometry(ribProfile, 8);
+  ribGeo.rotateZ(-Math.PI / 2); // Extend along +X
+  const ribMat = new THREE.MeshStandardMaterial({
+    color: initialPalette.mid,
+    roughness: 0.35,
+    metalness: 0.45,
+  });
+  const pinnaRibs = new THREE.InstancedMesh(ribGeo, ribMat, PINNA_PAIRS * 2);
+  pinnaRibs.frustumCulled = false;
+  pinnaRibs.userData.wireOpacity = 0.85;
+  group.add(pinnaRibs);
+
+  // Bioluminescent golden spore sori tucked along lower mature pinnae
+  const soriGeo = new THREE.SphereGeometry(0.024, 8, 8);
+  const soriMat = new THREE.MeshBasicMaterial({ color: initialPalette.core });
+  const soriMesh = new THREE.InstancedMesh(soriGeo, soriMat, MAX_SORI);
+  soriMesh.frustumCulled = false;
+  soriMesh.userData.wireOpacity = 0.95;
+  group.add(soriMesh);
+
+  // Rhizome root-collar base & twin coiled juvenile fiddlehead croziers (Farnspiralen)
+  const rhizomeGeo = new THREE.TorusGeometry(0.32, 0.045, 10, 32);
+  rhizomeGeo.rotateX(Math.PI / 2);
+  const rhizomeMesh = new THREE.Mesh(rhizomeGeo, rachisMat);
+  rhizomeMesh.position.set(0, -2.72, 0);
+  rhizomeMesh.userData.wireOpacity = 0.72;
+  group.add(rhizomeMesh);
+
+  const fiddleMat = new THREE.MeshPhysicalMaterial({
+    color: initialPalette.core,
+    emissive: new THREE.Color(initialPalette.mid),
+    emissiveIntensity: 0.25,
+    roughness: 0.25,
+    metalness: 0.6,
+    clearcoat: 0.75,
+  });
+  for (let f = 0; f < 2; f++) {
+    const sign = f === 0 ? -1 : 1;
+    const fPts: THREE.Vector3[] = [];
+    for (let s = 0; s <= 44; s++) {
+      const u = s / 44;
+      if (u < 0.45) {
+        const stemU = u / 0.45;
+        fPts.push(
+          new THREE.Vector3(
+            sign * (0.14 + stemU * 0.26),
+            -2.7 + stemU * (0.68 + f * 0.22),
+            0.08 * Math.sin(stemU * Math.PI)
+          )
+        );
+      } else {
+        const spiralU = (u - 0.45) / 0.55;
+        const theta = spiralU * Math.PI * 3.1;
+        const rad = 0.24 * Math.exp(-spiralU * 1.15);
+        const cx = sign * 0.4 + sign * (0.24 - Math.cos(theta) * rad) * 0.65;
+        const cy = -2.02 + f * 0.22 + Math.sin(theta) * rad;
+        fPts.push(new THREE.Vector3(cx, cy, (1 - spiralU) * 0.08));
+      }
+    }
+    const fCurve = new THREE.CatmullRomCurve3(fPts);
+    const fMesh = new THREE.Mesh(
+      new THREE.TubeGeometry(fCurve, 56, 0.026 - f * 0.004, 8, false),
+      fiddleMat
+    );
+    fMesh.userData.wireOpacity = 0.88;
+    group.add(fMesh);
+  }
 
   // Deterministic pseudo-random generator for clean, jitter-free frond
   const basePts: Array<{ x: number; y: number; h: number }> = [];
@@ -858,6 +1238,27 @@ export function buildBarnsley(
     basePts.push({ x: px, y: py, h: Math.min(1, py / 10) });
   }
 
+  const _xAxis = new THREE.Vector3(1, 0, 0);
+  const _ribDir = new THREE.Vector3();
+
+  function frondWorldPos(
+    fx: number,
+    fy: number,
+    h: number,
+    t: number,
+    curl: number,
+    spread: number,
+    wind: number,
+    out: THREE.Vector3
+  ): THREE.Vector3 {
+    const sway = Math.sin(t * 1.15 + h * 2.5) * 0.18 * wind * h * h;
+    return out.set(
+      fx * 0.62 * spread + sway,
+      fy * 0.62 - 2.7,
+      curl * h * h * 1.6 + Math.abs(fx) * 0.16
+    );
+  }
+
   function refreshColors(palette: PaletteConfig) {
     for (let i = 0; i < MAX_PTS; i++) {
       sampleGrad(1 - basePts[i].h * 0.85, palette, _colOut);
@@ -865,6 +1266,11 @@ export function buildBarnsley(
     }
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     leafMat.emissive.set(palette.mid);
+    rachisMat.color.set(palette.core);
+    ribMat.color.set(palette.mid);
+    soriMat.color.set(palette.core);
+    fiddleMat.color.set(palette.core);
+    fiddleMat.emissive.set(palette.mid);
   }
 
   function animateFern(t: number, values: Record<string, number>) {
@@ -874,20 +1280,100 @@ export function buildBarnsley(
     const wind = values.wind ?? 0.65;
 
     mesh.count = count;
+    let soriCount = 0;
+
     for (let i = 0; i < count; i++) {
       const p = basePts[i];
       const sway = Math.sin(t * 1.15 + p.h * 2.5) * 0.18 * wind * p.h * p.h;
       const wx = p.x * 0.62 * spread + sway;
       const wy = p.y * 0.62 - 2.7;
       const wz = curl * p.h * p.h * 1.6 + Math.abs(p.x) * 0.16;
-      const s = 0.68 + (1 - p.h) * 0.65;
+      const s = 0.64 + (1 - p.h) * 0.68;
+
       _dummy.position.set(wx, wy, wz);
-      _dummy.rotation.set(p.h * 0.6, p.x * 0.4, sway * 0.5);
-      _dummy.scale.set(s, s * 1.25, s * 0.65);
+      const sideSign = p.x >= 0 ? -1 : 1;
+      _dummy.rotation.set(
+        curl * p.h * 0.85,
+        sideSign * 0.35 + p.x * 0.25,
+        sideSign * 0.68 + sway * 0.5
+      );
+      _dummy.scale.set(s, s, s);
       _dummy.updateMatrix();
       mesh.setMatrixAt(i, _dummy.matrix);
+
+      // Populate delicate spore sori along mature lower-to-mid frond pinnae
+      if (i % 14 === 0 && soriCount < MAX_SORI && p.h > 0.15 && p.h < 0.72 && Math.abs(p.x) > 0.32) {
+        _dummy.position.set(wx, wy, wz - 0.035);
+        _dummy.rotation.set(0, 0, 0);
+        _dummy.scale.setScalar(0.85 + (1 - p.h) * 0.5);
+        _dummy.updateMatrix();
+        soriMesh.setMatrixAt(soriCount++, _dummy.matrix);
+      }
     }
     mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+
+    soriMesh.count = soriCount;
+    soriMesh.instanceMatrix.needsUpdate = true;
+    soriMesh.computeBoundingSphere();
+
+    // Update curved vascular rachis spine with zero per-frame geometry allocation
+    for (let k = 0; k < RACHIS_SEGS; k++) {
+      const h0 = k / RACHIS_SEGS;
+      const h1 = (k + 1) / RACHIS_SEGS;
+      frondWorldPos(Math.sin(h0 * 1.6) * 0.24, h0 * 9.8, h0, t, curl, spread, wind, _vecA);
+      frondWorldPos(Math.sin(h1 * 1.6) * 0.24, h1 * 9.8, h1, t, curl, spread, wind, _vecB);
+      _ribDir.copy(_vecB).sub(_vecA);
+      const segLen = Math.max(0.01, _ribDir.length());
+      _ribDir.normalize();
+      const taper = 1.05 - h0 * 0.72;
+      _dummy.position.copy(_vecA);
+      _dummy.quaternion.setFromUnitVectors(_up, _ribDir);
+      _dummy.scale.set(taper, segLen * 1.04, taper);
+      _dummy.updateMatrix();
+      rachisSegs.setMatrixAt(k, _dummy.matrix);
+    }
+    rachisSegs.instanceMatrix.needsUpdate = true;
+    rachisSegs.computeBoundingSphere();
+
+    // Update 18 pairs of alternating secondary pinna midribs branching along rachis
+    let ribIdx = 0;
+    for (let p = 0; p < PINNA_PAIRS; p++) {
+      const frac = p / (PINNA_PAIRS - 1);
+      const hBase = 0.13 + frac * 0.76;
+      const fy = hBase * 9.8;
+      const fxCenter = Math.sin(hBase * 1.6) * 0.24;
+
+      for (let side = 0; side < 2; side++) {
+        const sSign = side === 0 ? 1 : -1;
+        const hTip = Math.min(0.98, hBase + 0.065);
+        const span = (1 - frac * 0.76) * 2.45 * (side === 0 ? 1.0 : 0.92);
+        frondWorldPos(fxCenter, fy + side * 0.14, hBase, t, curl, spread, wind, _vecA);
+        frondWorldPos(
+          fxCenter + sSign * span,
+          hTip * 9.8 + side * 0.14,
+          hTip,
+          t,
+          curl,
+          spread,
+          wind,
+          _vecB
+        );
+        _ribDir.copy(_vecB).sub(_vecA);
+        const ribLen = Math.max(0.05, _ribDir.length());
+        _ribDir.normalize();
+
+        _dummy.position.copy(_vecA);
+        _dummy.quaternion.setFromUnitVectors(_xAxis, _ribDir);
+        const thick = 1.1 - frac * 0.55;
+        _dummy.scale.set(ribLen, thick, thick);
+        _dummy.updateMatrix();
+        pinnaRibs.setMatrixAt(ribIdx++, _dummy.matrix);
+      }
+    }
+    pinnaRibs.count = ribIdx;
+    pinnaRibs.instanceMatrix.needsUpdate = true;
+    pinnaRibs.computeBoundingSphere();
   }
 
   refreshColors(initialPalette);

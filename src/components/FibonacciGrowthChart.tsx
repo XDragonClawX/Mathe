@@ -101,7 +101,7 @@ export const FibonacciGrowthChart: React.FC<FibonacciGrowthChartProps> = ({
   return (
     <section
       aria-label="Fibonacci Wachstums- und Divergenzdiagramm"
-      className={`fixed right-5 z-20 hidden md:block w-[278px] bg-[#0a0d14]/90 border border-white/[0.12] transition-all duration-200 ease-out bottom-[calc(var(--dock-h,46px)+28px)]`}
+      className="fixed right-5 z-20 hidden md:block w-[278px] phi-glass-surface phi-spring-right transition-[transform,opacity] duration-200 ease-out bottom-[calc(var(--dock-h,46px)+28px)]"
     >
       {/* Delicate optical corner L-brackets matching TechCallouts */}
       <span
@@ -196,7 +196,7 @@ export const FibonacciGrowthChart: React.FC<FibonacciGrowthChartProps> = ({
                     if (!active || !payload || !payload.length) return null;
                     const pt = payload[0].payload as GrowthPoint;
                     return (
-                      <div className="bg-[#080a10]/95 border border-white/15 px-2.5 py-1.5 text-[10px] font-mono-math shadow-lg">
+                      <div className="phi-glass-surface rounded-lg px-2.5 py-1.5 text-[10px] font-mono-math">
                         <div className="text-neutral-400 mb-0.5">
                           Phase {pt.pct}% · {pt.seedCount} Kerne
                         </div>

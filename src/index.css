@@ -108,12 +108,265 @@ input[type="range"].phi-slider::-moz-range-thumb {
   transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/* Frosted glassmorphism surfaces & subtle palette-tinted glowing borders */
+.phi-glass-surface {
+  background: linear-gradient(
+    158deg,
+    rgba(16, 21, 34, 0.76) 0%,
+    rgba(9, 12, 20, 0.68) 100%
+  );
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  backdrop-filter: blur(20px) saturate(150%);
+  border: 1px solid color-mix(in srgb, var(--panel-glow, #d9a760) 18%, rgba(255, 255, 255, 0.12));
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.14),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.03),
+    0 18px 42px -14px rgba(0, 0, 0, 0.72),
+    0 0 28px -12px color-mix(in srgb, var(--panel-glow, #d9a760) 28%, transparent);
+}
+
+.phi-glass-control {
+  background: linear-gradient(
+    160deg,
+    rgba(17, 22, 35, 0.74) 0%,
+    rgba(10, 13, 22, 0.66) 100%
+  );
+  -webkit-backdrop-filter: blur(16px) saturate(145%);
+  backdrop-filter: blur(16px) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.12),
+    0 10px 26px -10px rgba(0, 0, 0, 0.62),
+    0 0 20px -10px color-mix(in srgb, var(--panel-glow, #d9a760) 22%, transparent);
+  transition:
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    background 180ms ease,
+    color 160ms ease,
+    transform 180ms cubic-bezier(0.22, 1.32, 0.36, 1);
+}
+
+.phi-glass-control:hover {
+  border-color: color-mix(in srgb, var(--panel-glow, #d9a760) 34%, rgba(255, 255, 255, 0.22));
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.16),
+    0 12px 28px -10px rgba(0, 0, 0, 0.68),
+    0 0 24px -8px color-mix(in srgb, var(--panel-glow, #d9a760) 34%, transparent);
+}
+
+.phi-glass-control-active {
+  background: linear-gradient(
+    160deg,
+    rgba(25, 31, 48, 0.84) 0%,
+    rgba(14, 18, 29, 0.76) 100%
+  );
+  border-color: color-mix(in srgb, var(--panel-glow, #d9a760) 48%, rgba(255, 255, 255, 0.26));
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.18),
+    0 12px 30px -10px rgba(0, 0, 0, 0.72),
+    0 0 26px -6px color-mix(in srgb, var(--panel-glow, #d9a760) 42%, transparent);
+}
+
+/* Underdamped spring-physics entrance transitions (compositor-only) */
+@keyframes phi-spring-down {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -12px, 0) scale(0.95);
+  }
+  58% {
+    opacity: 1;
+    transform: translate3d(0, 2.5px, 0) scale(1.012);
+  }
+  82% {
+    transform: translate3d(0, -0.6px, 0) scale(0.998);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes phi-spring-up {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.95);
+  }
+  58% {
+    opacity: 1;
+    transform: translate3d(0, -2.5px, 0) scale(1.012);
+  }
+  82% {
+    transform: translate3d(0, 0.6px, 0) scale(0.998);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes phi-spring-sheet {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 26px, 0);
+  }
+  60% {
+    opacity: 1;
+    transform: translate3d(0, -3px, 0);
+  }
+  84% {
+    transform: translate3d(0, 1px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes phi-spring-left {
+  0% {
+    opacity: 0;
+    transform: translate3d(-16px, 0, 0) scale(0.96);
+  }
+  58% {
+    opacity: 1;
+    transform: translate3d(2.5px, 0, 0) scale(1.008);
+  }
+  82% {
+    transform: translate3d(-0.6px, 0, 0) scale(0.999);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes phi-spring-right {
+  0% {
+    opacity: 0;
+    transform: translate3d(16px, 0, 0) scale(0.96);
+  }
+  58% {
+    opacity: 1;
+    transform: translate3d(-2.5px, 0, 0) scale(1.008);
+  }
+  82% {
+    transform: translate3d(0.6px, 0, 0) scale(0.999);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes phi-spring-modal {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.92);
+  }
+  58% {
+    opacity: 1;
+    transform: translate3d(0, -2px, 0) scale(1.018);
+  }
+  82% {
+    transform: translate3d(0, 0.5px, 0) scale(0.997);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes phi-fade-scrim {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.phi-spring-header {
+  animation: phi-spring-down 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.phi-spring-dock {
+  animation: phi-spring-up 440ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.phi-spring-left {
+  animation: phi-spring-left 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.phi-spring-right {
+  animation: phi-spring-right 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.phi-spring-modal {
+  animation: phi-spring-modal 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.phi-spring-section {
+  animation: phi-spring-down 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.phi-fade-scrim {
+  animation: phi-fade-scrim 200ms ease-out both;
+}
+
+.phi-spring-menu-header {
+  transform-origin: top right;
+  animation: phi-spring-sheet 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.phi-spring-menu-toolbar {
+  transform-origin: bottom center;
+  animation: phi-spring-sheet 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.phi-spring-panel-left {
+  transform-origin: top left;
+  animation: phi-spring-sheet 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (min-width: 640px) {
+  .phi-spring-menu-header {
+    animation-name: phi-spring-down;
+    animation-duration: 320ms;
+  }
+
+  .phi-spring-menu-toolbar {
+    animation-name: phi-spring-up;
+    animation-duration: 320ms;
+  }
+}
+
+@media (min-width: 480px) {
+  .phi-spring-panel-left {
+    animation-name: phi-spring-left;
+    animation-duration: 360ms;
+  }
+}
+
 /* Smooth reduced motion respect */
 @media (prefers-reduced-motion: reduce) {
   .transition-transform,
   .transition-opacity,
-  .transition-colors {
+  .transition-colors,
+  .phi-glass-control {
     transition-duration: 0.01ms !important;
+  }
+
+  .phi-spring-header,
+  .phi-spring-dock,
+  .phi-spring-left,
+  .phi-spring-right,
+  .phi-spring-modal,
+  .phi-spring-section,
+  .phi-fade-scrim,
+  .phi-spring-menu-header,
+  .phi-spring-menu-toolbar,
+  .phi-spring-panel-left {
+    animation: none !important;
   }
 }
 

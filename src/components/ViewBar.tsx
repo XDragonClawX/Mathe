@@ -135,7 +135,7 @@ export const ViewBar: React.FC<ViewBarProps> = (props) => {
     <div className="pointer-events-none fixed inset-x-3 bottom-4 z-20 flex justify-center">
       <div
         ref={surfaceRef}
-        className="pointer-events-auto flex items-center gap-0.5 w-full min-[480px]:w-auto p-1 rounded-2xl bg-[#0b0e15]/93 border border-white/11"
+        className="pointer-events-auto flex items-center gap-0.5 w-full min-[480px]:w-auto p-1 rounded-2xl phi-glass-surface phi-spring-dock"
       >
         <ToolButton
           label="Werte"

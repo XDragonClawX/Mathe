@@ -138,7 +138,7 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
         onClick={toggleWithFocus}
         aria-expanded={false}
         title="Werte einblenden (H)"
-        className="hidden min-[480px]:inline-flex fixed left-3 sm:left-5 top-[84px] z-20 items-center gap-2 h-9 px-3 rounded-lg bg-[#0b0e15]/93 border border-white/12 text-xs font-medium text-neutral-200 hover:text-white hover:border-white/20 transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40"
+        className="hidden min-[480px]:inline-flex fixed left-3 sm:left-5 top-[84px] z-20 items-center gap-2 h-9 px-3 rounded-lg phi-glass-control phi-spring-left text-xs font-medium text-neutral-200 hover:text-white cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40"
       >
         <SlidersHorizontal
           className="w-3.5 h-3.5"
@@ -153,7 +153,7 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
   return (
     <aside
       aria-label={`Werte für ${activePattern.shortLabel}`}
-      className="fixed z-20 flex flex-col rounded-2xl bg-[#0b0e15]/93 border border-white/11 inset-x-3 bottom-[calc(var(--dock-h)+24px)] max-h-[45dvh] min-[480px]:right-auto min-[480px]:bottom-auto min-[480px]:left-3 min-[480px]:top-[84px] min-[480px]:w-[220px] min-[480px]:max-h-[calc(100dvh-var(--dock-h)-112px)] sm:left-5 sm:w-[272px]"
+      className="fixed z-20 flex flex-col rounded-2xl phi-glass-surface phi-spring-panel-left inset-x-3 bottom-[calc(var(--dock-h)+24px)] max-h-[45dvh] min-[480px]:right-auto min-[480px]:bottom-auto min-[480px]:left-3 min-[480px]:top-[84px] min-[480px]:w-[220px] min-[480px]:max-h-[calc(100dvh-var(--dock-h)-112px)] sm:left-5 sm:w-[272px]"
       style={{ '--slider-accent': palette.accentHex } as React.CSSProperties}
     >
       <div className="flex items-center gap-0.5 pl-4 pr-2 py-1.5 border-b border-white/[0.08] shrink-0">
@@ -209,7 +209,7 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
         {bookmarksOpen && (
           <section
             aria-label={`Favoriten für ${activePattern.shortLabel}`}
-            className="pb-3 border-b border-white/[0.08]"
+            className="phi-spring-section pb-3 border-b border-white/[0.08]"
           >
             {/* Save Current Configuration Form */}
             <form onSubmit={handleSaveSubmit} className="flex items-center gap-1.5">

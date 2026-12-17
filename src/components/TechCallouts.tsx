@@ -528,6 +528,7 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
               }}
               role="region"
               aria-label={`Callout ${spec.label}`}
+              title={`${spec.label} · Klick für Details · Ziehen zum Fixieren · C zum Ein-/Ausblenden`}
               onPointerEnter={() => setHoveredId(spec.id)}
               onPointerLeave={() =>
                 setHoveredId((prev) => (prev === spec.id ? null : prev))

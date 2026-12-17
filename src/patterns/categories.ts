@@ -16,7 +16,7 @@ export const MODEL_CATEGORIES: ModelCategory[] = [
   },
   {
     label: 'Chaos & Fraktale',
-    ids: ['lorenz', 'rossler', 'aizawa', 'pendulum', 'mandelbrot'],
+    ids: ['lorenz', 'rossler', 'aizawa', 'pendulum', 'mandelbrot', 'cosmicfractal'],
   },
   {
     label: 'Wellen & Kurven',
@@ -33,6 +33,43 @@ export const MODEL_CATEGORIES: ModelCategory[] = [
       'superformula',
       'platonic',
     ],
+  },
+  {
+    label: 'Himmelsmechanik & Bahnen',
+    ids: [
+      'kepler',
+      'threebody',
+      'nbody',
+      'lagrange',
+      'resonance',
+      'precession',
+      'hohmann',
+      'roche',
+    ],
+  },
+  {
+    label: 'Relativität & Schwarze Löcher',
+    ids: ['geodesics', 'kerr', 'accretion', 'gravwaves', 'bhmerger', 'timedilation'],
+  },
+  {
+    label: 'Galaxien & Strukturen',
+    ids: ['galaxy', 'galaxyform', 'galaxymerge', 'darkmatter', 'plummer', 'voronoi'],
+  },
+  {
+    label: 'Kosmologie & Raumzeit',
+    ids: ['inflation', 'expansion', 'friedmann', 'spacetime', 'cmb'],
+  },
+  {
+    label: 'Sterne & Strahlung',
+    ids: ['pulsar', 'supernova', 'pulsation', 'planck', 'hrd', 'gaussian', 'montecarlo'],
+  },
+  {
+    label: 'Planetensysteme',
+    ids: ['saturnrings', 'retrograde', 'eclipse', 'analemma', 'lightcurve'],
+  },
+  {
+    label: 'Plasma & Magnetfelder',
+    ids: ['parker', 'vectorfield', 'alfven', 'kelvinhelmholtz', 'cme'],
   },
 ];
 

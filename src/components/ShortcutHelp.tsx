@@ -37,7 +37,7 @@ export const ShortcutHelp: React.FC<{ onClose: () => void }> = ({ onClose }) => 
         if (e.target === e.currentTarget) onClose();
       }}
       aria-labelledby="phi-shortcuts-title"
-      className="m-auto w-[calc(100vw-32px)] max-w-sm rounded-2xl bg-[#0b0e15] border border-white/12 p-0 text-neutral-200 backdrop:bg-black/60"
+      className="m-auto w-[calc(100vw-32px)] max-w-sm rounded-2xl phi-glass-surface phi-spring-modal p-0 text-neutral-200 backdrop:bg-black/55 backdrop:backdrop-blur-xs"
     >
       <div className="p-4">
         <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-white/[0.08]">

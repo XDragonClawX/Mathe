@@ -86,7 +86,7 @@ export const ModelSidebar: React.FC<ModelSidebarProps> = ({
       {/* Scrim behind the bottom sheet on small screens */}
       {open && (
         <div
-          className="fixed inset-0 z-30 bg-black/50 sm:hidden"
+          className="fixed inset-0 z-30 bg-black/45 backdrop-blur-[2px] phi-fade-scrim sm:hidden"
           onClick={onClose}
           aria-hidden="true"
         />
@@ -98,7 +98,7 @@ export const ModelSidebar: React.FC<ModelSidebarProps> = ({
         id="phi-model-drawer"
         aria-label="Modellauswahl"
         inert={!open}
-        className={`fixed z-40 flex flex-col bg-[#0b0e15]/97 border border-white/12 transition-all duration-200 ease-out inset-x-0 bottom-0 max-h-[75dvh] rounded-t-2xl sm:inset-x-auto sm:left-5 sm:top-[84px] sm:bottom-[calc(var(--dock-h)+28px)] sm:max-h-none sm:w-[272px] sm:rounded-2xl ${
+        className={`fixed z-40 flex flex-col phi-glass-surface transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1.24,0.36,1)] inset-x-0 bottom-0 max-h-[75dvh] rounded-t-2xl sm:inset-x-auto sm:left-5 sm:top-[84px] sm:bottom-[calc(var(--dock-h)+28px)] sm:max-h-none sm:w-[272px] sm:rounded-2xl ${
           open
             ? 'translate-x-0 translate-y-0 opacity-100 pointer-events-auto'
             : 'translate-y-6 sm:translate-y-0 sm:-translate-x-6 opacity-0 pointer-events-none'
@@ -221,7 +221,7 @@ export const ModelSidebar: React.FC<ModelSidebarProps> = ({
                     </button>
                   </h3>
                   {expanded && (
-                    <ul className="mt-0.5 mb-1 space-y-0.5">
+                    <ul className="phi-spring-section mt-0.5 mb-1 space-y-0.5">
                       {category.ids.map((id) => {
                         const pattern = PATTERN_MAP[id];
                         const isActive = id === activePatternId;
