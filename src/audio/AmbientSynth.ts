@@ -1,5 +1,7 @@
 import { PaletteId, PatternId } from '../patterns/types';
 
+export type SonificationMode = 'ambient' | 'direct';
+
 export interface SynthState {
   patternId: PatternId;
   values: Record<string, number>;
@@ -88,6 +90,7 @@ export class AmbientSynth {
 
   private enabled = false;
   private volume = 0.55;
+  private sonificationMode: SonificationMode = 'ambient';
   private state: SynthState;
 
   private stepTimer: number | null = null;
@@ -273,6 +276,14 @@ export class AmbientSynth {
     }
   }
 
+  public setSonificationMode(mode: SonificationMode): void {
+    if (this.sonificationMode === mode) return;
+    this.sonificationMode = mode;
+    if (this.enabled && this.ctx) {
+      this.applyContinuousParams();
+    }
+  }
+
   public updateState(next: Partial<SynthState>): void {
     if (next.patternId && next.patternId !== this.state.patternId) {
       // Every model starts its melody from the beginning
@@ -325,15 +336,24 @@ export class AmbientSynth {
     switch (this.state.patternId) {
       case 'fibonacci': {
         const angleDist = Math.abs((v.angle ?? GOLDEN_ANGLE) - GOLDEN_ANGLE);
-        // Closest to golden angle = purest consonant fifth & golden ratio shimmer
         const detuneHz = angleDist * 0.85;
         const domeNorm = ((v.dome ?? 0.85) + 1.0) / 3.2;
-        f0 = root * 0.5;
-        f1 = root + detuneHz;
-        f2 = root * 1.61803398875 * 0.75 + detuneHz * 0.5; // soft phi harmonic
-        cutoff = 420 + domeNorm * 720;
-        chimeCut = 1500 + domeNorm * 1400 - Math.min(400, angleDist * 55);
-        droneLevel = 0.19;
+        if (this.sonificationMode === 'direct') {
+          const phi = 1.61803398875;
+          f0 = root * 0.5;
+          f1 = root + detuneHz;
+          f2 = root * phi + detuneHz * 0.5;
+          cutoff = 920 + domeNorm * 950;
+          chimeCut = 2600;
+          droneLevel = 0.22;
+        } else {
+          f0 = root * 0.5;
+          f1 = root + detuneHz;
+          f2 = root * 1.61803398875 * 0.75 + detuneHz * 0.5;
+          cutoff = 420 + domeNorm * 720;
+          chimeCut = 1500 + domeNorm * 1400 - Math.min(400, angleDist * 55);
+          droneLevel = 0.19;
+        }
         break;
       }
 
@@ -634,6 +654,123 @@ export class AmbientSynth {
         break;
       }
 
+      case 'orbitals': {
+        const n = Math.max(1, Math.min(4, Math.round(v.n ?? 3)));
+        const l = Math.max(0, Math.min(n - 1, Math.round(v.l ?? 2)));
+        // Bohr/Rydberg energy scale E_n ~ 1 - 1/n^2
+        const eRatio = 1 + (1 - 1 / (n * n));
+        f0 = root * 0.5;
+        f1 = root * eRatio;
+        f2 = root * (1.25 + l * 0.18);
+        cutoff = 520 + l * 320;
+        chimeCut = 2600;
+        droneLevel = 0.19;
+        break;
+      }
+
+      case 'doubleslit': {
+        const sep = v.slitSep ?? 1.15;
+        const wl = v.wavelength ?? 0.62;
+        f0 = root * 0.5;
+        f1 = root / Math.max(0.5, wl * 1.2);
+        f2 = f1 + sep * 1.4; // Interference beating frequency proportional to slit separation
+        cutoff = 600 + (v.slitWidth ?? 0.28) * 1400;
+        chimeCut = 2400;
+        droneLevel = 0.23;
+        break;
+      }
+
+      case 'bloch': {
+        const th = ((v.theta ?? 54) * Math.PI) / 180;
+        const p1 = Math.sin(th * 0.5) ** 2;
+        f0 = root * 0.5;
+        f1 = root * (1 + p1 * 0.5);
+        f2 = root * (1.5 + (v.rabiFreq ?? 1.1) * 0.12);
+        cutoff = 580 + p1 * 880;
+        chimeCut = 2500;
+        droneLevel = 0.2;
+        break;
+      }
+
+      case 'tunneling': {
+        const e = v.energy ?? 1.05;
+        const bv = v.barrierV ?? 1.5;
+        f0 = root * 0.5;
+        f1 = root * (0.85 + e * 0.35);
+        f2 = root * (e < bv ? 1.189 : 1.5);
+        cutoff = e < bv ? 380 + e * 240 : 880 + e * 260;
+        chimeCut = 2200;
+        droneLevel = 0.2;
+        break;
+      }
+
+      case 'protein': {
+        const mix = v.foldMix ?? 0.25;
+        f0 = root * 0.5;
+        f1 = root * (1.2 + mix * 0.22);
+        f2 = root * (1.5 + (v.twist ?? 1.0) * 0.12);
+        cutoff = 460 + (1 - mix) * 440;
+        chimeCut = 2150;
+        droneLevel = 0.2;
+        break;
+      }
+
+      case 'mitosis': {
+        const phase = v.phase ?? 0.55;
+        f0 = root * 0.5;
+        f1 = root * (1 + phase * 0.33);
+        f2 = root * (1.5 + (1 - phase) * 0.16);
+        cutoff = 460 + phase * 620;
+        chimeCut = 2200;
+        droneLevel = 0.21;
+        break;
+      }
+
+      case 'axon': {
+        const myelin = v.myelin ?? 0.8;
+        f0 = root * 0.5;
+        f1 = root;
+        f2 = root * (1.25 + myelin * 0.25);
+        cutoff = 480 + (v.stimulus ?? 1.25) * 420;
+        chimeCut = 2600;
+        droneLevel = 0.17;
+        break;
+      }
+
+      case 'bravais': {
+        const lType = Math.round(v.latticeType ?? 2);
+        const ratios = [1.25, 1.333, 1.5];
+        f0 = root * 0.5;
+        f1 = root;
+        f2 = root * (ratios[lType] ?? 1.5);
+        cutoff = 560 + (v.cells ?? 1) * 320;
+        chimeCut = 2750;
+        droneLevel = 0.21;
+        break;
+      }
+
+      case 'buckyball': {
+        const allo = v.allotrope ?? 0.15;
+        f0 = root * 0.5;
+        f1 = root * (1.333 - allo * 0.14);
+        f2 = root * (1.618 - allo * 0.118);
+        cutoff = 540 + (v.ripple ?? 0.22) * 800;
+        chimeCut = 2700;
+        droneLevel = 0.21;
+        break;
+      }
+
+      case 'quasicrystal': {
+        const phi = 1.61803398875;
+        f0 = root * 0.5;
+        f1 = root * (phi * 0.75);
+        f2 = root * phi;
+        cutoff = 580 + (v.shells ?? 2) * 280;
+        chimeCut = 2900;
+        droneLevel = 0.22;
+        break;
+      }
+
       default: {
         f0 = root * 0.5;
         f1 = root;
@@ -757,22 +894,24 @@ export class AmbientSynth {
     if (!this.ctx || !this.chimeFilter) return;
     const now = this.ctx.currentTime;
 
+    const direct = this.sonificationMode === 'direct';
     const osc = this.ctx.createOscillator();
-    osc.type = 'sine';
+    osc.type = direct ? 'triangle' : 'sine';
     osc.frequency.setValueAtTime(freq, now);
 
-    // Subtle harmonic overtone (soft bell character)
+    // Subtle harmonic overtone (soft bell character, sharper in Data-Sonification mode)
     const overtone = this.ctx.createOscillator();
     overtone.type = 'sine';
-    overtone.frequency.setValueAtTime(freq * 2, now);
+    overtone.frequency.setValueAtTime(freq * (direct ? 1.5 : 2), now);
     const overGain = this.ctx.createGain();
-    overGain.gain.value = harmonicMix;
+    overGain.gain.value = direct ? harmonicMix * 0.65 : harmonicMix;
 
+    const effDur = direct ? Math.max(0.55, duration * 0.62) : duration;
+    const attack = direct ? 0.032 : 0.11;
     const env = this.ctx.createGain();
     env.gain.setValueAtTime(0.0001, now);
-    // Gentle bowed/glass attack (no click)
-    env.gain.exponentialRampToValueAtTime(peakGain, now + 0.11);
-    env.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    env.gain.exponentialRampToValueAtTime(peakGain, now + attack);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + effDur);
 
     const panner = this.ctx.createStereoPanner();
     panner.pan.value = Math.max(-0.85, Math.min(0.85, pan));
@@ -785,7 +924,7 @@ export class AmbientSynth {
 
     osc.start(now);
     overtone.start(now);
-    const stopAt = now + duration + 0.08;
+    const stopAt = now + effDur + 0.08;
     osc.stop(stopAt);
     overtone.stop(stopAt);
 
@@ -811,18 +950,27 @@ export class AmbientSynth {
       switch (this.state.patternId) {
         case 'fibonacci': {
           const fib = FIBONACCI_SEQ[i % FIBONACCI_SEQ.length];
-          const scaleIdx = fib % LYDIAN_PENTATONIC.length;
           const angleDist = Math.abs((v.angle ?? GOLDEN_ANGLE) - GOLDEN_ANGLE);
-          // Microtonal drift when moving away from the golden angle
-          const detuneCents = angleDist * 2.4 * (i % 2 === 0 ? 1 : -1);
-          const freq =
-            midiToHz(root, LYDIAN_PENTATONIC[scaleIdx]) *
-            Math.pow(2, detuneCents / 1200);
-          const pan = Math.sin(i * ((v.angle ?? GOLDEN_ANGLE) * Math.PI) / 180) * 0.65;
           const speed = Math.max(0.25, v.speed ?? 0.7);
-          this.triggerTone(freq, 3.6, 0.11, pan, 0.22);
-          nextMs = Math.max(520, Math.min(2200, 1280 / (0.6 + speed * 0.55)));
-          this.onReadout?.(`F = ${fib} · ${Math.round(freq)} Hz`);
+          const pan = Math.sin(i * ((v.angle ?? GOLDEN_ANGLE) * Math.PI) / 180) * 0.65;
+          if (this.sonificationMode === 'direct') {
+            const phi = 1.61803398875;
+            const prevFib = FIBONACCI_SEQ[Math.max(0, (i % FIBONACCI_SEQ.length) - 1)];
+            const ratio = fib / prevFib;
+            const freq = this.fitOctave(root * ratio * (angleDist < 0.8 ? 1 : 1 + angleDist * 0.015), root * 0.75, root * 3.2);
+            this.triggerTone(freq, 2.2, 0.12, pan, 0.18);
+            nextMs = Math.max(360, Math.round(960 / (0.6 + speed * 0.55)));
+            this.onReadout?.(`F/F₋₁ = ${ratio.toFixed(4)} (φ≈${phi.toFixed(3)}) · ${Math.round(freq)} Hz`);
+          } else {
+            const scaleIdx = fib % LYDIAN_PENTATONIC.length;
+            const detuneCents = angleDist * 2.4 * (i % 2 === 0 ? 1 : -1);
+            const freq =
+              midiToHz(root, LYDIAN_PENTATONIC[scaleIdx]) *
+              Math.pow(2, detuneCents / 1200);
+            this.triggerTone(freq, 3.6, 0.11, pan, 0.22);
+            nextMs = Math.max(520, Math.min(2200, 1280 / (0.6 + speed * 0.55)));
+            this.onReadout?.(`F = ${fib} · ${Math.round(freq)} Hz`);
+          }
           break;
         }
 
@@ -1415,11 +1563,20 @@ export class AmbientSynth {
         case 'gravwaves':
         case 'bhmerger':
         case 'timedilation': {
-          const chirp = i % 8;
-          const freq = this.fitOctave(root * (0.75 + chirp * 0.14), root * 0.5, root * 3);
-          this.triggerTone(freq, 4.4, 0.092, Math.cos(i * 0.85) * 0.7, 0.36);
-          nextMs = tempo(Math.max(420, 1080 - chirp * 65));
-          this.onReadout?.(`Raumzeit · ${Math.round(freq)} Hz`);
+          // Inspiral chirp f ~ (1 - u)^(-3/8) followed by black hole ringdown
+          const cyc = i % 10;
+          const isRingdown = cyc === 9;
+          const u = Math.min(0.86, cyc / 10);
+          const chirpFactor = isRingdown ? 1.85 : Math.pow(1 - u, -0.375) * 0.78;
+          const freq = this.fitOctave(root * chirpFactor, root * 0.6, root * 4.2);
+          const dur = isRingdown ? 3.8 : 1.4;
+          this.triggerTone(freq, dur, isRingdown ? 0.125 : 0.088, Math.cos(i * 0.95) * 0.72, 0.34);
+          nextMs = isRingdown ? tempo(1250) : tempo(Math.max(220, 880 * (1 - u * 0.78)));
+          this.onReadout?.(
+            isRingdown
+              ? `Ringdown · ${Math.round(freq)} Hz`
+              : `Chirp · f = ${Math.round(freq)} Hz`
+          );
           break;
         }
 
@@ -1437,12 +1594,13 @@ export class AmbientSynth {
         }
 
         case 'pulsar': {
-          const spin = Math.max(0.3, v.spin ?? 1.35);
-          const idx = (i * 4) % LYDIAN_PENTATONIC.length;
-          const freq = midiToHz(root, LYDIAN_PENTATONIC[idx]);
-          this.triggerTone(freq, 1.8, 0.095, Math.sin(i * 1.6) * 0.75, 0.16);
-          nextMs = Math.max(240, Math.round(780 / spin));
-          this.onReadout?.(`Pulsar ω=${spin.toFixed(1)} · ${Math.round(freq)} Hz`);
+          const spin = Math.max(0.3, v.spin ?? 1.4);
+          const pole = i % 2 === 0;
+          const freq = root * (pole ? 2.0 : 1.498);
+          this.triggerTone(freq, 0.65, pole ? 0.125 : 0.085, pole ? -0.65 : 0.65, 0.14);
+          const pulseHz = spin * 1.4;
+          nextMs = Math.max(150, Math.round(520 / spin));
+          this.onReadout?.(`Pulsar ${pulseHz.toFixed(1)} Hz · Pol ${pole ? 'N' : 'S'} · ${Math.round(freq)} Hz`);
           break;
         }
 
@@ -1477,6 +1635,120 @@ export class AmbientSynth {
           this.triggerTone(freq, 3.5, 0.09, Math.sin(i * 1.1) * 0.72, 0.28);
           nextMs = tempo(820);
           this.onReadout?.(`Plasma-MHD · ${Math.round(freq)} Hz`);
+          break;
+        }
+
+        case 'orbitals': {
+          const n = Math.max(1, Math.min(4, Math.round(v.n ?? 3)));
+          const l = Math.max(0, Math.min(n - 1, Math.round(v.l ?? 2)));
+          const jump = (i % 4) + 1;
+          const eDelta = Math.abs(1 / (n * n) - 1 / ((n + jump) * (n + jump)));
+          const freq = this.fitOctave(root * (1 + eDelta * 3.8), root, root * 4.0);
+          this.triggerTone(freq, 3.2, 0.095, Math.sin(i * (l + 1)) * 0.6, 0.24);
+          nextMs = tempo(880);
+          this.onReadout?.(`ψ(${n},${l},${Math.round(v.m ?? 0)}) · ${Math.round(freq)} Hz`);
+          break;
+        }
+
+        case 'doubleslit': {
+          const sep = v.slitSep ?? 1.15;
+          const wl = v.wavelength ?? 0.62;
+          const zStep = ((i % 9) - 4) * 0.35;
+          const I = Math.pow(Math.cos((Math.PI * sep * zStep) / Math.max(0.2, wl)), 2);
+          const idx = Math.round(I * (LYDIAN_PENTATONIC.length - 1));
+          const freq = midiToHz(root, LYDIAN_PENTATONIC[idx]);
+          this.triggerTone(freq, 2.8, 0.045 + I * 0.075, zStep * 0.45, 0.2);
+          nextMs = tempo(740);
+          this.onReadout?.(`Interferenz I = ${(I * 100).toFixed(0)} % · ${Math.round(freq)} Hz`);
+          break;
+        }
+
+        case 'bloch': {
+          const th = ((v.theta ?? 54) * Math.PI) / 180;
+          const p0 = Math.cos(th * 0.5) ** 2;
+          const collapseZero = Math.random() < p0;
+          const freq = collapseZero ? root * 2.0 : root;
+          this.triggerTone(freq, 2.4, 0.1, collapseZero ? -0.45 : 0.45, 0.18);
+          nextMs = tempo(720);
+          this.onReadout?.(`Messung ${collapseZero ? '|0⟩' : '|1⟩'} · ${Math.round(freq)} Hz`);
+          break;
+        }
+
+        case 'tunneling': {
+          const e = v.energy ?? 1.05;
+          const bv = v.barrierV ?? 1.5;
+          const tunneled = e >= bv || Math.random() < Math.exp(-Math.max(0.2, bv - e) * 1.4);
+          const freq = tunneled ? root * (1.2 + e * 0.45) : root * 0.75;
+          this.triggerTone(freq, tunneled ? 2.8 : 1.6, tunneled ? 0.11 : 0.06, tunneled ? 0.65 : -0.65, 0.22);
+          nextMs = tempo(760);
+          this.onReadout?.(`${tunneled ? 'Transmittiert' : 'Reflektiert'} · ${Math.round(freq)} Hz`);
+          break;
+        }
+
+        case 'protein': {
+          const mix = v.foldMix ?? 0.25;
+          const res = Math.max(14, Math.round(v.residues ?? 26));
+          const step = i % res;
+          const scaleIdx = (mix < 0.5 ? Math.round(step * 3.6) : step * 2) % LYDIAN_PENTATONIC.length;
+          const freq = midiToHz(root, LYDIAN_PENTATONIC[scaleIdx]);
+          this.triggerTone(freq, 3.0, 0.09, Math.sin(step * 0.9) * 0.58, 0.24);
+          nextMs = tempo(780);
+          this.onReadout?.(`Rest ${step + 1}/${res} · ${Math.round(freq)} Hz`);
+          break;
+        }
+
+        case 'mitosis': {
+          const phase = v.phase ?? 0.55;
+          const chrom = Math.max(4, Math.round(v.chromosomes ?? 8));
+          const pair = i % chrom;
+          const side = i % 2 === 0 ? -1 : 1;
+          const freq = midiToHz(root, LYDIAN_PENTATONIC[(pair * 2) % LYDIAN_PENTATONIC.length]);
+          this.triggerTone(freq, 2.9, 0.09, side * (0.15 + phase * 0.65), 0.22);
+          nextMs = tempo(820);
+          this.onReadout?.(`Chromatid ${pair + 1}/${chrom} · ${Math.round(freq)} Hz`);
+          break;
+        }
+
+        case 'axon': {
+          const nodes = Math.max(2, Math.round(v.nodes ?? 4));
+          const node = i % nodes;
+          const spike = node === 0 ? 2.2 : 1.5 + (node / nodes) * 0.5;
+          const freq = this.fitOctave(root * spike, root, root * 3.8);
+          const pan = ((node / Math.max(1, nodes - 1)) - 0.5) * 1.4;
+          this.triggerTone(freq, 1.1, 0.115, pan, 0.15);
+          nextMs = Math.max(220, Math.round(540 / (0.5 + (v.myelin ?? 0.8) * 0.8)));
+          this.onReadout?.(`Schnürring ${node + 1}/${nodes} · ${Math.round(freq)} Hz`);
+          break;
+        }
+
+        case 'bravais': {
+          const lType = Math.round(v.latticeType ?? 2);
+          const coord = lType === 0 ? 6 : lType === 1 ? 8 : 12;
+          const idx = (i * coord) % LYDIAN_PENTATONIC.length;
+          const freq = midiToHz(root, LYDIAN_PENTATONIC[idx]);
+          this.triggerTone(freq, 3.8, 0.095, Math.cos(i * 1.1) * 0.6, 0.34);
+          nextMs = tempo(940);
+          this.onReadout?.(`KZ=${coord} · ${Math.round(freq)} Hz`);
+          break;
+        }
+
+        case 'buckyball': {
+          const allo = v.allotrope ?? 0.15;
+          const ringStep = i % (allo < 0.5 ? 5 : 6);
+          const freq = midiToHz(root, LYDIAN_PENTATONIC[(ringStep * 2) % LYDIAN_PENTATONIC.length]);
+          this.triggerTone(freq, 3.5, 0.09, Math.sin((ringStep / 6) * Math.PI * 2) * 0.62, 0.28);
+          nextMs = tempo(860);
+          this.onReadout?.(`${allo < 0.5 ? 'C₆₀-Ring' : 'Graphen-Ring'} · ${Math.round(freq)} Hz`);
+          break;
+        }
+
+        case 'quasicrystal': {
+          const phi = 1.61803398875;
+          const fib = FIBONACCI_SEQ[i % 9];
+          const freq = this.fitOctave(root * Math.pow(phi, (fib % 4) * 0.5), root, root * 4.0);
+          this.triggerTone(freq, 3.6, 0.095, Math.sin(i * phi) * 0.68, 0.32);
+          nextMs = tempo(900);
+          this.onReadout?.(`φ-Projektion · ${Math.round(freq)} Hz`);
           break;
         }
 

@@ -43,6 +43,22 @@ export const DEFAULT_BLOOM_CONFIG: BloomConfig = {
   exposure: 1.15,
 };
 
+export type ClipAxis = 'x' | 'y' | 'z';
+
+export interface ClippingConfig {
+  enabled: boolean;
+  axis: ClipAxis;
+  offset: number;
+  inverted: boolean;
+}
+
+export const DEFAULT_CLIPPING_CONFIG: ClippingConfig = {
+  enabled: false,
+  axis: 'x',
+  offset: 0,
+  inverted: false,
+};
+
 export interface SceneCallbacks {
   onContextLost?: () => void;
   onContextRestored?: () => void;
@@ -99,6 +115,11 @@ export class MathSceneController {
   private currentValues: Record<string, number>;
   private playing: boolean;
   private wireframe = false;
+  private clippingConfig: ClippingConfig = { ...DEFAULT_CLIPPING_CONFIG };
+  private clipPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0);
+  private clipGuideGroup: THREE.Group;
+  private clipGuideFillMat: THREE.MeshBasicMaterial;
+  private clipGuideLineMat: THREE.LineBasicMaterial;
   private autoOrbit = true;
   private isUserDragging = false;
   private orbitResumeDelay = 0;
@@ -183,6 +204,7 @@ export class MathSceneController {
       antialias: !this.isSoftwareGl,
       powerPreference: 'high-performance',
     });
+    this.renderer.localClippingEnabled = true;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = this.bloomConfig.exposure;
@@ -265,6 +287,29 @@ export class MathSceneController {
       this.renderer.getPixelRatio()
     );
     this.scene.add(this.quantumStorm.group);
+
+    // 3D cross-section guide plane
+    this.clipGuideGroup = new THREE.Group();
+    const guidePlaneGeo = new THREE.PlaneGeometry(7.0, 7.0);
+    this.clipGuideFillMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(this.currentPalette.accentHex),
+      transparent: true,
+      opacity: 0.08,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const guideFill = new THREE.Mesh(guidePlaneGeo, this.clipGuideFillMat);
+    const guideEdgeGeo = new THREE.EdgesGeometry(guidePlaneGeo);
+    this.clipGuideLineMat = new THREE.LineBasicMaterial({
+      color: new THREE.Color(this.currentPalette.accentHex),
+      transparent: true,
+      opacity: 0.65,
+    });
+    const guideOutline = new THREE.LineSegments(guideEdgeGeo, this.clipGuideLineMat);
+    this.clipGuideGroup.add(guideFill, guideOutline);
+    this.clipGuideGroup.visible = false;
+    this.scene.add(this.clipGuideGroup);
+    this.updateClipPlaneAndGuide();
 
     // Smooth OrbitControls
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
@@ -389,6 +434,7 @@ export class MathSceneController {
         this.elapsed
       );
     }
+    this.applyClippingToActivePattern();
     this.scene.add(this.activePattern.group);
   }
 
@@ -413,6 +459,7 @@ export class MathSceneController {
         this.elapsed
       );
     }
+    this.applyClippingToActivePattern();
   }
 
   /**
@@ -439,6 +486,8 @@ export class MathSceneController {
     this.particles.updatePalette(this.currentPalette);
     this.celestialRadiance.updatePalette(this.currentPalette);
     this.quantumStorm.updatePalette(this.currentPalette);
+    this.clipGuideFillMat.color.set(this.currentPalette.accentHex);
+    this.clipGuideLineMat.color.set(this.currentPalette.accentHex);
     this.activePattern?.updatePalette(this.currentPalette, this.currentValues);
     if (this.wireframe && this.activePattern) {
       applyWireframeToGroup(
@@ -448,6 +497,7 @@ export class MathSceneController {
         this.elapsed
       );
     }
+    this.applyClippingToActivePattern();
   }
 
   public setWireframe(enabled: boolean): void {
@@ -459,7 +509,79 @@ export class MathSceneController {
         this.currentPalette,
         this.elapsed
       );
+      this.applyClippingToActivePattern();
     }
+  }
+
+  public setClippingConfig(config: ClippingConfig): void {
+    this.clippingConfig = {
+      enabled: config.enabled,
+      axis: config.axis,
+      offset: THREE.MathUtils.clamp(config.offset, -3.5, 3.5),
+      inverted: config.inverted,
+    };
+    this.updateClipPlaneAndGuide();
+    this.applyClippingToActivePattern();
+  }
+
+  private updateClipPlaneAndGuide(): void {
+    const { enabled, axis, offset, inverted } = this.clippingConfig;
+    const sign = inverted ? 1 : -1;
+
+    if (axis === 'x') {
+      this.clipPlane.normal.set(sign, 0, 0);
+      this.clipGuideGroup.rotation.set(0, Math.PI * 0.5, 0);
+      this.clipGuideGroup.position.set(offset, 0, 0);
+    } else if (axis === 'y') {
+      this.clipPlane.normal.set(0, sign, 0);
+      this.clipGuideGroup.rotation.set(-Math.PI * 0.5, 0, 0);
+      this.clipGuideGroup.position.set(0, offset, 0);
+    } else {
+      this.clipPlane.normal.set(0, 0, sign);
+      this.clipGuideGroup.rotation.set(0, 0, 0);
+      this.clipGuideGroup.position.set(0, 0, offset);
+    }
+    this.clipPlane.constant = inverted ? -offset : offset;
+    this.clipGuideGroup.visible = enabled;
+  }
+
+  private applyClippingToActivePattern(): void {
+    if (!this.activePattern) return;
+    const enabled = this.clippingConfig.enabled;
+    const planes = enabled ? [this.clipPlane] : null;
+
+    const applyMat = (m: THREE.Material | undefined) => {
+      if (!m) return;
+      if (m.userData.__origSide === undefined) {
+        m.userData.__origSide = m.side;
+      }
+      const prevApplied = Boolean(m.userData.__clipApplied);
+      if (enabled) {
+        m.clippingPlanes = planes;
+        m.clipShadows = true;
+        m.side = THREE.DoubleSide;
+        m.userData.__clipApplied = true;
+      } else {
+        m.clippingPlanes = null;
+        m.side = m.userData.__origSide as THREE.Side;
+        m.userData.__clipApplied = false;
+      }
+      if (prevApplied !== enabled) {
+        m.needsUpdate = true;
+      }
+    };
+
+    this.activePattern.group.traverse((obj) => {
+      const mat = (obj as THREE.Mesh).material as
+        | THREE.Material
+        | THREE.Material[]
+        | undefined;
+      if (Array.isArray(mat)) {
+        for (const item of mat) applyMat(item);
+      } else {
+        applyMat(mat);
+      }
+    });
   }
 
   public setPlaying(playing: boolean): void {
@@ -1090,6 +1212,12 @@ export class MathSceneController {
     this.celestialRadiance.dispose();
     this.quantumStorm.dispose();
     this.stage.dispose();
+    this.clipGuideGroup.traverse((obj) => {
+      const geo = (obj as THREE.Mesh).geometry;
+      if (geo) geo.dispose();
+    });
+    this.clipGuideFillMat.dispose();
+    this.clipGuideLineMat.dispose();
     if (this.scene.environment) {
       this.scene.environment.dispose();
     }

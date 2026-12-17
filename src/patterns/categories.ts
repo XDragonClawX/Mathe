@@ -71,6 +71,18 @@ export const MODEL_CATEGORIES: ModelCategory[] = [
     label: 'Plasma & Magnetfelder',
     ids: ['parker', 'vectorfield', 'alfven', 'kelvinhelmholtz', 'cme'],
   },
+  {
+    label: 'Quantenmechanik & Atomphysik',
+    ids: ['orbitals', 'doubleslit', 'bloch', 'tunneling'],
+  },
+  {
+    label: 'Biologie & Biophysik',
+    ids: ['protein', 'mitosis', 'axon'],
+  },
+  {
+    label: 'Kristallografie & Festkörper',
+    ids: ['bravais', 'buckyball', 'quasicrystal'],
+  },
 ];
 
 /** All models in menu order, used by the previous/next buttons. */

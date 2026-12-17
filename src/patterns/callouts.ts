@@ -1616,4 +1616,225 @@ export const PATTERN_CALLOUTS: Record<PatternId, CalloutSpec[]> = {
       detail: () => 'Sonnensturm & koronaler Plasmaausstoß',
     },
   ],
+  orbitals: [
+    {
+      id: 'orb-psi',
+      anchor: () => [1.5, 1.3, 0.4],
+      side: 'right',
+      slotY: 28,
+      label: 'Wellenfunktion ψₙₗₘ',
+      value: (v) => {
+        const n = Math.max(1, Math.min(4, Math.round(v.n)));
+        const l = Math.max(0, Math.min(n - 1, Math.round(v.l)));
+        const m = Math.max(-l, Math.min(l, Math.round(v.m)));
+        return `(${n}, ${l}, ${m})`;
+      },
+      detail: (v) => {
+        const n = Math.max(1, Math.min(4, Math.round(v.n)));
+        const l = Math.max(0, Math.min(n - 1, Math.round(v.l)));
+        return `Zustand ${n}${['s', 'p', 'd', 'f'][l] ?? 'd'} · Phase +/−`;
+      },
+    },
+    {
+      id: 'orb-node',
+      anchor: () => [-1.4, -0.4, 0.9],
+      side: 'left',
+      slotY: 44,
+      label: 'Aufenthaltsdichte',
+      value: (v) => `${Math.round(v.density)} Quantenpunkte`,
+      detail: () => '|ψ|² · Kugelflächenfunktionen Yₗᵐ',
+    },
+  ],
+  doubleslit: [
+    {
+      id: 'ds-slit',
+      anchor: () => [-1.25, 0.5, 0.6],
+      side: 'left',
+      slotY: 30,
+      label: 'Doppelspalt-Blende',
+      value: (v) => `d = ${fmt(v.slitSep, 2)}`,
+      detail: (v) => `Spaltbreite b = ${fmt(v.slitWidth, 2)}`,
+    },
+    {
+      id: 'ds-screen',
+      anchor: () => [3.1, 0.4, 0.2],
+      side: 'right',
+      slotY: 44,
+      label: 'Interferenz-Schirm',
+      value: (v) => `λ = ${fmt(v.wavelength, 2)}`,
+      detail: () => 'Maxima durch Δs = k·λ',
+    },
+  ],
+  bloch: [
+    {
+      id: 'bloch-state',
+      anchor: (v) => {
+        const th = ((v.theta ?? 54) * Math.PI) / 180;
+        const ph = ((v.phi ?? 45) * Math.PI) / 180;
+        return [
+          2.05 * Math.sin(th) * Math.cos(ph),
+          2.05 * Math.cos(th),
+          2.05 * Math.sin(th) * Math.sin(ph),
+        ];
+      },
+      side: 'right',
+      slotY: 28,
+      label: 'Zustandsvektor |ψ⟩',
+      value: (v) => `θ=${Math.round(v.theta)}° · φ=${Math.round(v.phi)}°`,
+      detail: (v) => {
+        const p0 = Math.round(Math.pow(Math.cos(((v.theta ?? 54) * Math.PI) / 360), 2) * 100);
+        return `P(|0⟩) = ${p0} % · P(|1⟩) = ${100 - p0} %`;
+      },
+    },
+    {
+      id: 'bloch-pole',
+      anchor: () => [0, 2.05, 0],
+      side: 'left',
+      slotY: 42,
+      label: 'Basiszustand |0⟩',
+      value: () => 'Nordpol der S²',
+      detail: () => 'Südpol |1⟩ · Äquator Superposition |±⟩',
+    },
+  ],
+  tunneling: [
+    {
+      id: 'tun-bar',
+      anchor: (v) => [0, (v.barrierV ?? 1.5) * 0.55, 0.4],
+      side: 'right',
+      slotY: 28,
+      label: 'Potenzialbarriere V₀',
+      value: (v) => `V₀ = ${fmt(v.barrierV, 2)}`,
+      detail: (v) => `Breite a = ${fmt(v.width, 2)}`,
+    },
+    {
+      id: 'tun-wave',
+      anchor: () => [2.2, 0.2, 0.3],
+      side: 'right',
+      slotY: 48,
+      label: 'Transmittierte Welle',
+      value: (v) => (v.energy < v.barrierV ? 'Tunneleffekt' : 'E > V₀'),
+      detail: (v) => `Energie E = ${fmt(v.energy, 2)}`,
+    },
+  ],
+  protein: [
+    {
+      id: 'prot-fold',
+      anchor: () => [1.1, 1.0, 0.6],
+      side: 'right',
+      slotY: 28,
+      label: 'Sekundärstruktur',
+      value: (v) => (v.foldMix < 0.5 ? 'α-Helix' : 'β-Faltblatt'),
+      detail: (v) => `${Math.round(v.residues)} Aminosäurereste`,
+    },
+    {
+      id: 'prot-hbond',
+      anchor: () => [-1.1, -0.7, 0.5],
+      side: 'left',
+      slotY: 44,
+      label: 'H-Brückenbindung',
+      value: () => 'N–H ··· O=C',
+      detail: () => 'Stabilisiert Rückgrat-Faltung',
+    },
+  ],
+  mitosis: [
+    {
+      id: 'mit-pole',
+      anchor: (v) => [2.0 + (v.phase ?? 0.55) * 0.55, 0.1, 0.2],
+      side: 'right',
+      slotY: 28,
+      label: 'Centrosom & Spindeln',
+      value: (v) => `${Math.round(v.spindles)} Mikrotubuli`,
+      detail: () => 'Ziehen Chromatiden zu den Polen',
+    },
+    {
+      id: 'mit-chr',
+      anchor: (v) => [-(v.phase ?? 0.55) * 1.35, 0.5, 0.4],
+      side: 'left',
+      slotY: 44,
+      label: 'Schwesterchromatiden',
+      value: (v) => `${Math.round(v.chromosomes)} Paare`,
+      detail: (v) =>
+        v.phase < 0.35 ? 'Metaphase-Platte' : v.phase < 0.75 ? 'Anaphase-Trennung' : 'Telophase-Furche',
+    },
+  ],
+  axon: [
+    {
+      id: 'ax-node',
+      anchor: () => [0, 0.35, 0.3],
+      side: 'right',
+      slotY: 28,
+      label: 'Ranvier-Schnürring',
+      value: (v) => `${Math.round(v.nodes)} Knoten`,
+      detail: () => 'Spannungsgesteuerte Na⁺/K⁺-Kanäle',
+    },
+    {
+      id: 'ax-myelin',
+      anchor: () => [-1.8, -0.45, 0.4],
+      side: 'left',
+      slotY: 44,
+      label: 'Myelin-Isolation',
+      value: (v) => `Dicke ${Math.round(v.myelin * 100)} %`,
+      detail: () => 'Beschleunigt saltatorische Leitung',
+    },
+  ],
+  bravais: [
+    {
+      id: 'brav-cell',
+      anchor: () => [1.45, 1.45, 1.45],
+      side: 'right',
+      slotY: 28,
+      label: 'Elementarzelle',
+      value: (v) => ['SC', 'BCC', 'FCC'][Math.max(0, Math.min(2, Math.round(v.latticeType)))] ?? 'FCC',
+      detail: (v) => `${Math.round(v.cells)}×${Math.round(v.cells)}×${Math.round(v.cells)} Gitterzellen`,
+    },
+    {
+      id: 'brav-plane',
+      anchor: () => [-0.8, 0.6, -0.8],
+      side: 'left',
+      slotY: 44,
+      label: 'Miller-Netzebene',
+      value: () => '(1 1 1)',
+      detail: () => 'Dichtest gepackte Gleitebene',
+    },
+  ],
+  buckyball: [
+    {
+      id: 'buck-cage',
+      anchor: () => [1.7, 1.1, 0.6],
+      side: 'right',
+      slotY: 28,
+      label: 'Kohlenstoff-Käfig',
+      value: () => '60 C-Atome',
+      detail: (v) => (v.allotrope < 0.5 ? '12 Fünfecke · 20 Sechsecke' : 'Hexagonales sp²-Gitter'),
+    },
+    {
+      id: 'buck-phonon',
+      anchor: () => [-1.5, -0.6, 0.5],
+      side: 'left',
+      slotY: 44,
+      label: 'Gitterschwingung',
+      value: (v) => `Phonon ${Math.round(v.ripple * 100)} %`,
+      detail: () => 'Kovalente C–C-Bindungen',
+    },
+  ],
+  quasicrystal: [
+    {
+      id: 'qc-sym',
+      anchor: () => [1.6, 1.2, 0.8],
+      side: 'right',
+      slotY: 28,
+      label: 'Ikosaeder-Ordnung',
+      value: () => '5-zählig · φ',
+      detail: () => 'Aperiodische 6D→3D-Projektion',
+    },
+    {
+      id: 'qc-shell',
+      anchor: () => [-1.5, -0.8, 0.7],
+      side: 'left',
+      slotY: 44,
+      label: 'Rhombische Kacheln',
+      value: (v) => `Schale ${Math.round(v.shells)}`,
+      detail: () => 'Penrose-Struktur ohne Translation',
+    },
+  ],
 };

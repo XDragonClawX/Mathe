@@ -1749,8 +1749,8 @@ export function buildKlein(
   initialPalette: PaletteConfig
 ): ActivePatternObject {
   const group = new THREE.Group();
-  const U_SEGS = 76;
-  const V_SEGS = 42;
+  const U_SEGS = 96;
+  const V_SEGS = 52;
   const vertCount = (U_SEGS + 1) * (V_SEGS + 1);
 
   const geo = new THREE.BufferGeometry();
@@ -1771,18 +1771,94 @@ export function buildKlein(
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.setIndex(indices);
 
-  const mat = new THREE.MeshStandardMaterial({
+  const mat = new THREE.MeshPhysicalMaterial({
     vertexColors: true,
-    roughness: 0.24,
-    metalness: 0.62,
+    roughness: 0.22,
+    metalness: 0.58,
+    clearcoat: 0.72,
+    clearcoatRoughness: 0.18,
+    iridescence: 0.36,
     transparent: true,
-    opacity: 0.84,
+    opacity: 0.78,
     side: THREE.DoubleSide,
     emissive: new THREE.Color(initialPalette.outer),
-    emissiveIntensity: 0.16,
+    emissiveIntensity: 0.18,
   });
   const mesh = new THREE.Mesh(geo, mat);
+  mesh.userData.wireOpacity = 0.78;
   group.add(mesh);
+
+  // Equator / self-intersection geodesic curves & meridian loop ribs
+  const RING_COUNT = 12;
+  const ringPts = new Float32Array(RING_COUNT * (V_SEGS + 1) * 2 * 3);
+  const ringGeo = new THREE.BufferGeometry();
+  ringGeo.setAttribute('position', new THREE.BufferAttribute(ringPts, 3));
+  const ringMat = new THREE.LineBasicMaterial({
+    color: initialPalette.core,
+    transparent: true,
+    opacity: 0.42,
+  });
+  const meridianLines = new THREE.LineSegments(ringGeo, ringMat);
+  group.add(meridianLines);
+
+  const GEO_SEGS = 180;
+  const geoPts = new Float32Array((GEO_SEGS + 1) * 3);
+  const geoCurveGeo = new THREE.BufferGeometry();
+  geoCurveGeo.setAttribute('position', new THREE.BufferAttribute(geoPts, 3));
+  const geoCurveMat = new THREE.LineBasicMaterial({
+    color: initialPalette.core,
+    transparent: true,
+    opacity: 0.9,
+  });
+  const geodesicLine = new THREE.Line(geoCurveGeo, geoCurveMat);
+  group.add(geodesicLine);
+
+  // Orientation-reversing normal probe gliding along the non-orientable surface
+  const probeGroup = new THREE.Group();
+  const probeBase = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.11, 0.11, 0.04, 16),
+    new THREE.MeshStandardMaterial({
+      color: initialPalette.core,
+      emissive: initialPalette.core,
+      emissiveIntensity: 0.8,
+    })
+  );
+  const probeArrow = new THREE.Mesh(
+    new THREE.ConeGeometry(0.08, 0.44, 12),
+    new THREE.MeshStandardMaterial({
+      color: initialPalette.core,
+      emissive: initialPalette.mid,
+      emissiveIntensity: 0.9,
+    })
+  );
+  probeArrow.position.y = 0.24;
+  probeGroup.add(probeBase, probeArrow);
+  group.add(probeGroup);
+
+  function evalKlein(
+    u: number,
+    v: number,
+    R: number,
+    twist: number,
+    ripple: number,
+    t: number,
+    out: THREE.Vector3
+  ) {
+    const cu = Math.cos(u);
+    const su = Math.sin(u);
+    const cu2 = Math.cos(u * 0.5 * twist);
+    const su2 = Math.sin(u * 0.5 * twist);
+    const sv = Math.sin(v);
+    const s2v = Math.sin(2 * v) * 0.5;
+    const wave = Math.sin(u * 3 - t * 1.4) * ripple;
+    const rad = R + cu2 * sv - su2 * s2v + wave;
+    out.set(rad * cu, (su2 * sv + cu2 * s2v) * 1.65, rad * su);
+  }
+
+  const _kPos = new THREE.Vector3();
+  const _kDu = new THREE.Vector3();
+  const _kDv = new THREE.Vector3();
+  const _kNorm = new THREE.Vector3();
 
   function refreshSurface(t: number, values: Record<string, number>, palette: PaletteConfig) {
     const R = values.radius ?? 2.35;
@@ -1794,20 +1870,10 @@ export function buildKlein(
     let idx = 0;
     for (let i = 0; i <= U_SEGS; i++) {
       const u = (i / U_SEGS) * Math.PI * 2;
-      const cu = Math.cos(u);
-      const su = Math.sin(u);
-      const cu2 = Math.cos(u * 0.5 * twist);
-      const su2 = Math.sin(u * 0.5 * twist);
       for (let j = 0; j <= V_SEGS; j++) {
         const v = (j / V_SEGS) * Math.PI * 2;
-        const sv = Math.sin(v);
-        const s2v = Math.sin(2 * v) * 0.5;
-        const wave = Math.sin(u * 3 - t * 1.4) * ripple;
-        const rad = R + cu2 * sv - su2 * s2v + wave;
-        const x = rad * cu;
-        const z = rad * su;
-        const y = (su2 * sv + cu2 * s2v) * 1.65;
-        pos.setXYZ(idx, x, y, z);
+        evalKlein(u, v, R, twist, ripple, t, _kPos);
+        pos.setXYZ(idx, _kPos.x, _kPos.y, _kPos.z);
         sampleGrad(0.5 + 0.5 * Math.sin(u + v * 0.5), palette, _colOut);
         col.setXYZ(idx, _colOut.r, _colOut.g, _colOut.b);
         idx++;
@@ -1816,6 +1882,44 @@ export function buildKlein(
     pos.needsUpdate = true;
     col.needsUpdate = true;
     geo.computeVertexNormals();
+
+    // Update figure-8 cross-section meridian rings
+    const rp = ringGeo.attributes.position as THREE.BufferAttribute;
+    let rIdx = 0;
+    for (let k = 0; k < RING_COUNT; k++) {
+      const u = (k / RING_COUNT) * Math.PI * 2;
+      for (let j = 0; j < V_SEGS; j++) {
+        const v0 = (j / V_SEGS) * Math.PI * 2;
+        const v1 = ((j + 1) / V_SEGS) * Math.PI * 2;
+        evalKlein(u, v0, R, twist, ripple, t, _kDu);
+        evalKlein(u, v1, R, twist, ripple, t, _kDv);
+        rp.setXYZ(rIdx++, _kDu.x, _kDu.y, _kDu.z);
+        rp.setXYZ(rIdx++, _kDv.x, _kDv.y, _kDv.z);
+      }
+    }
+    rp.needsUpdate = true;
+
+    // Update 2-cycle geodesic path
+    const gp = geoCurveGeo.attributes.position as THREE.BufferAttribute;
+    for (let s = 0; s <= GEO_SEGS; s++) {
+      const u = (s / GEO_SEGS) * Math.PI * 4;
+      const v = Math.PI * 0.5 + Math.sin(u * 0.5) * 0.25;
+      evalKlein(u, v, R, twist, ripple, t, _kPos);
+      gp.setXYZ(s, _kPos.x, _kPos.y, _kPos.z);
+    }
+    gp.needsUpdate = true;
+
+    // Update non-orientable surface normal traveler (flips after one loop!)
+    const uTrav = (t * 0.55) % (Math.PI * 4);
+    const vTrav = Math.PI * 0.5;
+    evalKlein(uTrav, vTrav, R, twist, ripple, t, _kPos);
+    evalKlein(uTrav + 0.02, vTrav, R, twist, ripple, t, _kDu);
+    evalKlein(uTrav, vTrav + 0.02, R, twist, ripple, t, _kDv);
+    _kDu.sub(_kPos);
+    _kDv.sub(_kPos);
+    _kNorm.crossVectors(_kDu, _kDv).normalize();
+    probeGroup.position.copy(_kPos);
+    probeGroup.quaternion.setFromUnitVectors(_up, _kNorm);
   }
 
   refreshSurface(0, initialValues, initialPalette);
@@ -1827,6 +1931,12 @@ export function buildKlein(
     },
     updatePalette(palette, values) {
       mat.emissive.set(palette.outer);
+      ringMat.color.set(palette.core);
+      geoCurveMat.color.set(palette.core);
+      (probeBase.material as THREE.MeshStandardMaterial).color.set(palette.core);
+      (probeBase.material as THREE.MeshStandardMaterial).emissive.set(palette.core);
+      (probeArrow.material as THREE.MeshStandardMaterial).color.set(palette.core);
+      (probeArrow.material as THREE.MeshStandardMaterial).emissive.set(palette.mid);
       refreshSurface(0, values, palette);
     },
     updateFrame(elapsed, _delta, values, palette) {
@@ -1871,13 +1981,91 @@ export function buildTesseract(
     }
   }
 
-  const nodeGeo = new THREE.SphereGeometry(0.14, 16, 16);
+  // Exact 24 2D square faces of the hypercube (pairs of distinct coordinate axes)
+  const faces2D: Array<[number, number, number, number]> = [];
+  for (let a = 0; a < 4; a++) {
+    for (let b = a + 1; b < 4; b++) {
+      const otherAxes = [0, 1, 2, 3].filter((ax) => ax !== a && ax !== b);
+      for (let m0 = 0; m0 < 2; m0++) {
+        for (let m1 = 0; m1 < 2; m1++) {
+          const base =
+            (m0 << otherAxes[0]) | (m1 << otherAxes[1]);
+          const v00 = base;
+          const v10 = base | (1 << a);
+          const v11 = base | (1 << a) | (1 << b);
+          const v01 = base | (1 << b);
+          faces2D.push([v00, v10, v11, v01]);
+        }
+      }
+    }
+  }
+
+  // Dynamic translucent projection shadow faces (24 faces × 2 triangles × 3 vertices = 144 verts)
+  const facePos = new Float32Array(faces2D.length * 6 * 3);
+  const faceCol = new Float32Array(faces2D.length * 6 * 3);
+  const faceGeo = new THREE.BufferGeometry();
+  faceGeo.setAttribute('position', new THREE.BufferAttribute(facePos, 3));
+  faceGeo.setAttribute('color', new THREE.BufferAttribute(faceCol, 3));
+  const faceMat = new THREE.MeshPhysicalMaterial({
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.16,
+    roughness: 0.25,
+    metalness: 0.35,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const faceMesh = new THREE.Mesh(faceGeo, faceMat);
+  faceMesh.userData.wireOpacity = 0.22;
+  group.add(faceMesh);
+
+  // 4D Rotation Plane Ring Markers (XW and YZ gimbals + W-axis projection ray)
+  const xwPlaneRing = new THREE.Mesh(
+    new THREE.TorusGeometry(2.65, 0.016, 8, 96),
+    new THREE.MeshBasicMaterial({
+      color: initialPalette.core,
+      transparent: true,
+      opacity: 0.34,
+    })
+  );
+  const yzPlaneRing = new THREE.Mesh(
+    new THREE.TorusGeometry(2.45, 0.016, 8, 96),
+    new THREE.MeshBasicMaterial({
+      color: initialPalette.mid,
+      transparent: true,
+      opacity: 0.34,
+    })
+  );
+  yzPlaneRing.rotation.y = Math.PI / 2;
+  const wPlaneRing = new THREE.Mesh(
+    new THREE.TorusGeometry(2.85, 0.012, 8, 96),
+    new THREE.MeshBasicMaterial({
+      color: initialPalette.wire,
+      transparent: true,
+      opacity: 0.24,
+    })
+  );
+  wPlaneRing.rotation.x = Math.PI / 2;
+  group.add(xwPlaneRing, yzPlaneRing, wPlaneRing);
+
+  // 4D coordinate basis crosshairs (X, Y, Z, W projected rays)
+  const axisGeo = new THREE.BufferGeometry();
+  axisGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(8 * 3), 3));
+  const axisMat = new THREE.LineBasicMaterial({
+    color: initialPalette.core,
+    transparent: true,
+    opacity: 0.45,
+  });
+  const axisLines = new THREE.LineSegments(axisGeo, axisMat);
+  group.add(axisLines);
+
+  const nodeGeo = new THREE.IcosahedronGeometry(0.145, 1);
   const nodeMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     emissive: new THREE.Color(initialPalette.core),
     emissiveIntensity: 1.4,
     roughness: 0.18,
-    metalness: 0.45,
+    metalness: 0.55,
   });
   const nodes = new THREE.InstancedMesh(nodeGeo, nodeMat, 16);
   nodes.frustumCulled = false;
@@ -1896,8 +2084,11 @@ export function buildTesseract(
   group.add(edgeMeshes);
 
   const projected: THREE.Vector3[] = Array.from({ length: 16 }, () => new THREE.Vector3());
+  const wDepths = new Float32Array(16);
+  let activePal = initialPalette;
 
   function refreshColors(palette: PaletteConfig) {
+    activePal = palette;
     for (let i = 0; i < 16; i++) {
       sampleGrad(i / 15, palette, _colOut);
       nodes.setColorAt(i, _colOut);
@@ -1910,6 +2101,31 @@ export function buildTesseract(
     if (edgeMeshes.instanceColor) edgeMeshes.instanceColor.needsUpdate = true;
     nodeMat.emissive.set(palette.core);
     edgeMat.emissive.set(palette.mid);
+    (xwPlaneRing.material as THREE.MeshBasicMaterial).color.set(palette.core);
+    (yzPlaneRing.material as THREE.MeshBasicMaterial).color.set(palette.mid);
+    (wPlaneRing.material as THREE.MeshBasicMaterial).color.set(palette.wire);
+    axisMat.color.set(palette.core);
+  }
+
+  function projectPoint(
+    x0: number,
+    y0: number,
+    z0: number,
+    w0: number,
+    cXW: number,
+    sXW: number,
+    cYZ: number,
+    sYZ: number,
+    dist: number,
+    out: THREE.Vector3
+  ): number {
+    const nx = x0 * cXW - w0 * sXW;
+    const nw = x0 * sXW + w0 * cXW;
+    const ny = y0 * cYZ - z0 * sYZ;
+    const nz = y0 * sYZ + z0 * cYZ;
+    const scale = 3.6 / Math.max(0.8, dist - nw);
+    out.set(nx * scale, ny * scale, nz * scale);
+    return nw;
   }
 
   function update4D(t: number, values: Record<string, number>) {
@@ -1923,22 +2139,11 @@ export function buildTesseract(
     const sYZ = Math.sin(rotYZ);
 
     for (let i = 0; i < 16; i++) {
-      let [x, y, z, w] = verts4D[i];
-      // Rotate in XW plane
-      const nx = x * cXW - w * sXW;
-      const nw = x * sXW + w * cXW;
-      x = nx;
-      w = nw;
-      // Rotate in YZ plane
-      const ny = y * cYZ - z * sYZ;
-      const nz = y * sYZ + z * cYZ;
-      y = ny;
-      z = nz;
+      const [x, y, z, w] = verts4D[i];
+      const nw = projectPoint(x, y, z, w, cXW, sXW, cYZ, sYZ, dist, projected[i]);
+      wDepths[i] = nw;
 
-      const scale = 3.6 / Math.max(0.8, dist - w);
-      projected[i].set(x * scale, y * scale, z * scale);
-
-      const nodeScale = 0.65 + (w + 1) * 0.34;
+      const nodeScale = 0.65 + (nw + 1) * 0.34;
       _dummy.position.copy(projected[i]);
       _dummy.rotation.set(0, 0, 0);
       _dummy.scale.setScalar(nodeScale);
@@ -1954,10 +2159,51 @@ export function buildTesseract(
       _dummy.position.copy(_vecA).lerp(_vecB, 0.5);
       _vecB.sub(_vecA).normalize();
       _dummy.quaternion.setFromUnitVectors(_up, _vecB);
-      _dummy.scale.set(1, len, 1);
+      const wThick = 0.72 + ((wDepths[a] + wDepths[b]) * 0.5 + 1.2) * 0.25;
+      _dummy.scale.set(wThick, len, wThick);
       _dummy.updateMatrix();
       edgeMeshes.setMatrixAt(i, _dummy.matrix);
     }
+
+    // Update 24 translucent shadow faces shaded by projected 4D w-depth
+    const fPos = faceGeo.attributes.position as THREE.BufferAttribute;
+    const fCol = faceGeo.attributes.color as THREE.BufferAttribute;
+    let vIdx = 0;
+    for (let f = 0; f < faces2D.length; f++) {
+      const [i0, i1, i2, i3] = faces2D[f];
+      const triIndices = [i0, i1, i2, i0, i2, i3];
+      for (const ti of triIndices) {
+        const p = projected[ti];
+        fPos.setXYZ(vIdx, p.x, p.y, p.z);
+        const wNorm = THREE.MathUtils.clamp((wDepths[ti] + 1.4) / 2.8, 0, 1);
+        sampleGrad(1 - wNorm, activePal, _colOut);
+        fCol.setXYZ(vIdx, _colOut.r, _colOut.g, _colOut.b);
+        vIdx++;
+      }
+    }
+    fPos.needsUpdate = true;
+    fCol.needsUpdate = true;
+    faceGeo.computeVertexNormals();
+
+    // Update 4D basis vector crosshairs
+    const axPos = axisGeo.attributes.position as THREE.BufferAttribute;
+    const basis: Array<[number, number, number, number]> = [
+      [1.2, 0, 0, 0],
+      [0, 1.2, 0, 0],
+      [0, 0, 1.2, 0],
+      [0, 0, 0, 1.2],
+    ];
+    for (let b = 0; b < 4; b++) {
+      const [bx, by, bz, bw] = basis[b];
+      projectPoint(-bx, -by, -bz, -bw, cXW, sXW, cYZ, sYZ, dist, _vecA);
+      projectPoint(bx, by, bz, bw, cXW, sXW, cYZ, sYZ, dist, _vecB);
+      axPos.setXYZ(b * 2, _vecA.x, _vecA.y, _vecA.z);
+      axPos.setXYZ(b * 2 + 1, _vecB.x, _vecB.y, _vecB.z);
+    }
+    axPos.needsUpdate = true;
+
+    xwPlaneRing.rotation.z = rotXW;
+    yzPlaneRing.rotation.x = rotYZ;
 
     nodes.instanceMatrix.needsUpdate = true;
     edgeMeshes.instanceMatrix.needsUpdate = true;
@@ -1971,8 +2217,9 @@ export function buildTesseract(
     updateGeometry(values) {
       update4D(0.5, values);
     },
-    updatePalette(palette) {
+    updatePalette(palette, values) {
       refreshColors(palette);
+      update4D(0.5, values);
     },
     updateFrame(elapsed, _delta, values) {
       const speed = values.speed ?? 0.75;

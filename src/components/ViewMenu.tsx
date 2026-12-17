@@ -1,8 +1,12 @@
 import React, { useState } from 'react';
 import { ChevronDown, Compass, MonitorPlay } from 'lucide-react';
-import { BloomConfig } from '../engine/MathSceneController';
+import {
+  ClipAxis,
+  ClippingConfig,
+  BloomConfig,
+} from '../engine/MathSceneController';
 import { MODEL_CATEGORIES } from '../patterns/categories';
-import { PALETTE_LIST, PALETTES, PaletteId } from '../patterns/types';
+import { PALETTE_LIST, PALETTES, PaletteConfig, PaletteId } from '../patterns/types';
 import { BloomSettings } from './BloomSettings';
 import {
   GroupTitle,
@@ -11,8 +15,10 @@ import {
   ShortcutHint,
   SwitchRow,
 } from './MenuPanel';
+import { NumericParamControl } from './NumericParamControl';
 import { PRESENTATION_SECONDS, PresentationSettings } from './Presentation';
 import {
+  CLIP_MENU_TRIGGER_ID,
   LOOK_MENU_TRIGGER_ID,
   SHOW_MENU_TRIGGER_ID,
   VIEW_MENU_TRIGGER_ID,
@@ -29,6 +35,8 @@ interface ViewMenuProps {
   godRaysEnabled: boolean;
   godRayColorShift: boolean;
   quantumWebEnabled: boolean;
+  clippingConfig: ClippingConfig;
+  onChangeClippingConfig: (next: ClippingConfig) => void;
   onSelectPalette: (id: PaletteId) => void;
   onToggleWireframe: () => void;
   onToggleParticles: () => void;
@@ -241,6 +249,98 @@ export const ShowMenu: React.FC<{
   </MenuPanel>
 );
 
+const CLIP_AXES: ClipAxis[] = ['x', 'y', 'z'];
+
+const ClipControls: React.FC<{
+  config: ClippingConfig;
+  palette: PaletteConfig;
+  onChange: (next: ClippingConfig) => void;
+}> = ({ config, palette, onChange }) => (
+  <div
+    className="space-y-2.5"
+    style={{ '--slider-accent': palette.accentHex } as React.CSSProperties}
+  >
+    <SwitchRow
+      label="Schnitt-Ebene aktiv"
+      shortcut="S"
+      checked={config.enabled}
+      palette={palette}
+      onToggle={() => onChange({ ...config, enabled: !config.enabled })}
+    />
+
+    <div className="flex items-center justify-between gap-2 px-2">
+      <span className="text-xs text-neutral-300">Schnittebene</span>
+      <div role="group" aria-label="Schnittachse" className="flex items-center gap-1">
+        {CLIP_AXES.map((ax) => {
+          const active = config.axis === ax;
+          return (
+            <button
+              key={ax}
+              type="button"
+              aria-pressed={active}
+              onClick={() => onChange({ ...config, axis: ax, enabled: true })}
+              className={`w-8 h-7 rounded-md text-xs font-mono-math uppercase transition-colors cursor-pointer ${
+                active
+                  ? 'bg-white/[0.14] text-white'
+                  : 'text-neutral-400 hover:text-white hover:bg-white/[0.06]'
+              }`}
+              style={
+                active ? { boxShadow: `inset 0 0 0 1px ${palette.accentHex}77` } : undefined
+              }
+            >
+              {ax}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+
+    <div className="px-2">
+      <NumericParamControl
+        id="slider-clip-offset"
+        label="Position"
+        value={config.offset}
+        min={-3.5}
+        max={3.5}
+        step={0.05}
+        decimals={2}
+        accentHex={palette.accentHex}
+        onChange={(next) => onChange({ ...config, offset: next, enabled: true })}
+      />
+    </div>
+
+    <SwitchRow
+      label="Seite umkehren"
+      checked={config.inverted}
+      palette={palette}
+      onToggle={() => onChange({ ...config, inverted: !config.inverted, enabled: true })}
+    />
+  </div>
+);
+
+/** 3D cross-section controls, opened from the bottom bar. */
+export const ClipMenu: React.FC<{
+  paletteId: PaletteId;
+  config: ClippingConfig;
+  onChange: (next: ClippingConfig) => void;
+  onClose: () => void;
+}> = ({ paletteId, config, onChange, onClose }) => {
+  const palette = PALETTES[paletteId];
+  return (
+    <MenuPanel
+      id="phi-clip-menu"
+      title="Schnitt-Ebene (3D)"
+      triggerId={CLIP_MENU_TRIGGER_ID}
+      placement="toolbar"
+      onClose={onClose}
+    >
+      <div className="mt-2.5">
+        <ClipControls config={config} palette={palette} onChange={onChange} />
+      </div>
+    </MenuPanel>
+  );
+};
+
 /** All view options in one sheet for phones, where the bar has no room. */
 export const ViewMenu: React.FC<ViewMenuProps> = ({
   paletteId,
@@ -253,6 +353,8 @@ export const ViewMenu: React.FC<ViewMenuProps> = ({
   godRaysEnabled,
   godRayColorShift,
   quantumWebEnabled,
+  clippingConfig,
+  onChangeClippingConfig,
   onSelectPalette,
   onToggleWireframe,
   onToggleParticles,
@@ -343,6 +445,15 @@ export const ViewMenu: React.FC<ViewMenuProps> = ({
             />
           </div>
         )}
+      </section>
+
+      <section className="mt-3 pt-2.5 border-t border-white/[0.08]">
+        <GroupTitle>Schnitt-Ebene</GroupTitle>
+        <ClipControls
+          config={clippingConfig}
+          palette={palette}
+          onChange={onChangeClippingConfig}
+        />
       </section>
 
       <section className="mt-3 pt-2.5 border-t border-white/[0.08]">

@@ -14,7 +14,7 @@ import {
   Share2,
   X,
 } from 'lucide-react';
-import { AmbientSynth } from './audio/AmbientSynth';
+import { AmbientSynth, SonificationMode } from './audio/AmbientSynth';
 import { micModel } from './audio/micMapping';
 import { FibonacciGrowthChart } from './components/FibonacciGrowthChart';
 import { GoldenSpiralOverlay } from './components/GoldenSpiralOverlay';
@@ -38,10 +38,12 @@ import {
 import { TechCallouts, TechCalloutsHandle } from './components/TechCallouts';
 import { ValuesPanel } from './components/ValuesPanel';
 import { ViewBar } from './components/ViewBar';
-import { LookMenu, ShowMenu, ViewMenu } from './components/ViewMenu';
+import { ClipMenu, LookMenu, ShowMenu, ViewMenu } from './components/ViewMenu';
 import {
   BloomConfig,
+  ClippingConfig,
   DEFAULT_BLOOM_CONFIG,
+  DEFAULT_CLIPPING_CONFIG,
   MathSceneController,
 } from './engine/MathSceneController';
 import { PiStats } from './engine/patternBuilders';
@@ -90,7 +92,7 @@ const PHONE_MAX = 640;
 /** From this width on the values sit in a left column */
 const COLUMN_MIN = 480;
 
-type MenuId = 'share' | 'info' | 'view' | 'look' | 'show';
+type MenuId = 'share' | 'info' | 'view' | 'look' | 'show' | 'clip';
 
 /** Model, slider values and color from the URL, or the start model. */
 function readSharedView(): SharedView {
@@ -155,6 +157,9 @@ export default function App() {
   const [godRaysEnabled, setGodRaysEnabled] = useState<boolean>(true);
   const [godRayColorShift, setGodRayColorShift] = useState<boolean>(true);
   const [quantumWebEnabled, setQuantumWebEnabled] = useState<boolean>(true);
+  const [clippingConfig, setClippingConfig] = useState<ClippingConfig>({
+    ...DEFAULT_CLIPPING_CONFIG,
+  });
   const [openMenu, setOpenMenu] = useState<MenuId | null>(null);
   const [imageOptions, setImageOptions] = useState<ImageOptions>({
     longSide: 3840,
@@ -178,6 +183,8 @@ export default function App() {
   const [soundEnabled, setSoundEnabled] = useState<boolean>(false);
   const [soundVolume, setSoundVolume] = useState<number>(0.55);
   const [soundReadout, setSoundReadout] = useState<string>('');
+  const [sonificationMode, setSonificationMode] =
+    useState<SonificationMode>('ambient');
   const [bloomProgress, setBloomProgress] = useState<number>(0);
   const [bloomLoop, setBloomLoop] = useState<boolean>(false);
   const [bloomSpeed, setBloomSpeed] = useState<number>(1.0);
@@ -319,6 +326,11 @@ export default function App() {
   const handleChangeVolume = useCallback((volume: number) => {
     setSoundVolume(volume);
     synthRef.current?.setVolume(volume);
+  }, []);
+
+  const handleChangeSonificationMode = useCallback((mode: SonificationMode) => {
+    setSonificationMode(mode);
+    synthRef.current?.setSonificationMode(mode);
   }, []);
 
   const closeMenu = useCallback(() => setOpenMenu(null), []);
@@ -692,6 +704,19 @@ export default function App() {
     });
   }, []);
 
+  const handleChangeClippingConfig = useCallback((next: ClippingConfig) => {
+    setClippingConfig(next);
+    controllerRef.current?.setClippingConfig(next);
+  }, []);
+
+  const handleToggleClipping = useCallback(() => {
+    setClippingConfig((prev) => {
+      const next = { ...prev, enabled: !prev.enabled };
+      controllerRef.current?.setClippingConfig(next);
+      return next;
+    });
+  }, []);
+
   const handleChangeBloomConfig = useCallback((next: BloomConfig) => {
     setBloomConfig(next);
     controllerRef.current?.setBloomConfig(next);
@@ -784,6 +809,7 @@ export default function App() {
             if (supportsSpiralGuide(patternId)) handleToggleSpiral();
           },
           w: handleToggleWireframe,
+          s: handleToggleClipping,
           b: handleToggleGlow,
           p: handleToggleParticles,
           o: handleToggleAutoOrbit,
@@ -808,6 +834,7 @@ export default function App() {
     handleResetCamera,
     handleToggleAutoOrbit,
     handleToggleCallouts,
+    handleToggleClipping,
     handleToggleGlow,
     handleToggleParticles,
     handleTogglePlaying,
@@ -1048,6 +1075,8 @@ export default function App() {
               godRaysEnabled={godRaysEnabled}
               godRayColorShift={godRayColorShift}
               quantumWebEnabled={quantumWebEnabled}
+              clippingConfig={clippingConfig}
+              onChangeClippingConfig={handleChangeClippingConfig}
               onSelectPalette={handleSelectPalette}
               onToggleWireframe={handleToggleWireframe}
               onToggleParticles={handleToggleParticles}
@@ -1080,6 +1109,15 @@ export default function App() {
               onToggleGodRays={handleToggleGodRays}
               onToggleGodRayColorShift={handleToggleGodRayColorShift}
               onToggleQuantumWeb={handleToggleQuantumWeb}
+              onClose={closeMenu}
+            />
+          )}
+
+          {openMenu === 'clip' && (
+            <ClipMenu
+              paletteId={paletteId}
+              config={clippingConfig}
+              onChange={handleChangeClippingConfig}
               onClose={closeMenu}
             />
           )}
@@ -1178,6 +1216,7 @@ export default function App() {
             soundEnabled={soundEnabled}
             soundVolume={soundVolume}
             soundReadout={soundReadout}
+            sonificationMode={sonificationMode}
             bloomProgress={bloomProgress}
             bloomLoop={bloomLoop}
             bloomSpeed={bloomSpeed}
@@ -1195,6 +1234,7 @@ export default function App() {
             onResetPi={handleResetPi}
             onToggleOpen={toggleValues}
             onChangeVolume={handleChangeVolume}
+            onChangeSonificationMode={handleChangeSonificationMode}
             onChangeBloomProgress={handleChangeBloomProgress}
             onReplayBloom={handleReplayBloom}
             onToggleBloomLoop={handleToggleBloomLoop}
@@ -1216,6 +1256,8 @@ export default function App() {
             viewMenuOpen={openMenu === 'view'}
             lookMenuOpen={openMenu === 'look'}
             showMenuOpen={openMenu === 'show'}
+            clipEnabled={clippingConfig.enabled}
+            clipMenuOpen={openMenu === 'clip'}
             onTogglePlaying={handleTogglePlaying}
             onToggleSound={handleToggleSound}
             onToggleGlow={handleToggleGlow}
@@ -1230,6 +1272,7 @@ export default function App() {
             onToggleViewMenu={() => toggleMenu('view')}
             onToggleLookMenu={() => toggleMenu('look')}
             onToggleShowMenu={() => toggleMenu('show')}
+            onToggleClipMenu={() => toggleMenu('clip')}
             onHeightChange={setDockHeight}
           />
         </>

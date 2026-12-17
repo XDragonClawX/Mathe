@@ -26,6 +26,7 @@ import {
 import { NumericParamControl } from './NumericParamControl';
 import { SpiralControls, SpiralSettings } from './SpiralControls';
 import { supportsSpiralGuide } from '../patterns/categories';
+import { SonificationMode } from '../audio/AmbientSynth';
 
 const VALUES_OPEN_ID = 'phi-values-open';
 const VALUES_CLOSE_ID = 'phi-values-close';
@@ -47,6 +48,7 @@ interface ValuesPanelProps {
   soundEnabled: boolean;
   soundVolume: number;
   soundReadout: string;
+  sonificationMode: SonificationMode;
   bloomProgress: number;
   bloomLoop: boolean;
   bloomSpeed: number;
@@ -64,6 +66,7 @@ interface ValuesPanelProps {
   onResetPi: () => void;
   onToggleOpen: () => void;
   onChangeVolume: (volume: number) => void;
+  onChangeSonificationMode: (mode: SonificationMode) => void;
   onChangeBloomProgress: (progress: number) => void;
   onReplayBloom: () => void;
   onToggleBloomLoop: () => void;
@@ -82,6 +85,7 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
   soundEnabled,
   soundVolume,
   soundReadout,
+  sonificationMode,
   bloomProgress,
   bloomLoop,
   bloomSpeed,
@@ -99,6 +103,7 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
   onResetPi,
   onToggleOpen,
   onChangeVolume,
+  onChangeSonificationMode,
   onChangeBloomProgress,
   onReplayBloom,
   onToggleBloomLoop,
@@ -496,6 +501,37 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
               >
                 {soundReadout || 'Aktiv'}
               </span>
+            </div>
+
+            <div className="flex items-center gap-1 rounded-lg bg-white/[0.04] p-0.5 border border-white/[0.08]">
+              {(
+                [
+                  ['ambient', 'Ambient'],
+                  ['direct', 'Daten-Sonifikation'],
+                ] as const
+              ).map(([mode, label]) => {
+                const active = sonificationMode === mode;
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onChangeSonificationMode(mode)}
+                    className={`flex-1 py-1 px-1.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-white/[0.14] text-white'
+                        : 'text-neutral-400 hover:text-neutral-200'
+                    }`}
+                    style={
+                      active
+                        ? { boxShadow: `inset 0 0 0 1px ${palette.accentHex}55` }
+                        : undefined
+                    }
+                  >
+                    {label}
+                  </button>
+                );
+              })}
             </div>
 
             <div>

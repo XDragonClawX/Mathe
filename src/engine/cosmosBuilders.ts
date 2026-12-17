@@ -126,28 +126,66 @@ export function buildGalaxy(
   initialPalette: PaletteConfig
 ): ActivePatternObject {
   const group = new THREE.Group();
-  const MAX_STARS = 1800;
+  const MAX_STARS = 2200;
+  const MAX_DUST = 520;
+  const MAX_HII = 96;
 
-  const bulgeGeo = new THREE.SphereGeometry(0.62, 24, 20);
+  // Galactic central bar + luminous core bulge + supermassive nucleus
+  const coreKernel = new THREE.Mesh(
+    new THREE.SphereGeometry(0.18, 16, 14),
+    new THREE.MeshBasicMaterial({ color: initialPalette.core })
+  );
+  const bulgeGeo = new THREE.SphereGeometry(0.62, 26, 20);
   const bulgeMat = new THREE.MeshStandardMaterial({
     color: initialPalette.core,
     emissive: initialPalette.mid,
-    emissiveIntensity: 0.9,
+    emissiveIntensity: 0.95,
     roughness: 0.25,
     metalness: 0.15,
   });
   const bulge = new THREE.Mesh(bulgeGeo, bulgeMat);
   bulge.scale.set(1.25, 0.58, 1.0);
   bulge.userData.wireOpacity = 0.85;
-  group.add(bulge);
+  group.add(coreKernel, bulge);
 
-  const starGeo = new THREE.SphereGeometry(0.042, 6, 6);
+  const starGeo = new THREE.SphereGeometry(0.04, 6, 6);
   const starMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
   const stars = new THREE.InstancedMesh(starGeo, starMat, MAX_STARS);
   stars.frustumCulled = false;
   stars.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX_STARS * 3), 3);
   stars.userData.wireOpacity = 0.85;
   group.add(stars);
+
+  // Volumetric dark/warm dust filaments along inner concave spiral edges
+  const dustGeo = new THREE.DodecahedronGeometry(0.13, 1);
+  const dustMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.92,
+    metalness: 0.05,
+    transparent: true,
+    opacity: 0.34,
+    depthWrite: false,
+  });
+  const dustClouds = new THREE.InstancedMesh(dustGeo, dustMat, MAX_DUST);
+  dustClouds.frustumCulled = false;
+  dustClouds.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX_DUST * 3), 3);
+  dustClouds.userData.hideInWireframe = true;
+  group.add(dustClouds);
+
+  // Glowing H-II star-forming emission nebula knots & OB association halos
+  const hiiGeo = new THREE.IcosahedronGeometry(0.088, 1);
+  const hiiMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.78,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const hiiKnots = new THREE.InstancedMesh(hiiGeo, hiiMat, MAX_HII);
+  hiiKnots.frustumCulled = false;
+  hiiKnots.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX_HII * 3), 3);
+  hiiKnots.userData.wireOpacity = 0.9;
+  group.add(hiiKnots);
 
   const armTubesGroup = new THREE.Group();
   group.add(armTubesGroup);
@@ -169,17 +207,42 @@ export function buildGalaxy(
     scatter: (rand() - 0.5) * 0.55,
     zOff: (rand() - 0.5) * 0.34,
     size: 0.55 + rand() * 0.95,
-    inBulge: rand() < 0.22,
+    inBulge: rand() < 0.2,
+    inGlobular: rand() < 0.05,
     haloPhi: rand() * Math.PI * 2,
     haloCost: (rand() - 0.5) * 2,
   }));
+
+  const dustSeeds = Array.from({ length: MAX_DUST }, () => ({
+    u: 0.08 + rand() * 0.86,
+    armPick: Math.floor(rand() * 12),
+    jitter: (rand() - 0.5) * 0.16,
+    zOff: (rand() - 0.5) * 0.12,
+    sx: 1.1 + rand() * 1.4,
+    sy: 0.35 + rand() * 0.35,
+    sz: 0.7 + rand() * 0.9,
+  }));
+
+  const hiiSeeds = Array.from({ length: MAX_HII }, () => ({
+    u: 0.14 + rand() * 0.8,
+    armPick: Math.floor(rand() * 12),
+    offset: (rand() - 0.5) * 0.22,
+    zOff: (rand() - 0.5) * 0.14,
+    size: 0.65 + rand() * 1.1,
+    phase: rand() * Math.PI * 2,
+  }));
+
+  const _hiiTint = new THREE.Color(0xff72b6);
+  const _dustDark = new THREE.Color(0x160f19);
 
   function rebuild(v: Record<string, number>, pal: PaletteConfig): void {
     const arms = Math.max(2, Math.min(6, Math.round(v.arms ?? 2)));
     const pitch = v.pitch ?? 0.23;
     const bulgeScale = v.bulge ?? 0.65;
 
-    bulge.scale.set(1.3 * bulgeScale, 0.56 * bulgeScale, 1.0 * bulgeScale);
+    bulge.scale.set(1.38 * bulgeScale, 0.54 * bulgeScale, 0.95 * bulgeScale);
+    coreKernel.scale.setScalar(0.75 + bulgeScale * 0.4);
+    (coreKernel.material as THREE.MeshBasicMaterial).color.set(pal.core);
     bulgeMat.color.set(pal.core);
     bulgeMat.emissive.set(pal.mid);
     haloMat.color.set(pal.wire);
@@ -191,22 +254,26 @@ export function buildGalaxy(
       (child.material as THREE.Material).dispose();
     }
 
-    const thetaMax = 1.15 / Math.max(0.14, pitch) * 1.45;
+    const thetaMax = (1.15 / Math.max(0.14, pitch)) * 1.45;
     for (let a = 0; a < arms; a++) {
       const baseAngle = (a / arms) * Math.PI * 2;
       const pts: THREE.Vector3[] = [];
-      const steps = 68;
+      const dustPts: THREE.Vector3[] = [];
+      const steps = 72;
       for (let i = 0; i <= steps; i++) {
         const u = i / steps;
         const th = u * thetaMax;
-        const r = 0.32 * Math.exp(pitch * th);
-        const clampedR = Math.min(3.85, r);
+        const r = Math.min(3.85, 0.32 * Math.exp(pitch * th));
         const ang = baseAngle + th;
-        pts.push(new THREE.Vector3(Math.cos(ang) * clampedR, Math.sin(u * Math.PI) * 0.04, Math.sin(ang) * clampedR));
+        pts.push(new THREE.Vector3(Math.cos(ang) * r, Math.sin(u * Math.PI) * 0.04, Math.sin(ang) * r));
+        // Inner trailing dust spine slightly inside the bright star-forming ridge
+        const dR = Math.max(0.2, r * 0.91);
+        const dAng = ang - 0.08;
+        dustPts.push(new THREE.Vector3(Math.cos(dAng) * dR, 0, Math.sin(dAng) * dR));
       }
       const curve = new THREE.CatmullRomCurve3(pts);
-      const tubeGeo = new THREE.TubeGeometry(curve, 68, 0.032, 7, false);
-      applyTubeColors(tubeGeo, pal, 7, 68);
+      const tubeGeo = new THREE.TubeGeometry(curve, 72, 0.03, 7, false);
+      applyTubeColors(tubeGeo, pal, 7, 72);
       const tubeMat = new THREE.MeshBasicMaterial({
         vertexColors: true,
         transparent: true,
@@ -215,16 +282,36 @@ export function buildGalaxy(
       const mesh = new THREE.Mesh(tubeGeo, tubeMat);
       mesh.userData.wireOpacity = 0.85;
       armTubesGroup.add(mesh);
+
+      const dustCurve = new THREE.CatmullRomCurve3(dustPts);
+      const dustSpineGeo = new THREE.TubeGeometry(dustCurve, 64, 0.018, 5, false);
+      const dustSpineMat = new THREE.MeshBasicMaterial({
+        color: pal.outer,
+        transparent: true,
+        opacity: 0.44,
+      });
+      const dustLine = new THREE.Mesh(dustSpineGeo, dustSpineMat);
+      dustLine.userData.hideInWireframe = true;
+      armTubesGroup.add(dustLine);
     }
 
     for (let i = 0; i < MAX_STARS; i++) {
       const s = starSeeds[i];
-      if (s.inBulge) {
+      if (s.inGlobular) {
+        const r = 1.6 + s.u * 2.1;
+        const sinT = Math.sqrt(Math.max(0, 1 - s.haloCost * s.haloCost));
+        _dummy.position.set(
+          Math.cos(s.haloPhi) * sinT * r,
+          s.haloCost * r * 0.72,
+          Math.sin(s.haloPhi) * sinT * r
+        );
+        sampleGrad(0.25 + s.u * 0.65, pal, _colOut);
+      } else if (s.inBulge) {
         const r = Math.pow(s.u, 1.4) * 1.15 * bulgeScale;
         const sinT = Math.sqrt(Math.max(0, 1 - s.haloCost * s.haloCost));
         _dummy.position.set(
-          Math.cos(s.haloPhi) * sinT * r * 1.25,
-          s.haloCost * r * 0.55,
+          Math.cos(s.haloPhi) * sinT * r * 1.32,
+          s.haloCost * r * 0.52,
           Math.sin(s.haloPhi) * sinT * r
         );
         sampleGrad(r / (1.5 * Math.max(0.3, bulgeScale)), pal, _colOut);
@@ -240,6 +327,7 @@ export function buildGalaxy(
         _dummy.position.set(Math.cos(ang) * r, thickness, Math.sin(ang) * r);
         sampleGrad(Math.min(1, r / 3.85), pal, _colOut);
       }
+      _dummy.rotation.set(0, 0, 0);
       _dummy.scale.setScalar(s.size);
       _dummy.updateMatrix();
       stars.setMatrixAt(i, _dummy.matrix);
@@ -247,6 +335,50 @@ export function buildGalaxy(
     }
     stars.instanceMatrix.needsUpdate = true;
     if (stars.instanceColor) stars.instanceColor.needsUpdate = true;
+    stars.computeBoundingSphere();
+
+    // Volumetric dust lanes hugging the inner shock edge of each spiral arm
+    for (let i = 0; i < MAX_DUST; i++) {
+      const d = dustSeeds[i];
+      const armIdx = d.armPick % arms;
+      const baseAngle = (armIdx / arms) * Math.PI * 2;
+      const th = d.u * thetaMax;
+      const rBase = Math.min(3.65, 0.32 * Math.exp(pitch * th));
+      const r = Math.max(0.24, rBase * 0.9 + d.jitter);
+      const ang = baseAngle + th - 0.08 + d.jitter * 0.25;
+      _dummy.position.set(Math.cos(ang) * r, d.zOff, Math.sin(ang) * r);
+      _dummy.rotation.set(0, -ang, 0);
+      _dummy.scale.set(d.sx, d.sy, d.sz);
+      _dummy.updateMatrix();
+      dustClouds.setMatrixAt(i, _dummy.matrix);
+      sampleGrad(0.75 + d.u * 0.25, pal, _colOut);
+      _colOut.lerp(_dustDark, 0.62);
+      dustClouds.setColorAt(i, _colOut);
+    }
+    dustClouds.instanceMatrix.needsUpdate = true;
+    if (dustClouds.instanceColor) dustClouds.instanceColor.needsUpdate = true;
+    dustClouds.computeBoundingSphere();
+
+    // H-II star-forming nebula knots along outer spiral arm crests
+    for (let i = 0; i < MAX_HII; i++) {
+      const h = hiiSeeds[i];
+      const armIdx = h.armPick % arms;
+      const baseAngle = (armIdx / arms) * Math.PI * 2;
+      const th = h.u * thetaMax;
+      const r = Math.min(3.8, 0.32 * Math.exp(pitch * th) + h.offset);
+      const ang = baseAngle + th + h.offset * 0.12;
+      _dummy.position.set(Math.cos(ang) * r, h.zOff, Math.sin(ang) * r);
+      _dummy.rotation.set(h.phase, h.phase * 0.7, 0);
+      _dummy.scale.setScalar(h.size);
+      _dummy.updateMatrix();
+      hiiKnots.setMatrixAt(i, _dummy.matrix);
+      sampleGrad(h.u * 0.6, pal, _colOut);
+      _colOut.lerp(_hiiTint, 0.48);
+      hiiKnots.setColorAt(i, _colOut);
+    }
+    hiiKnots.instanceMatrix.needsUpdate = true;
+    if (hiiKnots.instanceColor) hiiKnots.instanceColor.needsUpdate = true;
+    hiiKnots.computeBoundingSphere();
   }
 
   rebuild(initialValues, initialPalette);
@@ -260,9 +392,10 @@ export function buildGalaxy(
     updatePalette(p, v) {
       rebuild(v, p);
     },
-    updateFrame(_e, delta, v, _p, playing) {
+    updateFrame(elapsed, delta, v, _p, playing) {
       if (playing) {
         group.rotation.y += delta * 0.28 * (v.speed ?? 0.85);
+        hiiMat.opacity = 0.66 + 0.18 * Math.sin(elapsed * 2.4);
       }
     },
     dispose() {
@@ -1787,19 +1920,78 @@ export function buildAccretion(
   initialPalette: PaletteConfig
 ): ActivePatternObject {
   const group = new THREE.Group();
-  const PARCELS = 1200;
+  const PARCELS = 1400;
 
-  const coreGeo = new THREE.SphereGeometry(0.38, 22, 18);
+  // Compact relativistic core + event horizon shadow + photon sphere ring
+  const coreGeo = new THREE.SphereGeometry(0.38, 24, 20);
   const coreMat = new THREE.MeshStandardMaterial({
-    color: initialPalette.core,
+    color: 0x05070c,
     emissive: initialPalette.core,
-    emissiveIntensity: 1.25,
-    roughness: 0.15,
-    metalness: 0.2,
+    emissiveIntensity: 0.72,
+    roughness: 0.14,
+    metalness: 0.8,
   });
   const core = new THREE.Mesh(coreGeo, coreMat);
   core.userData.wireOpacity = 0.9;
   group.add(core);
+
+  const iscoRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.62, 0.022, 10, 72),
+    new THREE.MeshBasicMaterial({
+      color: initialPalette.core,
+      transparent: true,
+      opacity: 0.88,
+    })
+  );
+  iscoRing.rotation.x = Math.PI / 2;
+  group.add(iscoRing);
+
+  // Gravitational-lensing warped photon-ring halo arches (upper & lower Einstein arcs)
+  const lensArcMat = new THREE.MeshBasicMaterial({
+    color: initialPalette.core,
+    transparent: true,
+    opacity: 0.48,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const upperArcPts: THREE.Vector3[] = [];
+  const lowerArcPts: THREE.Vector3[] = [];
+  for (let i = 0; i <= 56; i++) {
+    const t = (i / 56) * Math.PI;
+    const x = Math.cos(t) * (1.28 + 0.18 * Math.sin(t));
+    const y = Math.sin(t) * 1.15;
+    const z = -Math.sin(t) * 0.42;
+    upperArcPts.push(new THREE.Vector3(x, y, z));
+    lowerArcPts.push(new THREE.Vector3(x, -y * 0.82, z));
+  }
+  const upperArcMesh = new THREE.Mesh(
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(upperArcPts), 56, 0.024, 6, false),
+    lensArcMat
+  );
+  const lowerArcMesh = new THREE.Mesh(
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(lowerArcPts), 56, 0.02, 6, false),
+    lensArcMat
+  );
+  group.add(upperArcMesh, lowerArcMesh);
+
+  // Doppler-beamed continuous inner plasma disk ribbon (vertex-colored approaching blue/bright vs receding red/dim)
+  const DISK_R_SEGS = 28;
+  const DISK_T_SEGS = 72;
+  const diskGeo = new THREE.RingGeometry(0.62, 3.65, DISK_T_SEGS, DISK_R_SEGS);
+  diskGeo.rotateX(-Math.PI / 2);
+  const diskCols = new Float32Array(diskGeo.attributes.position.count * 3);
+  diskGeo.setAttribute('color', new THREE.BufferAttribute(diskCols, 3));
+  const diskRibbonMat = new THREE.MeshBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.28,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const diskRibbon = new THREE.Mesh(diskGeo, diskRibbonMat);
+  diskRibbon.userData.hideInWireframe = true;
+  group.add(diskRibbon);
 
   const parcelGeo = new THREE.SphereGeometry(0.048, 6, 6);
   const parcelMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
@@ -1809,8 +2001,8 @@ export function buildAccretion(
   disk.userData.wireOpacity = 0.85;
   group.add(disk);
 
-  // Twin relativistic polar jets
-  const jetGeoTop = new THREE.ConeGeometry(0.45, 3.3, 18, 8, true);
+  // Twin relativistic polar jets + helical Blandford-Znajek magnetic field coils
+  const jetGeoTop = new THREE.ConeGeometry(0.44, 3.3, 20, 8, true);
   jetGeoTop.translate(0, 1.65, 0);
   jetGeoTop.rotateX(Math.PI);
   const jetMat = new THREE.MeshBasicMaterial({
@@ -1818,6 +2010,8 @@ export function buildAccretion(
     transparent: true,
     opacity: 0.34,
     side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
   });
   const jetTop = new THREE.Mesh(jetGeoTop, jetMat);
   jetTop.position.y = 3.4;
@@ -1828,15 +2022,39 @@ export function buildAccretion(
   jetBot.position.y = -3.4;
   group.add(jetBot);
 
+  const jetHelixGroup = new THREE.Group();
+  const helixMat = new THREE.LineBasicMaterial({
+    color: initialPalette.core,
+    transparent: true,
+    opacity: 0.52,
+  });
+  for (let h = 0; h < 2; h++) {
+    const sign = h === 0 ? 1 : -1;
+    for (let strand = 0; strand < 2; strand++) {
+      const pts: THREE.Vector3[] = [];
+      for (let s = 0; s <= 48; s++) {
+        const u = s / 48;
+        const y = sign * (0.42 + u * 2.95);
+        const r = 0.14 + u * 0.42;
+        const ang = u * Math.PI * 5 + strand * Math.PI;
+        pts.push(new THREE.Vector3(Math.cos(ang) * r, y, Math.sin(ang) * r));
+      }
+      jetHelixGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), helixMat));
+    }
+  }
+  group.add(jetHelixGroup);
+
   const rand = seededRand(6119);
   const parcels = Array.from({ length: PARCELS }, () => ({
-    r: 0.65 + Math.pow(rand(), 0.95) * 3.1,
+    r: 0.62 + Math.pow(rand(), 0.92) * 3.1,
     theta0: rand() * Math.PI * 2,
     yPhase: rand() * Math.PI * 2,
     yAmp: (rand() - 0.5) * 0.85,
-    size: 0.65 + rand() * 0.8,
+    size: 0.62 + rand() * 0.82,
   }));
 
+  const _dopplerBlue = new THREE.Color(0xc8ecff);
+  const _dopplerRed = new THREE.Color(0x5b1f1a);
   let phase = 0;
 
   function update(v: Record<string, number>, pal: PaletteConfig, tPhase: number): void {
@@ -1845,18 +2063,45 @@ export function buildAccretion(
     const jet = v.jet ?? 0.9;
     const turb = v.turbulence ?? 0.45;
 
-    coreMat.color.set(pal.core);
     coreMat.emissive.set(pal.core);
+    (iscoRing.material as THREE.MeshBasicMaterial).color.set(pal.core);
+    lensArcMat.color.set(pal.core);
     jetMat.color.set(pal.core);
+    helixMat.color.set(pal.core);
     jetMat.opacity = Math.min(0.65, 0.08 + jet * 0.32);
 
     const jetScaleY = Math.max(0.01, jet);
     jetTop.visible = jet > 0.05;
     jetBot.visible = jet > 0.05;
+    jetHelixGroup.visible = jet > 0.05;
     jetTop.scale.set(0.45 + jet * 0.35, jetScaleY, 0.45 + jet * 0.35);
     jetTop.position.y = 3.3 * jetScaleY;
     jetBot.scale.set(0.45 + jet * 0.35, jetScaleY, 0.45 + jet * 0.35);
     jetBot.position.y = -3.3 * jetScaleY;
+    jetHelixGroup.scale.set(0.75 + jet * 0.25, jetScaleY, 0.75 + jet * 0.25);
+
+    // Update Doppler-beamed continuous disk ribbon vertex colors
+    const dPos = diskGeo.attributes.position as THREE.BufferAttribute;
+    const dCol = diskGeo.attributes.color as THREE.BufferAttribute;
+    const rotY = group.rotation.y;
+    for (let i = 0; i < dPos.count; i++) {
+      const lx = dPos.getX(i);
+      const lz = dPos.getZ(i);
+      const r = Math.hypot(lx, lz);
+      const wx = lx * Math.cos(rotY) + lz * Math.sin(rotY);
+      // Approaching left (-X) side boosted & blueshifted; receding (+X) dimmed & redshifted
+      const doppler = THREE.MathUtils.clamp(-wx / Math.max(0.7, r), -1, 1);
+      sampleGrad(Math.min(1, (r - 0.62) / 3.05), pal, _colOut);
+      if (doppler > 0) {
+        _colOut.lerp(_dopplerBlue, doppler * 0.42);
+        _colOut.multiplyScalar(1 + doppler * 0.55);
+      } else {
+        _colOut.lerp(_dopplerRed, -doppler * 0.45);
+        _colOut.multiplyScalar(1 + doppler * 0.48);
+      }
+      dCol.setXYZ(i, _colOut.r, _colOut.g, _colOut.b);
+    }
+    dCol.needsUpdate = true;
 
     for (let i = 0; i < PARCELS; i++) {
       const p = parcels[i];
@@ -1865,22 +2110,35 @@ export function buildAccretion(
       const ang = p.theta0 + tPhase * omega;
       const radialFlare = 0.25 + (p.r / 3.75) * 0.9;
       const waveY =
-        (p.yAmp * thickness * radialFlare +
-          turb * 0.22 * Math.sin(ang * 3 + p.yPhase + tPhase * 2.2));
+        p.yAmp * thickness * radialFlare +
+        turb * 0.22 * Math.sin(ang * 3 + p.yPhase + tPhase * 2.2);
       const dr = turb * 0.14 * Math.sin(ang * 2 - tPhase * 1.8 + p.yPhase);
       const r = Math.max(0.55, p.r + dr);
 
-      _dummy.position.set(Math.cos(ang) * r, waveY, Math.sin(ang) * r);
-      _dummy.scale.setScalar(p.size);
+      const px = Math.cos(ang) * r;
+      const pz = Math.sin(ang) * r;
+      const wx = px * Math.cos(rotY) + pz * Math.sin(rotY);
+      const doppler = THREE.MathUtils.clamp(-wx / Math.max(0.65, r), -1, 1);
+
+      _dummy.position.set(px, waveY, pz);
+      _dummy.rotation.set(0, 0, 0);
+      _dummy.scale.setScalar(p.size * (1 + doppler * 0.22));
       _dummy.updateMatrix();
       disk.setMatrixAt(i, _dummy.matrix);
 
-      // Inner disk hottest -> palette core
       sampleGrad(Math.min(1, (r - 0.55) / 3.2), pal, _colOut);
+      if (doppler > 0) {
+        _colOut.lerp(_dopplerBlue, doppler * 0.44);
+        _colOut.multiplyScalar(1 + doppler * 0.52);
+      } else {
+        _colOut.lerp(_dopplerRed, -doppler * 0.42);
+        _colOut.multiplyScalar(1 + doppler * 0.45);
+      }
       disk.setColorAt(i, _colOut);
     }
     disk.instanceMatrix.needsUpdate = true;
     if (disk.instanceColor) disk.instanceColor.needsUpdate = true;
+    disk.computeBoundingSphere();
   }
 
   update(initialValues, initialPalette, 0);
@@ -1898,6 +2156,7 @@ export function buildAccretion(
       if (playing) {
         phase += delta;
         group.rotation.y += delta * 0.12;
+        jetHelixGroup.rotation.y += delta * 1.4;
       }
       update(v, p, phase);
     },

@@ -1212,37 +1212,74 @@ export function buildKerr(
   const group = new THREE.Group();
 
   const horizon = new THREE.Mesh(
-    new THREE.SphereGeometry(0.6, 26, 20),
+    new THREE.SphereGeometry(0.6, 28, 22),
     new THREE.MeshStandardMaterial({
       color: 0x05070c,
       emissive: initialPalette.outer,
-      emissiveIntensity: 0.45,
-      roughness: 0.15,
-      metalness: 0.85,
+      emissiveIntensity: 0.48,
+      roughness: 0.14,
+      metalness: 0.86,
     })
   );
   horizon.userData.wireOpacity = 0.85;
   group.add(horizon);
 
-  // Photon sphere glow ring + inner ISCO accretion ring
+  // Photon sphere glow ring + Doppler-beamed ISCO accretion ring
   const photonRing = new THREE.Mesh(
     new THREE.TorusGeometry(0.92, 0.025, 10, 72),
-    new THREE.MeshBasicMaterial({ color: initialPalette.core, transparent: true, opacity: 0.85 })
+    new THREE.MeshBasicMaterial({ color: initialPalette.core, transparent: true, opacity: 0.88 })
   );
   photonRing.rotation.x = Math.PI / 2;
-  const iscoRing = new THREE.Mesh(
-    new THREE.RingGeometry(1.1, 2.35, 64),
-    new THREE.MeshBasicMaterial({ color: initialPalette.mid, transparent: true, opacity: 0.15, side: THREE.DoubleSide })
+
+  const iscoGeo = new THREE.RingGeometry(1.05, 2.65, 72, 16);
+  iscoGeo.rotateX(-Math.PI / 2);
+  iscoGeo.setAttribute(
+    'color',
+    new THREE.BufferAttribute(new Float32Array(iscoGeo.attributes.position.count * 3), 3)
   );
-  iscoRing.rotation.x = Math.PI / 2;
+  const iscoRing = new THREE.Mesh(
+    iscoGeo,
+    new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.48,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  iscoRing.userData.hideInWireframe = true;
   group.add(photonRing, iscoRing);
+
+  // Curved gravitational lensing photon-ring geodesics arching over/under the horizon
+  const lensGroup = new THREE.Group();
+  const lensMat = new THREE.LineBasicMaterial({
+    color: initialPalette.core,
+    transparent: true,
+    opacity: 0.56,
+  });
+  for (let side = -1; side <= 1; side += 2) {
+    for (let k = 0; k < 3; k++) {
+      const pts: THREE.Vector3[] = [];
+      const radScale = 0.86 + k * 0.2;
+      for (let i = 0; i <= 56; i++) {
+        const th = (i / 56) * Math.PI;
+        const x = Math.cos(th) * radScale * 1.15;
+        const y = side * Math.sin(th) * radScale;
+        const z = -Math.sin(th) * (0.28 + k * 0.14);
+        pts.push(new THREE.Vector3(x, y, z));
+      }
+      lensGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lensMat));
+    }
+  }
+  group.add(lensGroup);
 
   // Twin relativistic polar jet cones
   const jetGeo = new THREE.ConeGeometry(0.32, 2.5, 20, 1, true);
   const jetMat = new THREE.MeshBasicMaterial({
     color: initialPalette.core,
     transparent: true,
-    opacity: 0.22,
+    opacity: 0.24,
     side: THREE.DoubleSide,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
@@ -1264,11 +1301,15 @@ export function buildKerr(
   const ergoMesh = new THREE.Mesh(ergoGeo, ergoMat);
   group.add(ergoMesh);
 
+  // Curved spacetime frame-dragging metric grid lines below the ergosphere
+  const metricGroup = new THREE.Group();
+  group.add(metricGroup);
+
   const streamsGroup = new THREE.Group();
   group.add(streamsGroup);
 
-  // Swirling frame-dragged particles
-  const PART_N = 320;
+  // Swirling Doppler-beamed frame-dragged particles
+  const PART_N = 360;
   const particles = new THREE.InstancedMesh(
     new THREE.SphereGeometry(0.038, 6, 5),
     new THREE.MeshBasicMaterial({ color: 0xffffff }),
@@ -1285,6 +1326,8 @@ export function buildKerr(
     y: (rand() - 0.5) * 0.42,
   }));
 
+  const _dopBlue = new THREE.Color(0xc7eeff);
+  const _dopRed = new THREE.Color(0x521d18);
   let phase = 0;
 
   function rebuild(v: Record<string, number>, pal: PaletteConfig): void {
@@ -1294,16 +1337,62 @@ export function buildKerr(
 
     (horizon.material as THREE.MeshStandardMaterial).emissive.set(pal.outer);
     (photonRing.material as THREE.MeshBasicMaterial).color.set(pal.core);
-    (iscoRing.material as THREE.MeshBasicMaterial).color.set(pal.mid);
+    lensMat.color.set(pal.core);
     jetMat.color.set(pal.core);
     ergoMat.color.set(pal.mid);
     ergoMesh.scale.set((1.15 + spin * 0.45) * ergoScale, 0.82 * ergoScale, (1.15 + spin * 0.45) * ergoScale);
+
+    // Doppler color shift across ISCO disk
+    const iPos = iscoGeo.attributes.position as THREE.BufferAttribute;
+    const iCol = iscoGeo.attributes.color as THREE.BufferAttribute;
+    for (let i = 0; i < iPos.count; i++) {
+      const px = iPos.getX(i);
+      const pz = iPos.getZ(i);
+      const r = Math.hypot(px, pz);
+      const dop = THREE.MathUtils.clamp(-px / Math.max(1.0, r), -1, 1);
+      sampleGrad(Math.min(1, (r - 1.05) / 1.6), pal, _colOut);
+      if (dop > 0) {
+        _colOut.lerp(_dopBlue, dop * 0.48 * spin);
+        _colOut.multiplyScalar(1 + dop * 0.52);
+      } else {
+        _colOut.lerp(_dopRed, -dop * 0.45 * spin);
+        _colOut.multiplyScalar(1 + dop * 0.42);
+      }
+      iCol.setXYZ(i, _colOut.r, _colOut.g, _colOut.b);
+    }
+    iCol.needsUpdate = true;
 
     while (streamsGroup.children.length > 0) {
       const c = streamsGroup.children[0] as THREE.Mesh;
       streamsGroup.remove(c);
       c.geometry.dispose();
       (c.material as THREE.Material).dispose();
+    }
+
+    while (metricGroup.children.length > 0) {
+      const c = metricGroup.children[0] as THREE.Line;
+      metricGroup.remove(c);
+      c.geometry.dispose();
+      (c.material as THREE.Material).dispose();
+    }
+
+    // Frame-dragged spacetime funnel field lines curving deeply into Kerr throat
+    const metricMat = new THREE.LineBasicMaterial({
+      color: pal.wire,
+      transparent: true,
+      opacity: 0.34,
+    });
+    for (let m = 0; m < 12; m++) {
+      const phiBase = (m / 12) * Math.PI * 2;
+      const mPts: THREE.Vector3[] = [];
+      for (let s = 0; s <= 36; s++) {
+        const u = s / 36;
+        const r = 3.6 - u * 2.85;
+        const twist = phiBase + (spin * 2.6) / Math.pow(r, 1.25);
+        const depth = -0.35 - 1.05 / Math.pow(r, 0.85);
+        mPts.push(new THREE.Vector3(Math.cos(twist) * r, depth, Math.sin(twist) * r));
+      }
+      metricGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(mPts), metricMat));
     }
 
     for (let i = 0; i < streams; i++) {
@@ -1332,15 +1421,23 @@ export function buildKerr(
       const s = pSeeds[i];
       const dragRate = 0.45 + (spin * 2.4) / Math.pow(s.r, 1.4);
       const ang = s.phi0 + tPhase * dragRate;
-      _dummy.position.set(Math.cos(ang) * s.r, s.y * (s.r / 3.4), Math.sin(ang) * s.r);
-      _dummy.scale.setScalar(1.15 - s.r * 0.18);
+      const px = Math.cos(ang) * s.r;
+      const pz = Math.sin(ang) * s.r;
+      const dop = THREE.MathUtils.clamp(-px / Math.max(0.9, s.r), -1, 1);
+
+      _dummy.position.set(px, s.y * (s.r / 3.4), pz);
+      _dummy.scale.setScalar((1.15 - s.r * 0.18) * (1 + dop * 0.25));
       _dummy.updateMatrix();
       particles.setMatrixAt(i, _dummy.matrix);
+
       sampleGrad(Math.min(1, (s.r - 0.9) / 2.6), pal, _colOut);
+      if (dop > 0) _colOut.lerp(_dopBlue, dop * 0.45 * spin);
+      else _colOut.lerp(_dopRed, -dop * 0.38 * spin);
       particles.setColorAt(i, _colOut);
     }
     particles.instanceMatrix.needsUpdate = true;
     if (particles.instanceColor) particles.instanceColor.needsUpdate = true;
+    particles.computeBoundingSphere();
   }
 
   rebuild(initialValues, initialPalette);
@@ -1364,6 +1461,7 @@ export function buildKerr(
         phase += delta * spd;
         streamsGroup.rotation.y += delta * (0.4 + spin * 0.9) * spd;
         ergoMesh.rotation.y += delta * 0.75 * spd;
+        metricGroup.rotation.y += delta * 0.18 * spin * spd;
       }
       updateParticles(v, p, phase);
     },
@@ -1531,7 +1629,7 @@ export function buildBhMerger(
   const group = new THREE.Group();
 
   const bh1 = new THREE.Mesh(
-    new THREE.SphereGeometry(0.32, 20, 18),
+    new THREE.SphereGeometry(0.32, 22, 18),
     new THREE.MeshStandardMaterial({
       color: 0x05070c,
       emissive: initialPalette.core,
@@ -1540,7 +1638,7 @@ export function buildBhMerger(
     })
   );
   const bh2 = new THREE.Mesh(
-    new THREE.SphereGeometry(0.26, 20, 18),
+    new THREE.SphereGeometry(0.26, 22, 18),
     new THREE.MeshStandardMaterial({
       color: 0x05070c,
       emissive: initialPalette.mid,
@@ -1552,7 +1650,57 @@ export function buildBhMerger(
   bh2.userData.wireOpacity = 0.9;
   const bh1Ring = createHaloSprite(initialPalette.core, 0.44, 0.25);
   const bh2Ring = createHaloSprite(initialPalette.mid, 0.36, 0.25);
-  group.add(bh1, bh2, bh1Ring, bh2Ring);
+
+  // Photon rings & Doppler-beamed accretion mini-disks around each black hole
+  const pRing1 = new THREE.Mesh(
+    new THREE.TorusGeometry(0.46, 0.018, 8, 40),
+    new THREE.MeshBasicMaterial({ color: initialPalette.core, transparent: true, opacity: 0.78 })
+  );
+  pRing1.rotation.x = Math.PI / 2;
+  const pRing2 = new THREE.Mesh(
+    new THREE.TorusGeometry(0.38, 0.015, 8, 40),
+    new THREE.MeshBasicMaterial({ color: initialPalette.mid, transparent: true, opacity: 0.78 })
+  );
+  pRing2.rotation.x = Math.PI / 2;
+
+  // Gravitational lensing Einstein arch over BH1
+  const lensPts: THREE.Vector3[] = [];
+  for (let i = 0; i <= 40; i++) {
+    const t = (i / 40) * Math.PI;
+    lensPts.push(new THREE.Vector3(Math.cos(t) * 0.56, Math.sin(t) * 0.5, -Math.sin(t) * 0.14));
+  }
+  const lensArch = new THREE.Mesh(
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(lensPts), 40, 0.014, 6, false),
+    new THREE.MeshBasicMaterial({
+      color: initialPalette.core,
+      transparent: true,
+      opacity: 0.62,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  group.add(bh1, bh2, bh1Ring, bh2Ring, pRing1, pRing2, lensArch);
+
+  // Dynamic quadrupole spacetime wave grid beneath the binary
+  const GRID_N = 32;
+  const gridGeo = new THREE.PlaneGeometry(7.0, 7.0, GRID_N, GRID_N);
+  gridGeo.rotateX(-Math.PI / 2);
+  gridGeo.setAttribute(
+    'color',
+    new THREE.BufferAttribute(new Float32Array(gridGeo.attributes.position.count * 3), 3)
+  );
+  const gridMesh = new THREE.Mesh(
+    gridGeo,
+    new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.28,
+    })
+  );
+  gridMesh.position.y = -0.85;
+  gridMesh.userData.hideInWireframe = true;
+  group.add(gridMesh);
 
   const spiralsGroup = new THREE.Group();
   group.add(spiralsGroup);
@@ -1586,8 +1734,8 @@ export function buildBhMerger(
   botFlash.position.y = -1.25;
   group.add(topFlash, botFlash);
 
-  // Accreted plasma particles spiraling inward
-  const DUST_N = 220;
+  // Accreted plasma particles spiraling inward with Doppler tint
+  const DUST_N = 260;
   const dust = new THREE.InstancedMesh(
     new THREE.SphereGeometry(0.035, 6, 5),
     new THREE.MeshBasicMaterial({ color: 0xffffff }),
@@ -1603,6 +1751,7 @@ export function buildBhMerger(
     y: (rand() - 0.5) * 0.16,
   }));
 
+  const _dopBlue = new THREE.Color(0xc4ecff);
   let phase = 0;
 
   function rebuildSpirals(v: Record<string, number>, pal: PaletteConfig): void {
@@ -1610,10 +1759,14 @@ export function buildBhMerger(
     const q = v.massRatio ?? 0.85;
     bh2.scale.setScalar(0.55 + q * 0.55);
     bh2Ring.scale.copy(bh2.scale);
+    pRing2.scale.copy(bh2.scale);
     (bh1.material as THREE.MeshStandardMaterial).emissive.set(pal.core);
     (bh2.material as THREE.MeshStandardMaterial).emissive.set(pal.mid);
     (bh1Ring.material as THREE.MeshBasicMaterial).color.set(pal.core);
     (bh2Ring.material as THREE.MeshBasicMaterial).color.set(pal.mid);
+    (pRing1.material as THREE.MeshBasicMaterial).color.set(pal.core);
+    (pRing2.material as THREE.MeshBasicMaterial).color.set(pal.mid);
+    (lensArch.material as THREE.MeshBasicMaterial).color.set(pal.core);
     flashJetMat.color.set(pal.core);
     ringWaves.forEach((r) => (r.material as THREE.MeshBasicMaterial).color.set(pal.core));
 
@@ -1644,6 +1797,7 @@ export function buildBhMerger(
   function updateMotion(v: Record<string, number>, pal: PaletteConfig, tPhase: number): void {
     const chirp = v.chirp ?? 1.0;
     const ring = v.ringdown ?? 0.8;
+    const q = v.massRatio ?? 0.85;
     const cycle = (tPhase * 0.25) % 1.25;
     if (cycle < 1.0) {
       const sep = 2.4 * Math.pow(1 - cycle, 0.75);
@@ -1652,21 +1806,32 @@ export function buildBhMerger(
       bh2.position.set(-Math.cos(ang) * sep * 0.5, 0, -Math.sin(ang) * sep * 0.5);
       bh1Ring.position.copy(bh1.position);
       bh2Ring.position.copy(bh2.position);
+      pRing1.position.copy(bh1.position);
+      pRing2.position.copy(bh2.position);
+      lensArch.position.copy(bh1.position);
       bh2.visible = true;
       bh2Ring.visible = true;
+      pRing2.visible = true;
       bh1.scale.setScalar(1);
       bh1Ring.scale.setScalar(1);
+      pRing1.scale.setScalar(1);
+      lensArch.scale.setScalar(1);
       ringWaves.forEach((rw) => (rw.visible = false));
       flashJetMat.opacity = 0;
     } else {
       const rt = (cycle - 1.0) / 0.25;
       bh1.position.set(0, 0, 0);
       bh1Ring.position.set(0, 0, 0);
+      pRing1.position.set(0, 0, 0);
+      lensArch.position.set(0, 0, 0);
       bh2.visible = false;
       bh2Ring.visible = false;
+      pRing2.visible = false;
       const wobble = 1 + 0.22 * ring * Math.exp(-rt * 3) * Math.sin(rt * 18);
       bh1.scale.set(wobble, 1 / Math.sqrt(wobble), wobble);
       bh1Ring.scale.copy(bh1.scale);
+      pRing1.scale.copy(bh1.scale);
+      lensArch.scale.copy(bh1.scale);
       flashJetMat.opacity = Math.max(0, (1 - rt) * 0.42);
 
       for (let i = 0; i < ringWaves.length; i++) {
@@ -1682,18 +1847,42 @@ export function buildBhMerger(
       }
     }
 
+    // Update curved quadrupole spacetime wave sheet
+    const gPos = gridGeo.attributes.position as THREE.BufferAttribute;
+    const gCol = gridGeo.attributes.color as THREE.BufferAttribute;
+    const waveFreq = 2.6 * chirp;
+    for (let i = 0; i < gPos.count; i++) {
+      const x = gPos.getX(i);
+      const z = gPos.getZ(i);
+      const r = Math.hypot(x, z);
+      const phi = Math.atan2(z, x);
+      const quad = Math.cos(2 * phi - r * waveFreq + tPhase * 4.2 * chirp) / (1 + r * 0.65);
+      const well = -0.95 / (0.65 + r * r);
+      const y = well + quad * 0.28 * (0.6 + 0.4 * q);
+      gPos.setY(i, y);
+      sampleGrad(THREE.MathUtils.clamp(0.5 + quad * 0.65, 0, 1), pal, _colOut);
+      gCol.setXYZ(i, _colOut.r, _colOut.g, _colOut.b);
+    }
+    gPos.needsUpdate = true;
+    gCol.needsUpdate = true;
+
     for (let i = 0; i < DUST_N; i++) {
       const d = dustSeeds[i];
       const ang = d.ang + tPhase * (1.8 / Math.pow(d.r, 1.3));
-      _dummy.position.set(Math.cos(ang) * d.r, d.y, Math.sin(ang) * d.r);
-      _dummy.scale.setScalar(1);
+      const px = Math.cos(ang) * d.r;
+      const pz = Math.sin(ang) * d.r;
+      const dop = THREE.MathUtils.clamp(-px / Math.max(0.6, d.r), -1, 1);
+      _dummy.position.set(px, d.y, pz);
+      _dummy.scale.setScalar(1 + dop * 0.24);
       _dummy.updateMatrix();
       dust.setMatrixAt(i, _dummy.matrix);
       sampleGrad(Math.min(1, d.r / 3.2), pal, _colOut);
+      if (dop > 0) _colOut.lerp(_dopBlue, dop * 0.4);
       dust.setColorAt(i, _colOut);
     }
     dust.instanceMatrix.needsUpdate = true;
     if (dust.instanceColor) dust.instanceColor.needsUpdate = true;
+    dust.computeBoundingSphere();
   }
 
   rebuildSpirals(initialValues, initialPalette);

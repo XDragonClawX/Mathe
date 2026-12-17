@@ -8,6 +8,7 @@ const SHORTCUTS: Array<[string, string]> = [
   ['R', 'Kamera zentrieren'],
   ['O', 'Modell drehen'],
   ['W', 'Drahtgitter'],
+  ['S', 'Schnitt-Ebene umschalten'],
   ['P', 'Partikel'],
   ['C', 'Callouts'],
   ['B', 'Glow'],

@@ -62,6 +62,18 @@ import {
   buildSpacetime,
   buildSupernova,
 } from './astroCosmosBuilders';
+import {
+  buildAxon,
+  buildBloch,
+  buildBravais,
+  buildBuckyball,
+  buildDoubleSlit,
+  buildMitosis,
+  buildOrbitals,
+  buildProtein,
+  buildQuasicrystal,
+  buildTunneling,
+} from './quantumBioCrystalBuilders';
 
 export interface PiStats {
   estimate: number;
@@ -142,6 +154,7 @@ function disposeObjectTree(group: THREE.Group): void {
 }
 
 const WIREFRAME_VERT = /* glsl */ `
+  #include <clipping_planes_pars_vertex>
   varying vec3 vWorldPos;
   varying float vCamDist;
   varying vec3 vTint;
@@ -161,19 +174,21 @@ const WIREFRAME_VERT = /* glsl */ `
     #ifdef USE_INSTANCING
       vec4 instPos = instanceMatrix * localPos;
       vec4 worldPos = modelMatrix * instPos;
-      vec4 mvPos = viewMatrix * worldPos;
+      vec4 mvPosition = viewMatrix * worldPos;
     #else
       vec4 worldPos = modelMatrix * localPos;
-      vec4 mvPos = viewMatrix * worldPos;
+      vec4 mvPosition = viewMatrix * worldPos;
     #endif
 
     vWorldPos = worldPos.xyz;
     vCamDist = length(cameraPosition - worldPos.xyz);
-    gl_Position = projectionMatrix * mvPos;
+    #include <clipping_planes_vertex>
+    gl_Position = projectionMatrix * mvPosition;
   }
 `;
 
 const WIREFRAME_FRAG = /* glsl */ `
+  #include <clipping_planes_pars_fragment>
   varying vec3 vWorldPos;
   varying float vCamDist;
   varying vec3 vTint;
@@ -189,6 +204,7 @@ const WIREFRAME_FRAG = /* glsl */ `
   const float INV_PHI = 0.61803398875;
 
   void main() {
+    #include <clipping_planes_fragment>
     // Multi-layered golden-ratio harmonic pulse traveling in 3D space
     float rad = length(vWorldPos);
     float angle = (abs(vWorldPos.x) + abs(vWorldPos.z) > 1e-4)
@@ -253,6 +269,7 @@ function createWireframeGlowMaterial(options: {
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     side: options.side,
+    clipping: true,
   });
 }
 
@@ -1569,6 +1586,55 @@ function buildRose(
   const ribbonMatPool: THREE.MeshPhysicalMaterial[] = [];
   let animTime = 0;
 
+  // Reusable curved stamen filament profile
+  const filCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(0.08, 0.24, 0),
+    new THREE.Vector3(0.22, 0.44, 0),
+    new THREE.Vector3(0.3, 0.52, 0),
+  ]);
+  const filamentGeo = new THREE.TubeGeometry(filCurve, 12, 0.014, 6, false);
+  const antherGeo = new THREE.CapsuleGeometry(0.032, 0.055, 6, 8);
+  antherGeo.rotateZ(Math.PI * 0.35);
+
+  const sepalShape = new THREE.Shape();
+  sepalShape.moveTo(0, 0);
+  sepalShape.bezierCurveTo(0.26, 0.14, 0.32, 0.62, 0, 1.05);
+  sepalShape.bezierCurveTo(-0.32, 0.62, -0.26, 0.14, 0, 0);
+  const sepalGeo = new THREE.ExtrudeGeometry(sepalShape, {
+    depth: 0.024,
+    bevelEnabled: true,
+    bevelThickness: 0.008,
+    bevelSize: 0.008,
+    bevelSegments: 2,
+    curveSegments: 10,
+  });
+  sepalGeo.rotateX(Math.PI * 0.56);
+
+  function evalCupPoint(
+    theta: number,
+    rFrac: number,
+    radiusBase: number,
+    tierY: number,
+    rotationOffset: number,
+    n: number,
+    layerFrac: number,
+    out: THREE.Vector3
+  ) {
+    const lobe = Math.abs(Math.cos((n * theta) / 2));
+    const rFull = radiusBase * (0.34 + 0.72 * Math.pow(lobe, 0.75 + layerFrac * 0.35));
+    const r = rFull * rFrac;
+    const cupY =
+      (tierY - 0.85) * (1 - rFrac) +
+      (tierY + Math.pow(rFull / 4.2, 1.8) * (1.25 + (1 - layerFrac) * 0.9) - 0.65) *
+        Math.pow(rFrac, 0.92);
+    out.set(
+      Math.cos(theta + rotationOffset) * r,
+      cupY,
+      Math.sin(theta + rotationOffset) * r
+    );
+  }
+
   function rebuild(values: Record<string, number>, palette: PaletteConfig) {
     // Clear previous layers safely
     disposeObjectTree(layerGroup);
@@ -1584,6 +1650,8 @@ function buildRose(
     const openness = values.openness;
 
     const samples = 240;
+    const pA = new THREE.Vector3();
+    const pB = new THREE.Vector3();
 
     for (let l = 0; l < layers; l++) {
       const frac = l / Math.max(1, layers - 1);
@@ -1614,15 +1682,17 @@ function buildRose(
       const lMat = new THREE.LineBasicMaterial({
         color: _colOut.clone(),
         transparent: true,
-        opacity: 0.78 - frac * 0.25,
+        opacity: 0.84 - frac * 0.24,
       });
       lineMatPool.push(lMat);
-      layerGroup.add(new THREE.Line(curveGeo, lMat));
+      const rimLine = new THREE.Line(curveGeo, lMat);
+      rimLine.userData.tier = l;
+      layerGroup.add(rimLine);
 
-      // Delicate translucent petal ribbon connecting inner ring to outer lobe
+      // Delicate translucent petal ribbon connecting inner ring to outer lobe with iridescent sheen
       const positions: number[] = [];
       const indices: number[] = [];
-      const innerScale = 0.26;
+      const innerScale = 0.24;
       for (let i = 0; i <= samples; i++) {
         const p = pts[i];
         positions.push(
@@ -1645,32 +1715,144 @@ function buildRose(
 
       const ribMat = new THREE.MeshPhysicalMaterial({
         color: _colOut.clone(),
-        roughness: 0.35,
-        metalness: 0.45,
+        roughness: 0.32,
+        metalness: 0.38,
+        clearcoat: 0.45,
+        clearcoatRoughness: 0.28,
+        iridescence: 0.22,
         transparent: true,
-        opacity: 0.16 + (1 - frac) * 0.14,
+        opacity: 0.2 + (1 - frac) * 0.16,
         side: THREE.DoubleSide,
         depthWrite: false,
       });
       ribbonMatPool.push(ribMat);
       const ribMesh = new THREE.Mesh(ribGeo, ribMat);
       ribMesh.userData.wireOpacity = 0.48 + (1 - frac) * 0.24;
+      ribMesh.userData.tier = l;
       layerGroup.add(ribMesh);
+
+      // Organic branching botanical veins radiating along every petal lobe
+      const veinPts: number[] = [];
+      const lobeCount = Math.max(2, n);
+      for (let k = 0; k < lobeCount; k++) {
+        const centerTheta = (k / lobeCount) * Math.PI * 2;
+        const veinSpan = (Math.PI / lobeCount) * 0.58;
+        const veinBranches = [-0.65, -0.32, 0, 0.32, 0.65];
+        for (const vb of veinBranches) {
+          const th0 = centerTheta + vb * veinSpan * 0.35;
+          const th1 = centerTheta + vb * veinSpan;
+          const segs = 5;
+          for (let s = 0; s < segs; s++) {
+            const rf0 = 0.26 + (s / segs) * 0.68;
+            const rf1 = 0.26 + ((s + 1) / segs) * 0.68;
+            const t0 = THREE.MathUtils.lerp(th0, th1, s / segs);
+            const t1 = THREE.MathUtils.lerp(th0, th1, (s + 1) / segs);
+            evalCupPoint(t0, rf0, radiusBase, tierY, rotationOffset, n, frac, pA);
+            evalCupPoint(t1, rf1, radiusBase, tierY, rotationOffset, n, frac, pB);
+            veinPts.push(pA.x, pA.y + 0.008, pA.z, pB.x, pB.y + 0.008, pB.z);
+          }
+        }
+      }
+      const veinGeo = new THREE.BufferGeometry();
+      veinGeo.setAttribute('position', new THREE.Float32BufferAttribute(veinPts, 3));
+      const veinCol = _colOut.clone().lerp(new THREE.Color(palette.core), 0.35);
+      const veinMat = new THREE.LineBasicMaterial({
+        color: veinCol,
+        transparent: true,
+        opacity: 0.42 - frac * 0.14,
+      });
+      lineMatPool.push(veinMat);
+      const veinLines = new THREE.LineSegments(veinGeo, veinMat);
+      veinLines.userData.tier = l;
+      layerGroup.add(veinLines);
     }
 
-    // Glowing golden stamen core
+    // Calyx sepals cradling the blossom underside
+    const sepalCount = Math.max(5, Math.min(9, n));
+    const sepalMat = new THREE.MeshStandardMaterial({
+      color: palette.outer,
+      emissive: palette.wire,
+      emissiveIntensity: 0.16,
+      roughness: 0.48,
+      metalness: 0.3,
+    });
+    const sepals = new THREE.InstancedMesh(sepalGeo, sepalMat, sepalCount);
+    sepals.frustumCulled = false;
+    sepals.userData.wireOpacity = 0.6;
+    for (let s = 0; s < sepalCount; s++) {
+      const ang = (s / sepalCount) * Math.PI * 2;
+      _dummy.position.set(Math.cos(ang) * 0.48, -1.68, Math.sin(ang) * 0.48);
+      _dummy.rotation.set(0, -ang + Math.PI / 2, 0);
+      _dummy.scale.set(1.0, 1.0, 0.9 + openness * 0.35);
+      _dummy.updateMatrix();
+      sepals.setMatrixAt(s, _dummy.matrix);
+    }
+    sepals.instanceMatrix.needsUpdate = true;
+    sepals.computeBoundingSphere();
+    layerGroup.add(sepals);
+
+    // Sculpted floral pistil & golden-angle ring of curved pollen stamens + anthers
     const coreGeo = new THREE.IcosahedronGeometry(0.32, 2);
-    const coreMat = new THREE.MeshStandardMaterial({
+    const coreMat = new THREE.MeshPhysicalMaterial({
       color: palette.core,
       emissive: palette.mid,
-      emissiveIntensity: 0.45,
-      roughness: 0.2,
-      metalness: 0.7,
+      emissiveIntensity: 0.48,
+      roughness: 0.22,
+      metalness: 0.62,
+      clearcoat: 0.7,
     });
     const coreMesh = new THREE.Mesh(coreGeo, coreMat);
-    coreMesh.position.y = 0.22;
-    coreMesh.userData.wireOpacity = 0.85;
+    coreMesh.position.y = 0.18;
+    coreMesh.userData.wireOpacity = 0.88;
     layerGroup.add(coreMesh);
+
+    const STAMEN_COUNT = Math.max(18, Math.min(34, n * 4));
+    const filMat = new THREE.MeshStandardMaterial({
+      color: palette.mid,
+      emissive: palette.mid,
+      emissiveIntensity: 0.22,
+      roughness: 0.38,
+      metalness: 0.45,
+    });
+    const antherMat = new THREE.MeshStandardMaterial({
+      color: palette.core,
+      emissive: palette.core,
+      emissiveIntensity: 0.65,
+      roughness: 0.2,
+      metalness: 0.6,
+    });
+    const filaments = new THREE.InstancedMesh(filamentGeo, filMat, STAMEN_COUNT);
+    const anthers = new THREE.InstancedMesh(antherGeo, antherMat, STAMEN_COUNT);
+    filaments.frustumCulled = false;
+    anthers.frustumCulled = false;
+    filaments.userData.wireOpacity = 0.75;
+    anthers.userData.wireOpacity = 0.95;
+
+    for (let s = 0; s < STAMEN_COUNT; s++) {
+      const ang = s * 2.39996323; // Golden angle
+      const ringScale = 0.7 + (s / STAMEN_COUNT) * 0.65;
+      const baseR = 0.2 + (s / STAMEN_COUNT) * 0.22;
+      _dummy.position.set(Math.cos(ang) * baseR, 0.08, Math.sin(ang) * baseR);
+      _dummy.rotation.set(0, -ang, 0);
+      _dummy.scale.setScalar(ringScale);
+      _dummy.updateMatrix();
+      filaments.setMatrixAt(s, _dummy.matrix);
+
+      // Tip of filament curve is at local (0.3, 0.52, 0) * ringScale rotated by -ang around Y
+      const tipX = Math.cos(ang) * (baseR + 0.3 * ringScale);
+      const tipY = 0.08 + 0.52 * ringScale;
+      const tipZ = Math.sin(ang) * (baseR + 0.3 * ringScale);
+      _dummy.position.set(tipX, tipY, tipZ);
+      _dummy.rotation.set(0, -ang, 0);
+      _dummy.scale.setScalar(0.85 + (s % 3) * 0.14);
+      _dummy.updateMatrix();
+      anthers.setMatrixAt(s, _dummy.matrix);
+    }
+    filaments.instanceMatrix.needsUpdate = true;
+    anthers.instanceMatrix.needsUpdate = true;
+    filaments.computeBoundingSphere();
+    anthers.computeBoundingSphere();
+    layerGroup.add(filaments, anthers);
   }
 
   rebuild(initialValues, initialPalette);
@@ -1687,14 +1869,19 @@ function buildRose(
       if (playing) {
         animTime += delta;
         group.rotation.y += delta * 0.16;
-        // Subtle breathing harmonic motion across layers
-        layerGroup.children.forEach((child, idx) => {
-          const tier = Math.floor(idx / 2);
-          child.position.y = Math.sin(animTime * 1.15 - tier * 0.42) * 0.08;
+        // Synchronized breathing harmonic motion across petal tiers
+        layerGroup.children.forEach((child) => {
+          const tier = child.userData.tier;
+          if (typeof tier === 'number') {
+            child.position.y = Math.sin(animTime * 1.15 - tier * 0.42) * 0.08;
+          }
         });
       }
     },
     dispose() {
+      filamentGeo.dispose();
+      antherGeo.dispose();
+      sepalGeo.dispose();
       disposeObjectTree(group);
     },
   };
@@ -2046,8 +2233,8 @@ function buildTorusKnot(
   const R_MAJOR = 2.45;
   const R_MINOR = 1.05;
 
-  // Delicate translucent reference torus cage revealing the embedding manifold
-  const cageGeo = new THREE.TorusGeometry(R_MAJOR, R_MINOR, 18, 54);
+  // Translucent reference torus manifold + equatorial/meridian calibration rings
+  const cageGeo = new THREE.TorusGeometry(R_MAJOR, R_MINOR, 24, 68);
   cageGeo.rotateX(Math.PI / 2);
   const cageMat = new THREE.MeshBasicMaterial({
     color: initialPalette.wire,
@@ -2060,19 +2247,67 @@ function buildTorusKnot(
   cageMesh.userData.hideInWireframe = true;
   group.add(cageMesh);
 
+  const majorSpineGeo = new THREE.TorusGeometry(R_MAJOR, 0.014, 6, 96);
+  majorSpineGeo.rotateX(Math.PI / 2);
+  const majorSpineMat = new THREE.MeshBasicMaterial({
+    color: initialPalette.wire,
+    transparent: true,
+    opacity: 0.34,
+  });
+  const majorSpine = new THREE.Mesh(majorSpineGeo, majorSpineMat);
+  group.add(majorSpine);
+
   let knotsGroup = new THREE.Group();
   group.add(knotsGroup);
 
-  const BEAD_COUNT = 16;
-  const beadGeo = new THREE.SphereGeometry(0.115, 14, 14);
-  const beadMat = new THREE.MeshBasicMaterial({ color: initialPalette.core });
+  // Traveling energy beads + glowing outer shells
+  const BEAD_COUNT = 18;
+  const beadGeo = new THREE.SphereGeometry(0.11, 14, 14);
+  const beadMat = new THREE.MeshStandardMaterial({
+    color: initialPalette.core,
+    emissive: initialPalette.core,
+    emissiveIntensity: 1.25,
+    roughness: 0.15,
+  });
   const beads = new THREE.InstancedMesh(beadGeo, beadMat, BEAD_COUNT);
   beads.frustumCulled = false;
   beads.userData.wireOpacity = 0.9;
   group.add(beads);
 
+  const beadHaloGeo = new THREE.TorusGeometry(0.17, 0.016, 8, 20);
+  const beadHaloMat = new THREE.MeshBasicMaterial({
+    color: initialPalette.mid,
+    transparent: true,
+    opacity: 0.72,
+  });
+  const beadHalos = new THREE.InstancedMesh(beadHaloGeo, beadHaloMat, BEAD_COUNT);
+  beadHalos.frustumCulled = false;
+  group.add(beadHalos);
+
+  // Cross-sectional Frenet-Serret gauge collars along the knot
+  const COLLAR_MAX = 42;
+  const collarGeo = new THREE.TorusGeometry(1.0, 0.14, 8, 18);
+  const collarMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    emissive: initialPalette.mid,
+    emissiveIntensity: 0.38,
+    roughness: 0.25,
+    metalness: 0.85,
+  });
+  const collars = new THREE.InstancedMesh(collarGeo, collarMat, COLLAR_MAX);
+  collars.frustumCulled = false;
+  collars.instanceColor = new THREE.InstancedBufferAttribute(
+    new Float32Array(COLLAR_MAX * 3),
+    3
+  );
+  collars.userData.wireOpacity = 0.82;
+  group.add(collars);
+
   let curves: THREE.CatmullRomCurve3[] = [];
   let phase = 0;
+  const _tan = new THREE.Vector3();
+  const _norm = new THREE.Vector3();
+  const _binorm = new THREE.Vector3();
 
   function rebuild(values: Record<string, number>, palette: PaletteConfig) {
     disposeObjectTree(knotsGroup);
@@ -2088,7 +2323,7 @@ function buildTorusKnot(
     const qSub = q / comp;
 
     curves = [];
-    const samples = Math.max(160, Math.min(360, 120 + (pSub + qSub) * 28));
+    const samples = Math.max(180, Math.min(400, 140 + (pSub + qSub) * 32));
 
     for (let c = 0; c < comp; c++) {
       const phaseShift = (c / comp) * Math.PI * 2;
@@ -2105,7 +2340,8 @@ function buildTorusKnot(
       const curve = new THREE.CatmullRomCurve3(pts, true, 'centripetal');
       curves.push(curve);
 
-      const tubeGeo = new THREE.TubeGeometry(curve, samples, tubeR, 14, true);
+      // Primary sculpted knot tube
+      const tubeGeo = new THREE.TubeGeometry(curve, samples, tubeR, 18, true);
       const pos = tubeGeo.attributes.position as THREE.BufferAttribute;
       const cols = new Float32Array(pos.count * 3);
       for (let i = 0; i < pos.count; i++) {
@@ -2121,33 +2357,121 @@ function buildTorusKnot(
 
       const tubeMat = new THREE.MeshPhysicalMaterial({
         vertexColors: true,
-        roughness: 0.24,
-        metalness: 0.74,
-        clearcoat: 0.8,
-        clearcoatRoughness: 0.16,
+        roughness: 0.2,
+        metalness: 0.78,
+        clearcoat: 0.9,
+        clearcoatRoughness: 0.14,
       });
       const tubeMesh = new THREE.Mesh(tubeGeo, tubeMat);
       tubeMesh.userData.wireOpacity = 0.84;
       knotsGroup.add(tubeMesh);
+
+      // Twin helical surface guide veins coiled smoothly around the knot tube
+      const frames = curve.computeFrenetFrames(samples, true);
+      const veinTurns = (pSub + qSub) * 3;
+      for (let vIdx = 0; vIdx < 2; vIdx++) {
+        const ribPts: THREE.Vector3[] = [];
+        const offsetAngle = vIdx * Math.PI;
+        for (let i = 0; i < samples; i++) {
+          const u = i / samples;
+          const pt = curve.getPointAt(u);
+          const angle = u * Math.PI * 2 * veinTurns + offsetAngle;
+          const nVec = frames.normals[i];
+          const bVec = frames.binormals[i];
+          const rad = tubeR * 1.14;
+          ribPts.push(
+            new THREE.Vector3(
+              pt.x + (nVec.x * Math.cos(angle) + bVec.x * Math.sin(angle)) * rad,
+              pt.y + (nVec.y * Math.cos(angle) + bVec.y * Math.sin(angle)) * rad,
+              pt.z + (nVec.z * Math.cos(angle) + bVec.z * Math.sin(angle)) * rad
+            )
+          );
+        }
+        const ribCurve = new THREE.CatmullRomCurve3(ribPts, true);
+        const ribGeo = new THREE.TubeGeometry(ribCurve, samples, tubeR * 0.16, 6, true);
+        const ribMat = new THREE.MeshStandardMaterial({
+          color: vIdx === 0 ? palette.core : palette.mid,
+          emissive: vIdx === 0 ? palette.core : palette.mid,
+          emissiveIntensity: 0.42,
+          roughness: 0.22,
+          metalness: 0.72,
+        });
+        const ribMesh = new THREE.Mesh(ribGeo, ribMat);
+        ribMesh.userData.wireOpacity = 0.72;
+        knotsGroup.add(ribMesh);
+      }
+    }
+
+    // Place Frenet-Serret collars evenly along the curves
+    const collarCount = Math.min(COLLAR_MAX, Math.max(12, (p + q) * 3));
+    collars.count = collarCount;
+    const zAxis = new THREE.Vector3(0, 0, 1);
+    for (let i = 0; i < collarCount; i++) {
+      const curve = curves[i % curves.length];
+      const u = i / collarCount;
+      curve.getPointAt(u, _vecA);
+      curve.getTangentAt(u, _tan).normalize();
+      _dummy.position.copy(_vecA);
+      _dummy.quaternion.setFromUnitVectors(zAxis, _tan);
+      _dummy.scale.setScalar(tubeR * 1.26);
+      _dummy.updateMatrix();
+      collars.setMatrixAt(i, _dummy.matrix);
+      sampleGradient((i / collarCount + 0.15) % 1, palette, _colOut);
+      collars.setColorAt(i, _colOut);
+    }
+    collars.instanceMatrix.needsUpdate = true;
+    if (collars.instanceColor) collars.instanceColor.needsUpdate = true;
+    collars.computeBoundingSphere();
+
+    // Meridian calibration rings around embedding torus
+    const meridianMat = new THREE.MeshBasicMaterial({
+      color: palette.wire,
+      transparent: true,
+      opacity: 0.22,
+    });
+    const meridians = 8;
+    for (let m = 0; m < meridians; m++) {
+      const ang = (m / meridians) * Math.PI * 2;
+      const mGeo = new THREE.TorusGeometry(R_MINOR, 0.011, 6, 36);
+      const mMesh = new THREE.Mesh(mGeo, meridianMat);
+      mMesh.position.set(Math.cos(ang) * R_MAJOR, 0, Math.sin(ang) * R_MAJOR);
+      mMesh.rotation.y = -ang;
+      mMesh.userData.hideInWireframe = true;
+      knotsGroup.add(mMesh);
     }
 
     cageMat.color.set(palette.wire);
+    majorSpineMat.color.set(palette.wire);
     beadMat.color.set(palette.core);
+    beadMat.emissive.set(palette.core);
+    beadHaloMat.color.set(palette.mid);
+    collarMat.emissive.set(palette.mid);
   }
 
   function updateBeads(t: number) {
     if (curves.length === 0) return;
+    const zAxis = _norm.set(0, 0, 1);
     for (let i = 0; i < BEAD_COUNT; i++) {
       const curve = curves[i % curves.length];
       const u = ((t * 0.12 + i / BEAD_COUNT) % 1 + 1) % 1;
       curve.getPointAt(u, _vecA);
+      curve.getTangentAt(u, _binorm).normalize();
       _dummy.position.copy(_vecA);
-      _dummy.scale.setScalar(0.75 + (i % 3) * 0.18);
+      _dummy.rotation.set(0, 0, 0);
+      const s = 0.78 + (i % 3) * 0.18;
+      _dummy.scale.setScalar(s);
       _dummy.updateMatrix();
       beads.setMatrixAt(i, _dummy.matrix);
+
+      _dummy.quaternion.setFromUnitVectors(zAxis, _binorm);
+      _dummy.scale.setScalar(s * 1.15);
+      _dummy.updateMatrix();
+      beadHalos.setMatrixAt(i, _dummy.matrix);
     }
     beads.instanceMatrix.needsUpdate = true;
+    beadHalos.instanceMatrix.needsUpdate = true;
     beads.computeBoundingSphere();
+    beadHalos.computeBoundingSphere();
   }
 
   rebuild(initialValues, initialPalette);
@@ -4344,5 +4668,25 @@ export function createPatternObject(
       return buildKelvinHelmholtz(values, palette);
     case 'cme':
       return buildCme(values, palette);
+    case 'orbitals':
+      return buildOrbitals(values, palette);
+    case 'doubleslit':
+      return buildDoubleSlit(values, palette);
+    case 'bloch':
+      return buildBloch(values, palette);
+    case 'tunneling':
+      return buildTunneling(values, palette);
+    case 'protein':
+      return buildProtein(values, palette);
+    case 'mitosis':
+      return buildMitosis(values, palette);
+    case 'axon':
+      return buildAxon(values, palette);
+    case 'bravais':
+      return buildBravais(values, palette);
+    case 'buckyball':
+      return buildBuckyball(values, palette);
+    case 'quasicrystal':
+      return buildQuasicrystal(values, palette);
   }
 }

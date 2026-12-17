@@ -1192,24 +1192,36 @@ export function buildPulsar(
 
   const spinAxis = new THREE.Line(
     new THREE.BufferGeometry().setFromPoints([
-      new THREE.Vector3(0, -2.75, 0),
-      new THREE.Vector3(0, 2.75, 0),
+      new THREE.Vector3(0, -2.95, 0),
+      new THREE.Vector3(0, 2.95, 0),
     ]),
     new THREE.LineBasicMaterial({ color: initialPalette.wire, transparent: true, opacity: 0.48 })
   );
-  // Light-cylinder equatorial boundary ring
+  // Light-cylinder equatorial boundary ring + pulsating pulsar-wind shock shell
   const lightCyl = new THREE.Mesh(
     new THREE.TorusGeometry(2.45, 0.014, 6, 84),
-    new THREE.MeshBasicMaterial({ color: initialPalette.wire, transparent: true, opacity: 0.3 })
+    new THREE.MeshBasicMaterial({ color: initialPalette.wire, transparent: true, opacity: 0.32 })
   );
   lightCyl.rotation.x = Math.PI / 2;
-  group.add(spinAxis, lightCyl);
+
+  const pwnShell = new THREE.Mesh(
+    new THREE.SphereGeometry(2.85, 28, 20),
+    new THREE.MeshBasicMaterial({
+      color: initialPalette.outer,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.14,
+      depthWrite: false,
+    })
+  );
+  pwnShell.userData.hideInWireframe = true;
+  group.add(spinAxis, lightCyl, pwnShell);
 
   const magPivot = new THREE.Group();
   group.add(magPivot);
 
   const star = new THREE.Mesh(
-    new THREE.SphereGeometry(0.44, 26, 20),
+    new THREE.SphereGeometry(0.44, 28, 22),
     new THREE.MeshStandardMaterial({
       color: initialPalette.core,
       emissive: initialPalette.core,
@@ -1233,24 +1245,61 @@ export function buildPulsar(
   const beamMatInner = new THREE.MeshBasicMaterial({
     color: initialPalette.core,
     transparent: true,
-    opacity: 0.56,
+    opacity: 0.58,
     side: THREE.DoubleSide,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
 
-  const northGeo = new THREE.ConeGeometry(1.0, 3.3, 24, 1, true);
-  northGeo.translate(0, -1.65, 0);
+  const northGeo = new THREE.ConeGeometry(1.0, 3.45, 24, 1, true);
+  northGeo.translate(0, -1.725, 0);
   northGeo.rotateX(Math.PI);
   const northBeam = new THREE.Mesh(northGeo, beamMatOuter);
   const northInner = new THREE.Mesh(northGeo, beamMatInner);
   northInner.scale.set(0.5, 1, 0.5);
 
-  const southGeo = new THREE.ConeGeometry(1.0, 3.3, 24, 1, true);
-  southGeo.translate(0, -1.65, 0);
+  const southGeo = new THREE.ConeGeometry(1.0, 3.45, 24, 1, true);
+  southGeo.translate(0, -1.725, 0);
   const southBeam = new THREE.Mesh(southGeo, beamMatOuter);
   const southInner = new THREE.Mesh(southGeo, beamMatInner);
   southInner.scale.set(0.5, 1, 0.5);
+
+  // Synchrotron beam shock rings pulsing outward along both polar cones
+  const SYNC_RINGS = 6;
+  const syncRingGeo = new THREE.TorusGeometry(0.45, 0.014, 8, 28);
+  syncRingGeo.rotateX(Math.PI / 2);
+  const syncRingMat = new THREE.MeshBasicMaterial({
+    color: initialPalette.core,
+    transparent: true,
+    opacity: 0.55,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const syncRings = new THREE.InstancedMesh(syncRingGeo, syncRingMat, SYNC_RINGS);
+  syncRings.frustumCulled = false;
+
+  // Helical synchrotron radiation ribbons inside both cones
+  const synchHelices: THREE.Line[] = [];
+  const synchHelixMat = new THREE.LineBasicMaterial({
+    color: initialPalette.core,
+    transparent: true,
+    opacity: 0.56,
+  });
+  for (let pole = -1; pole <= 1; pole += 2) {
+    for (let s = 0; s < 2; s++) {
+      const pts: THREE.Vector3[] = [];
+      for (let k = 0; k <= 40; k++) {
+        const u = k / 40;
+        const y = pole * (0.44 + u * 2.95);
+        const r = 0.08 + u * 0.44;
+        const ang = u * Math.PI * 6 + s * Math.PI;
+        pts.push(new THREE.Vector3(Math.cos(ang) * r, y, Math.sin(ang) * r));
+      }
+      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), synchHelixMat);
+      synchHelices.push(line);
+      magPivot.add(line);
+    }
+  }
 
   // Magnetic pole caps
   const capGeo = new THREE.TorusGeometry(0.18, 0.025, 8, 24);
@@ -1260,12 +1309,12 @@ export function buildPulsar(
   const capS = new THREE.Mesh(capGeo, new THREE.MeshBasicMaterial({ color: initialPalette.core }));
   capS.position.y = -0.41;
 
-  magPivot.add(northBeam, northInner, southBeam, southInner, capN, capS);
+  magPivot.add(northBeam, northInner, southBeam, southInner, syncRings, capN, capS);
 
-  // Magnetic dipole loops around neutron star
+  // Magnetic dipole loops + curved open Goldreich-Julian field lines beyond light cylinder
   const loops: THREE.Line[] = [];
-  for (let i = 0; i < 10; i++) {
-    const phi = (i / 10) * Math.PI * 2;
+  for (let i = 0; i < 12; i++) {
+    const phi = (i / 12) * Math.PI * 2;
     const pts: THREE.Vector3[] = [];
     for (let j = 0; j <= 44; j++) {
       const theta = 0.12 + (j / 44) * (Math.PI - 0.24);
@@ -1287,7 +1336,7 @@ export function buildPulsar(
   }
 
   // Spiral relativistic pulsar wind particles streaming radially
-  const WIND_N = 180;
+  const WIND_N = 220;
   const wind = new THREE.InstancedMesh(
     new THREE.SphereGeometry(0.032, 5, 5),
     new THREE.MeshBasicMaterial({ color: 0xffffff }),
@@ -1312,11 +1361,14 @@ export function buildPulsar(
 
     (spinAxis.material as THREE.LineBasicMaterial).color.set(pal.wire);
     (lightCyl.material as THREE.MeshBasicMaterial).color.set(pal.wire);
+    (pwnShell.material as THREE.MeshBasicMaterial).color.set(pal.outer);
     (star.material as THREE.MeshStandardMaterial).color.set(pal.core);
     (star.material as THREE.MeshStandardMaterial).emissive.set(pal.core);
     (starHalo.material as THREE.MeshBasicMaterial).color.set(pal.core);
     beamMatOuter.color.set(pal.mid);
     beamMatInner.color.set(pal.core);
+    syncRingMat.color.set(pal.core);
+    synchHelixMat.color.set(pal.core);
     (capN.material as THREE.MeshBasicMaterial).color.set(pal.core);
     (capS.material as THREE.MeshBasicMaterial).color.set(pal.core);
     loops.forEach((l) => (l.material as THREE.LineBasicMaterial).color.set(pal.mid));
@@ -1326,6 +1378,26 @@ export function buildPulsar(
     southBeam.scale.set(beamScale, 1, beamScale);
     northInner.scale.set(beamScale * 0.48, 1, beamScale * 0.48);
     southInner.scale.set(beamScale * 0.48, 1, beamScale * 0.48);
+    synchHelices.forEach((h) => h.scale.set(beamScale * 0.72, 1, beamScale * 0.72));
+
+    // Pulsating synchrotron shock rings shooting out of both poles
+    for (let i = 0; i < SYNC_RINGS; i++) {
+      const pole = i % 2 === 0 ? 1 : -1;
+      const u = ((Math.floor(i / 2) / 3) + tPhase * spin * 0.65) % 1;
+      const y = pole * (0.5 + u * 2.85);
+      const rScale = (0.28 + u * 1.65) * beamScale * 0.78;
+      _dummy.position.set(0, y, 0);
+      _dummy.rotation.set(0, 0, 0);
+      _dummy.scale.setScalar(rScale);
+      _dummy.updateMatrix();
+      syncRings.setMatrixAt(i, _dummy.matrix);
+    }
+    syncRings.instanceMatrix.needsUpdate = true;
+    syncRings.computeBoundingSphere();
+
+    // Pulsating PWN outer shock shell synchronized to beam rotation
+    const pulseWave = 0.96 + 0.06 * Math.sin(tPhase * spin * 4.8);
+    pwnShell.scale.setScalar(pulseWave);
 
     magPivot.rotation.set(0, tPhase * spin * 2.4, tiltRad);
 
@@ -1335,6 +1407,7 @@ export function buildPulsar(
       const r = 0.65 + prog * 2.75;
       const ang = w.phi - prog * 2.6 + tPhase * spin * 0.6;
       _dummy.position.set(Math.cos(ang) * r, w.y * (1 - prog * 0.4), Math.sin(ang) * r);
+      _dummy.rotation.set(0, 0, 0);
       _dummy.scale.setScalar(1.0 - prog * 0.55);
       _dummy.updateMatrix();
       wind.setMatrixAt(i, _dummy.matrix);
@@ -1343,6 +1416,7 @@ export function buildPulsar(
     }
     wind.instanceMatrix.needsUpdate = true;
     if (wind.instanceColor) wind.instanceColor.needsUpdate = true;
+    wind.computeBoundingSphere();
   }
 
   update(initialValues, initialPalette, 0);
@@ -1373,20 +1447,20 @@ export function buildSupernova(
   initialPalette: PaletteConfig
 ): ActivePatternObject {
   const group = new THREE.Group();
-  const MAX_FIL = 1000;
+  const MAX_FIL = 1200;
 
   const core = new THREE.Mesh(
-    new THREE.SphereGeometry(0.18, 18, 14),
+    new THREE.SphereGeometry(0.18, 20, 16),
     new THREE.MeshStandardMaterial({
       color: initialPalette.core,
       emissive: initialPalette.core,
-      emissiveIntensity: 1.6,
+      emissiveIntensity: 1.7,
     })
   );
-  const coreHalo = createHaloSprite(initialPalette.core, 0.38, 0.42);
+  const coreHalo = createHaloSprite(initialPalette.core, 0.42, 0.46);
   group.add(core, coreHalo);
 
-  // Outer forward Sedov shockwave + inner reverse-shock shell + SN1987A equatorial ring
+  // Outer forward Sedov shockwave + contact discontinuity + reverse-shock shell + SN1987A rings
   const shockShell = new THREE.Mesh(
     new THREE.IcosahedronGeometry(1.0, 3),
     new THREE.MeshBasicMaterial({
@@ -1396,7 +1470,22 @@ export function buildSupernova(
       opacity: 0.34,
     })
   );
-  shockShell.userData.wireOpacity = 0.42;
+  shockShell.userData.wireOpacity = 0.44;
+
+  const contactShell = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(0.82, 3),
+    new THREE.MeshPhysicalMaterial({
+      color: initialPalette.mid,
+      emissive: initialPalette.mid,
+      emissiveIntensity: 0.35,
+      transparent: true,
+      opacity: 0.14,
+      roughness: 0.35,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    })
+  );
+  contactShell.userData.hideInWireframe = true;
 
   const reverseShell = new THREE.Mesh(
     new THREE.IcosahedronGeometry(0.55, 2),
@@ -1404,19 +1493,50 @@ export function buildSupernova(
       color: initialPalette.mid,
       wireframe: true,
       transparent: true,
-      opacity: 0.25,
+      opacity: 0.28,
     })
   );
 
+  // Bipolar synchrotron radiation cones + pulsar-wind torus
+  const synchMat = new THREE.MeshBasicMaterial({
+    color: initialPalette.core,
+    transparent: true,
+    opacity: 0.26,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const synchConeGeo = new THREE.ConeGeometry(0.58, 2.75, 20, 1, true);
+  synchConeGeo.translate(0, -1.375, 0);
+  const synchNorth = new THREE.Mesh(synchConeGeo, synchMat);
+  synchNorth.rotation.x = Math.PI;
+  const synchSouth = new THREE.Mesh(synchConeGeo, synchMat);
+  const synchGroup = new THREE.Group();
+  synchGroup.add(synchNorth, synchSouth);
+  synchGroup.rotation.z = 0.45;
+  group.add(synchGroup);
+
   const eqRing = new THREE.Mesh(
-    new THREE.TorusGeometry(0.95, 0.018, 8, 72),
-    new THREE.MeshBasicMaterial({ color: initialPalette.core, transparent: true, opacity: 0.48 })
+    new THREE.TorusGeometry(0.95, 0.02, 8, 72),
+    new THREE.MeshBasicMaterial({ color: initialPalette.core, transparent: true, opacity: 0.52 })
   );
   eqRing.rotation.x = Math.PI / 2.6;
-  group.add(shockShell, reverseShell, eqRing);
+  const outerRingN = new THREE.Mesh(
+    new THREE.TorusGeometry(0.68, 0.012, 8, 56),
+    new THREE.MeshBasicMaterial({ color: initialPalette.mid, transparent: true, opacity: 0.36 })
+  );
+  outerRingN.position.y = 0.48;
+  outerRingN.rotation.x = Math.PI / 2.6;
+  const outerRingS = new THREE.Mesh(
+    new THREE.TorusGeometry(0.68, 0.012, 8, 56),
+    new THREE.MeshBasicMaterial({ color: initialPalette.mid, transparent: true, opacity: 0.36 })
+  );
+  outerRingS.position.y = -0.48;
+  outerRingS.rotation.x = Math.PI / 2.6;
+  group.add(shockShell, contactShell, reverseShell, eqRing, outerRingN, outerRingS);
 
   const ejecta = new THREE.InstancedMesh(
-    new THREE.SphereGeometry(0.045, 6, 5),
+    new THREE.SphereGeometry(0.042, 6, 5),
     new THREE.MeshBasicMaterial({ color: 0xffffff }),
     MAX_FIL
   );
@@ -1424,14 +1544,14 @@ export function buildSupernova(
   ejecta.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX_FIL * 3), 3);
   group.add(ejecta);
 
-  // Radial filament shock streaks
-  const STREAK_N = 90;
+  // Radial Rayleigh-Taylor filament shock streaks + Crab-like magnetic web
+  const STREAK_N = 120;
   const streakPos = new Float32Array(STREAK_N * 6);
   const streakGeo = new THREE.BufferGeometry();
   streakGeo.setAttribute('position', new THREE.BufferAttribute(streakPos, 3));
   const streaks = new THREE.LineSegments(
     streakGeo,
-    new THREE.LineBasicMaterial({ color: initialPalette.mid, transparent: true, opacity: 0.35 })
+    new THREE.LineBasicMaterial({ color: initialPalette.mid, transparent: true, opacity: 0.38 })
   );
   streaks.frustumCulled = false;
   group.add(streaks);
@@ -1444,8 +1564,8 @@ export function buildSupernova(
       dx: Math.sin(th) * Math.cos(ph),
       dy: Math.cos(th),
       dz: Math.sin(th) * Math.sin(ph),
-      rFrac: 0.5 + rand() * 0.5,
-      clump: 0.8 + 0.32 * Math.sin(th * 6) * Math.cos(ph * 5),
+      rFrac: 0.45 + rand() * 0.55,
+      clump: 0.78 + 0.34 * Math.sin(th * 6) * Math.cos(ph * 5),
     };
   });
 
@@ -1459,18 +1579,31 @@ export function buildSupernova(
     (core.material as THREE.MeshStandardMaterial).emissive.set(pal.core);
     (coreHalo.material as THREE.MeshBasicMaterial).color.set(pal.core);
     (shockShell.material as THREE.MeshBasicMaterial).color.set(pal.outer);
+    (contactShell.material as THREE.MeshPhysicalMaterial).color.set(pal.mid);
+    (contactShell.material as THREE.MeshPhysicalMaterial).emissive.set(pal.mid);
     (reverseShell.material as THREE.MeshBasicMaterial).color.set(pal.mid);
+    synchMat.color.set(pal.core);
     (eqRing.material as THREE.MeshBasicMaterial).color.set(pal.core);
+    (outerRingN.material as THREE.MeshBasicMaterial).color.set(pal.mid);
+    (outerRingS.material as THREE.MeshBasicMaterial).color.set(pal.mid);
     (streaks.material as THREE.LineBasicMaterial).color.set(pal.mid);
 
     const tCycle = 0.08 + ((tPhase * 0.25) % 1) * 2.4;
     const R = Math.min(3.35, 1.9 * Math.pow(energy, 0.2) * Math.pow(tCycle, 0.4));
+    const pulse = 1 + 0.045 * Math.sin(tPhase * 6.5);
 
-    shockShell.scale.setScalar(R);
+    shockShell.scale.setScalar(R * pulse);
     shockShell.rotation.y = tPhase * 0.2;
+    contactShell.scale.setScalar(R * (0.98 + 0.04 * Math.cos(tPhase * 5.2)));
+    contactShell.rotation.y = -tPhase * 0.14;
     reverseShell.scale.setScalar(R);
     reverseShell.rotation.y = -tPhase * 0.25;
     eqRing.scale.setScalar(Math.max(0.4, R * 0.72));
+    outerRingN.scale.setScalar(Math.max(0.35, R * 0.65));
+    outerRingS.scale.setScalar(Math.max(0.35, R * 0.65));
+    synchGroup.scale.setScalar(0.55 + R * 0.32);
+    synchGroup.rotation.y = tPhase * 0.65;
+    synchMat.opacity = 0.18 + 0.12 * Math.sin(tPhase * 4.5);
 
     const sp = streakGeo.attributes.position as THREE.BufferAttribute;
     ejecta.count = count;
@@ -1485,7 +1618,7 @@ export function buildSupernova(
       ejecta.setColorAt(i, _colOut);
 
       if (i < STREAK_N) {
-        const innerR = rad * 0.55;
+        const innerR = rad * 0.48;
         sp.setXYZ(i * 2, f.dx * innerR, f.dy * innerR, f.dz * innerR);
         sp.setXYZ(i * 2 + 1, f.dx * rad, f.dy * rad, f.dz * rad);
       }
@@ -1493,6 +1626,7 @@ export function buildSupernova(
     sp.needsUpdate = true;
     ejecta.instanceMatrix.needsUpdate = true;
     if (ejecta.instanceColor) ejecta.instanceColor.needsUpdate = true;
+    ejecta.computeBoundingSphere();
   }
 
   update(initialValues, initialPalette, phase);

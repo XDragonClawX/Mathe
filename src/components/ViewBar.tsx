@@ -12,6 +12,7 @@ import {
   Palette,
   Pause,
   Play,
+  Scissors,
   SlidersHorizontal,
   Sparkles,
   Sun,
@@ -24,6 +25,7 @@ import { PaletteConfig } from '../patterns/types';
 export const VIEW_MENU_TRIGGER_ID = 'phi-view-trigger';
 export const LOOK_MENU_TRIGGER_ID = 'phi-look-trigger';
 export const SHOW_MENU_TRIGGER_ID = 'phi-show-trigger';
+export const CLIP_MENU_TRIGGER_ID = 'phi-clip-trigger';
 
 interface ToolButtonProps {
   id?: string;
@@ -100,6 +102,8 @@ interface ViewBarProps {
   viewMenuOpen: boolean;
   lookMenuOpen: boolean;
   showMenuOpen: boolean;
+  clipEnabled: boolean;
+  clipMenuOpen: boolean;
   onTogglePlaying: () => void;
   onToggleSound: () => void;
   onToggleGlow: () => void;
@@ -114,6 +118,7 @@ interface ViewBarProps {
   onToggleViewMenu: () => void;
   onToggleLookMenu: () => void;
   onToggleShowMenu: () => void;
+  onToggleClipMenu: () => void;
   /** Reports the bar height so panels and overlays can keep clear of it */
   onHeightChange: (height: number) => void;
 }
@@ -190,6 +195,17 @@ export const ViewBar: React.FC<ViewBarProps> = (props) => {
           />
           <ToolButton label="Glow" icon={Sun} shortcut="B" palette={palette} pressed={props.glow} onClick={props.onToggleGlow} />
           <ToolButton label="Drahtgitter" icon={Box} shortcut="W" palette={palette} pressed={props.wireframe} onClick={props.onToggleWireframe} />
+          <ToolButton
+            id={CLIP_MENU_TRIGGER_ID}
+            label="Schnitt"
+            icon={Scissors}
+            hint="3D-Schnittebene konfigurieren (S zum Umschalten)"
+            shortcut="S"
+            palette={palette}
+            pressed={props.clipEnabled}
+            expanded={props.clipMenuOpen}
+            onClick={props.onToggleClipMenu}
+          />
           <ToolButton label="Partikel" icon={Sparkles} shortcut="P" palette={palette} pressed={props.particlesVisible} onClick={props.onToggleParticles} />
           <ToolButton label="Raster" icon={Grid3x3} hint="Raumraster" palette={palette} pressed={props.gridVisible} onClick={props.onToggleGrid} />
           {/* Callout boxes are only drawn from the md breakpoint up */}
