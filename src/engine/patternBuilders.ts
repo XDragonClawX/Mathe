@@ -102,8 +102,14 @@ function loadPack(pack: BuilderPackKey): Promise<void> {
       break;
   }
 
-  pendingPacks[pack] = loader;
-  return loader;
+  // Schlägt das Nachladen fehl (Netz, neue Version), den Versuch vergessen,
+  // damit ein späterer Aufruf es erneut probiert.
+  const tracked = loader.catch((err) => {
+    delete pendingPacks[pack];
+    throw err;
+  });
+  pendingPacks[pack] = tracked;
+  return tracked;
 }
 
 function buildFromPack(

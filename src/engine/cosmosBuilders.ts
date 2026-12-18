@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { PaletteConfig } from '../patterns/types';
 import type { ActivePatternObject } from './patternBuilders';
+import { disposeObjectTree } from './builderShared';
 
 const _dummy = new THREE.Object3D();
 const _vecA = new THREE.Vector3();
@@ -24,28 +25,7 @@ function sampleGrad(t: number, palette: PaletteConfig, target: THREE.Color): THR
   return target;
 }
 
-function disposeTree(group: THREE.Group): void {
-  const seenGeo = new Set<THREE.BufferGeometry>();
-  const seenMat = new Set<THREE.Material>();
-  const drop = (m: THREE.Material | undefined) => {
-    if (m && !seenMat.has(m)) {
-      seenMat.add(m);
-      m.dispose();
-    }
-  };
-  group.traverse((obj) => {
-    const o = obj as THREE.Mesh & THREE.Line & THREE.Points;
-    if (o.geometry && !seenGeo.has(o.geometry)) {
-      seenGeo.add(o.geometry);
-      o.geometry.dispose();
-    }
-    if (o.material) {
-      (Array.isArray(o.material) ? o.material : [o.material]).forEach(drop);
-    }
-    drop(obj.userData?.__solidMaterial as THREE.Material | undefined);
-    drop(obj.userData?.__wireMaterial as THREE.Material | undefined);
-  });
-}
+const disposeTree = disposeObjectTree;
 
 function applyTubeColors(
   geo: THREE.TubeGeometry,
@@ -1430,6 +1410,8 @@ export function buildCosmicFractal(
     nodes.instanceMatrix.needsUpdate = true;
     if (nodes.instanceColor) nodes.instanceColor.needsUpdate = true;
 
+    // Alten GPU-Puffer freigeben, bevor das Attribut ersetzt wird (sonst Leck je Reglerschritt)
+    linkGeo.dispose();
     linkGeo.setAttribute('position', new THREE.Float32BufferAttribute(lineVerts, 3));
   }
 
@@ -2427,7 +2409,10 @@ export function buildNBody(
     if (bodiesMesh.instanceColor) bodiesMesh.instanceColor.needsUpdate = true;
   }
 
-  resetBodies(Math.round(initialValues.bodies ?? 6), initialPalette);
+  resetBodies(
+    Math.max(3, Math.min(MAX_BODIES, Math.round(initialValues.bodies ?? 6) || 6)),
+    initialPalette
+  );
   for (let w = 0; w < 24; w++) {
     stepSimulation(0.02, initialValues.gravity ?? 1.15, (initialValues.softening ?? 0.45) ** 2);
     syncVisuals(initialPalette, true);
@@ -2454,6 +2439,10 @@ export function buildNBody(
       const dt = Math.min(0.03, delta * spd) / subSteps;
       for (let s = 0; s < subSteps; s++) {
         stepSimulation(dt, G, eps * eps);
+      }
+      // Numerisch entgleist (NaN/Unendlich)? Neu starten statt einzufrieren.
+      if (state.some((b) => !Number.isFinite(b.x + b.y + b.z + b.vx + b.vy + b.vz))) {
+        resetBodies(lastCount, p);
       }
       syncVisuals(p, true);
       group.rotation.y += delta * 0.1;

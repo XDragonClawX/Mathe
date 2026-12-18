@@ -1,4 +1,10 @@
-import { FOURIER_OVERTONE_KEYS, PatternDef, PatternId } from '../patterns/types';
+import {
+  FOURIER_OVERTONE_KEYS,
+  PATTERN_MAP,
+  PatternDef,
+  PatternId,
+  sanitizePatternValues,
+} from '../patterns/types';
 
 export interface ParamBookmark {
   id: string;
@@ -18,7 +24,25 @@ export function loadBookmarks(): BookmarkStore {
     if (!raw) return {};
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') return {};
-    return parsed as BookmarkStore;
+    // Gespeicherte Daten können aus älteren Versionen stammen oder beschädigt
+    // sein: unbekannte Modelle verwerfen, Werte prüfen.
+    const store: BookmarkStore = {};
+    for (const [pid, list] of Object.entries(parsed as Record<string, unknown>)) {
+      if (!(pid in PATTERN_MAP) || !Array.isArray(list)) continue;
+      const id = pid as PatternId;
+      store[id] = list
+        .filter(
+          (b): b is ParamBookmark =>
+            !!b && typeof b === 'object' && typeof (b as ParamBookmark).id === 'string'
+        )
+        .map((b) => ({
+          ...b,
+          patternId: id,
+          name: typeof b.name === 'string' ? b.name : 'Lesezeichen',
+          values: sanitizePatternValues(id, b.values),
+        }));
+    }
+    return store;
   } catch {
     return {};
   }

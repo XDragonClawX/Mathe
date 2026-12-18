@@ -24,6 +24,35 @@ export const PATTERN_MAP: Record<PatternId, PatternDef> = Object.fromEntries(
   PATTERNS.map((p) => [p.id, p])
 ) as Record<PatternId, PatternDef>;
 
+/**
+ * Macht Werte für ein Modell sicher, egal woher sie kommen (Link, Lesezeichen,
+ * Tour, Ziehen): Ungültige Zahlen werden durch den Standardwert ersetzt, alle
+ * Reglerwerte auf ihre Grenzen begrenzt und ganzzahlige Regler gerundet.
+ * Verhindert Endlosschleifen und NaN-Ketten in den Modellen.
+ */
+export function sanitizePatternValues(
+  id: PatternId,
+  values: Record<string, number> | null | undefined
+): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (values && typeof values === 'object') {
+    for (const [key, v] of Object.entries(values)) {
+      if (typeof v === 'number' && Number.isFinite(v)) out[key] = v;
+    }
+  }
+  const def = PATTERN_MAP[id];
+  if (!def) return out;
+  for (const p of def.params) {
+    let v = out[p.key] ?? p.defaultValue;
+    v = Math.max(p.min, Math.min(p.max, v));
+    if (p.step >= 1) {
+      v = Math.min(p.max, p.min + Math.round((v - p.min) / p.step) * p.step);
+    }
+    out[p.key] = v;
+  }
+  return out;
+}
+
 export function createDefaultValues(): AllPatternValues {
   const result = {} as AllPatternValues;
   for (const p of PATTERNS) {

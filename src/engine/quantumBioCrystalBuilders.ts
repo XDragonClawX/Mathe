@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { PaletteConfig } from '../patterns/types';
 import type { ActivePatternObject } from './patternBuilders';
+import { disposeObjectTree } from './builderShared';
 
 const _tmpVec = new THREE.Vector3();
 const _tmpDir = new THREE.Vector3();
@@ -19,34 +20,7 @@ function seededRand(seed: number): () => number {
   };
 }
 
-function disposeTree(group: THREE.Object3D): void {
-  const seenGeos = new Set<THREE.BufferGeometry>();
-  const seenMats = new Set<THREE.Material>();
-  group.traverse((obj) => {
-    const mesh = obj as THREE.Mesh;
-    if (mesh.geometry && !seenGeos.has(mesh.geometry)) {
-      seenGeos.add(mesh.geometry);
-      mesh.geometry.dispose();
-    }
-    const mat = mesh.material;
-    if (Array.isArray(mat)) {
-      for (const m of mat) {
-        if (m && !seenMats.has(m)) {
-          seenMats.add(m);
-          m.dispose();
-        }
-      }
-    } else if (mat && !seenMats.has(mat)) {
-      seenMats.add(mat);
-      mat.dispose();
-    }
-    const wireMat = obj.userData?.__wireMaterial as THREE.Material | undefined;
-    if (wireMat && !seenMats.has(wireMat)) {
-      seenMats.add(wireMat);
-      wireMat.dispose();
-    }
-  });
-}
+const disposeTree = disposeObjectTree;
 
 function sampleGrad(
   palette: PaletteConfig,

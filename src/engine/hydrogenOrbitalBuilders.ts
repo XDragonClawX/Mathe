@@ -431,6 +431,8 @@ function buildOrbitalSubshell(
     },
     dispose() {
       clearNodalGuides();
+      nodalPlaneMat.dispose();
+      nodalEdgeMat.dispose();
       disposeObjectTree(group);
     },
   };

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { PaletteConfig } from '../patterns/types';
 import type { ActivePatternObject } from './patternBuilders';
+import { disposeObjectTree } from './builderShared';
 
 // Local scratch helpers (avoids circular imports with patternBuilders.ts)
 const _dummy = new THREE.Object3D();
@@ -25,28 +26,7 @@ function sampleGrad(t: number, palette: PaletteConfig, target: THREE.Color): THR
   return target;
 }
 
-function disposeTree(group: THREE.Group): void {
-  const seenGeo = new Set<THREE.BufferGeometry>();
-  const seenMat = new Set<THREE.Material>();
-  const drop = (m: THREE.Material | undefined) => {
-    if (m && !seenMat.has(m)) {
-      seenMat.add(m);
-      m.dispose();
-    }
-  };
-  group.traverse((obj) => {
-    const o = obj as THREE.Mesh & THREE.Line & THREE.Points;
-    if (o.geometry && !seenGeo.has(o.geometry)) {
-      seenGeo.add(o.geometry);
-      o.geometry.dispose();
-    }
-    if (o.material) {
-      (Array.isArray(o.material) ? o.material : [o.material]).forEach(drop);
-    }
-    drop(obj.userData?.__solidMaterial as THREE.Material | undefined);
-    drop(obj.userData?.__wireMaterial as THREE.Material | undefined);
-  });
-}
+const disposeTree = disposeObjectTree;
 
 function applyTubeVertexColors(
   geo: THREE.TubeGeometry,
@@ -1066,6 +1046,14 @@ export function buildPendulum(
         const dt = (delta * speed * 1.15) / sub;
         for (let s = 0; s < sub; s++) {
           stepRK4(dt, L2, m2, g);
+        }
+        // Numerisch entgleist (NaN/Unendlich)? Zurück zur Startlage.
+        if (!Number.isFinite(th1 + th2 + w1 + w2)) {
+          th1 = Math.PI * 0.72;
+          th2 = Math.PI * 0.92;
+          w1 = 0;
+          w2 = 0;
+          trailPts.length = 0;
         }
       }
       refreshMeshes(palette, L2);

@@ -12,6 +12,7 @@ import {
   PaletteId,
   PATTERN_MAP,
   PatternId,
+  sanitizePatternValues,
 } from '../patterns/types';
 import type { Equation2DStats } from '../utils/equation2dStore';
 import {
@@ -81,6 +82,8 @@ export interface SceneCallbacks {
   onContextLost?: () => void;
   onContextRestored?: () => void;
   onWebGLUnavailable?: () => void;
+  /** Ein Modell konnte nicht geladen werden ('load') oder ist beim Zeichnen abgestürzt ('runtime'). */
+  onPatternError?: (id: PatternId, kind: 'load' | 'runtime') => void;
   onProjectAnchors?: (
     points: Array<{
       x: number;
@@ -191,6 +194,7 @@ export class MathSceneController {
   private tabHidden =
     typeof document !== 'undefined' && document.visibilityState === 'hidden';
   private mountToken = 0;
+  private tickErrorStreak = 0;
   private fpsAccumTime = 0;
   private fpsFrameCount = 0;
   private adaptiveDowngraded = false;
@@ -315,9 +319,7 @@ export class MathSceneController {
     }
 
     // Zero-dependency procedural studio environment reflections for metallic forms
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    pmrem.dispose();
+    this.buildEnvironment();
 
     // Balanced three-point warm/cool studio lighting rig
     const hemiLight = new THREE.HemisphereLight(0xaabbd1, 0x161922, 0.72);
@@ -541,9 +543,14 @@ export class MathSceneController {
       );
       if (res) {
         if (res.values) {
-          this.currentValues = { ...this.currentValues, ...res.values };
+          this.currentValues = sanitizePatternValues(this.currentPatternId, {
+            ...this.currentValues,
+            ...res.values,
+          });
         }
-        this.activePattern.updateGeometry(this.currentValues, this.currentPalette);
+        this.guardPattern('drag', (p) =>
+          p.updateGeometry(this.currentValues, this.currentPalette)
+        );
         if (res.readout !== undefined) {
           this.lastDragReadout = res.readout;
         }
@@ -747,6 +754,13 @@ export class MathSceneController {
       this.callbacks.onContextLost?.();
     };
     this.handleContextRestored = () => {
+      // Die Umgebungsspiegelung liegt nur auf der Grafikkarte und ist nach dem
+      // Verlust leer: neu erzeugen, sonst wirken Metallflächen schwarz.
+      try {
+        this.buildEnvironment();
+      } catch (err) {
+        console.error('[PhiRaum] Umgebungstextur nach Wiederherstellung fehlgeschlagen:', err);
+      }
       this.callbacks.onContextRestored?.();
       this.lastTime = performance.now();
       this.requestRender();
@@ -786,6 +800,23 @@ export class MathSceneController {
     this.tick();
   }
 
+  /** Erzeugt die Studio-Umgebung für Spiegelungen (auch nach Kontextverlust). */
+  private buildEnvironment(): void {
+    const old = this.scene.environment;
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    const room = new RoomEnvironment();
+    this.scene.environment = pmrem.fromScene(room, 0.04).texture;
+    room.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      mesh.geometry?.dispose();
+      const mat = mesh.material as THREE.Material | THREE.Material[] | undefined;
+      if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
+      else mat?.dispose();
+    });
+    pmrem.dispose();
+    old?.dispose();
+  }
+
   private installMountedPattern(pattern: ActivePatternObject): void {
     if (this.activePattern) {
       this.scene.remove(this.activePattern.group);
@@ -813,7 +844,7 @@ export class MathSceneController {
   private mountPattern(id: PatternId, values: Record<string, number>): void {
     const token = ++this.mountToken;
     this.currentPatternId = id;
-    this.currentValues = { ...values };
+    this.currentValues = sanitizePatternValues(id, values);
     this.userOverrode2DZoom = false;
     this.scene.fog = is2DPattern(id) ? null : this.defaultFog;
     this.stage.group.visible = this.gridVisibleFlag && !is2DPattern(id);
@@ -825,11 +856,17 @@ export class MathSceneController {
       }
     }
 
-    const syncPattern = createPatternObjectSyncIfReady(
-      id,
-      this.currentValues,
-      this.currentPalette
-    );
+    let syncPattern: ActivePatternObject | null = null;
+    try {
+      syncPattern = createPatternObjectSyncIfReady(
+        id,
+        this.currentValues,
+        this.currentPalette
+      );
+    } catch (err) {
+      this.handleMountFailure(id, err);
+      return;
+    }
     if (syncPattern) {
       this.installMountedPattern(syncPattern);
       this.requestRender();
@@ -846,14 +883,43 @@ export class MathSceneController {
           loaded.dispose();
           return;
         }
-        loaded.updatePalette(this.currentPalette, this.currentValues);
-        loaded.updateGeometry(this.currentValues, this.currentPalette);
+        try {
+          loaded.updatePalette(this.currentPalette, this.currentValues);
+          loaded.updateGeometry(this.currentValues, this.currentPalette);
+        } catch (err) {
+          try {
+            loaded.dispose();
+          } catch {
+            /* Modell war schon defekt */
+          }
+          this.handleMountFailure(id, err);
+          return;
+        }
         this.installMountedPattern(loaded);
         this.requestRender();
       })
-      .catch(() => {
-        // Transient chunk cancellation
+      .catch((err) => {
+        if (this.disposed || token !== this.mountToken) return;
+        console.error(`[PhiRaum] Modell "${id}" konnte nicht geladen werden:`, err);
+        this.callbacks.onPatternError?.(id, 'load');
       });
+  }
+
+  /** Aufbau eines Modells ist fehlgeschlagen: altes Modell entfernen, Hinweis melden. */
+  private handleMountFailure(id: PatternId, err: unknown): void {
+    console.error(`[PhiRaum] Modell "${id}" konnte nicht aufgebaut werden:`, err);
+    if (this.activePattern) {
+      const old = this.activePattern;
+      this.activePattern = null;
+      this.scene.remove(old.group);
+      try {
+        old.dispose();
+      } catch {
+        /* ignorieren */
+      }
+    }
+    this.callbacks.onPatternError?.(id, 'runtime');
+    this.requestRender();
   }
 
   public getBloomConfig(): BloomConfig {
@@ -893,8 +959,10 @@ export class MathSceneController {
   }
 
   public updateValues(values: Record<string, number>): void {
-    this.currentValues = { ...values };
-    this.activePattern?.updateGeometry(this.currentValues, this.currentPalette);
+    this.currentValues = sanitizePatternValues(this.currentPatternId, values);
+    this.guardPattern('updateGeometry', (p) =>
+      p.updateGeometry(this.currentValues, this.currentPalette)
+    );
     if (this.wireframe && this.activePattern) {
       applyWireframeToGroup(
         this.activePattern.group,
@@ -908,7 +976,9 @@ export class MathSceneController {
   }
 
   public refreshActiveGeometry(): void {
-    this.activePattern?.updateGeometry(this.currentValues, this.currentPalette);
+    this.guardPattern('updateGeometry', (p) =>
+      p.updateGeometry(this.currentValues, this.currentPalette)
+    );
     this.requestRender();
   }
 
@@ -950,7 +1020,9 @@ export class MathSceneController {
     this.clipGuideLineMat.color.set(this.currentPalette.accentHex);
     this.dragRingMat.color.set(this.currentPalette.accentHex);
     this.measureTool.updatePalette(this.currentPalette);
-    this.activePattern?.updatePalette(this.currentPalette, this.currentValues);
+    this.guardPattern('updatePalette', (p) =>
+      p.updatePalette(this.currentPalette, this.currentValues)
+    );
     if (this.wireframe && this.activePattern) {
       applyWireframeToGroup(
         this.activePattern.group,
@@ -1574,6 +1646,19 @@ export class MathSceneController {
    * The model is centered, whatever the view shift on screen.
    */
   public captureImage(longSide: number, transparent: boolean): HTMLCanvasElement {
+    // Schwache Geräte: 4K braucht ein Vielfaches des Grafikspeichers und kann
+    // die 3D-Ansicht kosten. Dort höchstens Full HD.
+    const safeSide = this.quality.tier === 'eco' ? Math.min(longSide, 1920) : longSide;
+    try {
+      return this.captureImageAt(safeSide, transparent);
+    } catch (err) {
+      if (safeSide <= 1920) throw err;
+      console.warn('[PhiRaum] Bild in voller Größe fehlgeschlagen, versuche Full HD:', err);
+      return this.captureImageAt(1920, transparent);
+    }
+  }
+
+  private captureImageAt(longSide: number, transparent: boolean): HTMLCanvasElement {
     const size = this.renderer.getSize(new THREE.Vector2());
     const screenRatio = this.renderer.getPixelRatio();
     const maxSide = Math.min(longSide, this.renderer.capabilities.maxTextureSize);
@@ -1596,6 +1681,9 @@ export class MathSceneController {
         this.scene.background = new THREE.Color(0x000000);
       }
       this.drawFrame();
+      if (this.renderer.getContext().isContextLost()) {
+        throw new Error('Grafik-Kontext beim Bildexport verloren');
+      }
 
       const source = this.renderer.domElement;
       const image = document.createElement('canvas');
@@ -1760,16 +1848,31 @@ export class MathSceneController {
         this.currentValues,
         activePlay
       );
-      this.activePattern?.updateFrame(
-        this.elapsed,
-        delta,
-        this.currentValues,
-        this.currentPalette,
-        activePlay
+      this.guardPattern('updateFrame', (p) =>
+        p.updateFrame(
+          this.elapsed,
+          delta,
+          this.currentValues,
+          this.currentPalette,
+          activePlay
+        )
       );
 
       // Continuous smooth zoom-out for endless 2D growth models
-      const desired2DView = this.activePattern?.getDesiredCameraView?.();
+      // Formeln wie exp(100*x) liefern sonst Entfernungen um 1e26 oder NaN:
+      // Kamerawunsch begrenzen, damit die Ansicht bedienbar bleibt.
+      const rawView = this.activePattern?.getDesiredCameraView?.();
+      const desired2DView =
+        rawView &&
+        Number.isFinite(rawView.distance) &&
+        rawView.target.every((v) => Number.isFinite(v))
+          ? {
+              distance: THREE.MathUtils.clamp(rawView.distance, 2.5, 400),
+              target: rawView.target.map((v) =>
+                THREE.MathUtils.clamp(v, -1000, 1000)
+              ) as [number, number, number],
+            }
+          : null;
       if (desired2DView) {
         const neededFar = Math.max(240, desired2DView.distance * 8);
         if (this.camera.far < neededFar) {
@@ -1907,10 +2010,62 @@ export class MathSceneController {
       if (needsAnotherFrame) {
         this.scheduleNextFrame();
       }
+      this.tickErrorStreak = 0;
+    } catch (err) {
+      // Ein Fehler darf die Bildschleife nicht anhalten. Wiederholt er sich,
+      // wird das aktive Modell entfernt; nach 5 Fehlern in Folge wird pausiert.
+      this.tickErrorStreak++;
+      console.error('[PhiRaum] Fehler im Bildaufbau:', err);
+      if (this.activePattern && this.tickErrorStreak >= 2) {
+        this.failActivePattern(err, 'render');
+      }
+      if (this.tickErrorStreak <= 5) {
+        this.renderRequested = true;
+        this.scheduleNextFrame();
+      }
     } finally {
       this.isTicking = false;
     }
   };
+
+  /** Führt einen Modell-Aufruf aus; wirft das Modell, wird es entfernt statt die App anzuhalten. */
+  private guardPattern(
+    where: string,
+    fn: (pattern: ActivePatternObject) => void
+  ): void {
+    const pattern = this.activePattern;
+    if (!pattern) return;
+    try {
+      fn(pattern);
+    } catch (err) {
+      if (this.activePattern === pattern) this.failActivePattern(err, where);
+    }
+  }
+
+  private failActivePattern(err: unknown, where: string): void {
+    console.error(
+      `[PhiRaum] Modell "${this.currentPatternId}" abgestürzt (${where}):`,
+      err
+    );
+    const failed = this.activePattern;
+    this.activePattern = null;
+    if (failed) {
+      this.scene.remove(failed.group);
+      try {
+        failed.dispose();
+      } catch (disposeErr) {
+        console.error('[PhiRaum] Aufräumen des Modells fehlgeschlagen:', disposeErr);
+      }
+    }
+    this.callbacks.onPatternError?.(this.currentPatternId, 'runtime');
+    this.requestRender();
+  }
+
+  /** Lädt das aktuelle Modell neu, z. B. nach einem Lade- oder Laufzeitfehler. */
+  public retryPattern(): void {
+    if (this.disposed) return;
+    this.mountPattern(this.currentPatternId, this.currentValues);
+  }
 
   public dispose(): void {
     this.disposed = true;

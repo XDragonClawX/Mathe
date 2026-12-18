@@ -153,7 +153,43 @@ type EvalNode = (x: number) => number;
 /**
  * Deterministic recursive-descent parser for mathematical expressions in x (no eval).
  */
+const MAX_FORMULA_LENGTH = 200;
+const MAX_FORMULA_NESTING = 32;
+
+/**
+ * Prüft Länge und Verschachtelung, bevor geparst wird: Sehr lange oder tief
+ * verschachtelte Formeln würden sonst den Aufrufstapel sprengen oder jedes
+ * Bild extrem verlangsamen.
+ */
 export function parseMathFormula(raw: string): ParseFormulaOutcome {
+  if (typeof raw !== 'string') {
+    return { ok: false, error: 'Bitte eine Formel eingeben' };
+  }
+  if (raw.length > MAX_FORMULA_LENGTH) {
+    return {
+      ok: false,
+      error: `Formel ist zu lang (höchstens ${MAX_FORMULA_LENGTH} Zeichen)`,
+    };
+  }
+  let depth = 0;
+  for (const ch of raw) {
+    if (ch === '(' || ch === '[' || ch === '{') {
+      depth++;
+      if (depth > MAX_FORMULA_NESTING) {
+        return { ok: false, error: 'Zu viele verschachtelte Klammern' };
+      }
+    } else if (ch === ')' || ch === ']' || ch === '}') {
+      depth = Math.max(0, depth - 1);
+    }
+  }
+  try {
+    return parseMathFormulaUnchecked(raw);
+  } catch {
+    return { ok: false, error: 'Formel ist zu komplex' };
+  }
+}
+
+function parseMathFormulaUnchecked(raw: string): ParseFormulaOutcome {
   const cleaned = preprocessExpression(raw);
   if (!cleaned) {
     return { ok: false, error: 'Bitte eine Formel eingeben' };

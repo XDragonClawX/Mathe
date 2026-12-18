@@ -12,9 +12,11 @@ import {
 } from './builderShared';
 
 function gcdInt(a: number, b: number): number {
+  // Ungültige Eingaben (NaN, Unendlich) würden die Schleife nie beenden
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return 1;
   let x = Math.abs(Math.round(a));
   let y = Math.abs(Math.round(b));
-  while (y !== 0) {
+  while (y > 0) {
     const t = y;
     y = x % y;
     x = t;

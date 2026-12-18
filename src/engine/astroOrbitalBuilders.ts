@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { PaletteConfig } from '../patterns/types';
 import type { ActivePatternObject } from './patternBuilders';
+import { disposeObjectTree } from './builderShared';
 
 const _dummy = new THREE.Object3D();
 const _vecA = new THREE.Vector3();
@@ -23,28 +24,7 @@ function sampleGrad(t: number, palette: PaletteConfig, target: THREE.Color): THR
   return target;
 }
 
-function disposeTree(group: THREE.Group): void {
-  const seenGeo = new Set<THREE.BufferGeometry>();
-  const seenMat = new Set<THREE.Material>();
-  const drop = (m: THREE.Material | undefined) => {
-    if (m && !seenMat.has(m)) {
-      seenMat.add(m);
-      m.dispose();
-    }
-  };
-  group.traverse((obj) => {
-    const o = obj as THREE.Mesh & THREE.Line & THREE.Points;
-    if (o.geometry && !seenGeo.has(o.geometry)) {
-      seenGeo.add(o.geometry);
-      o.geometry.dispose();
-    }
-    if (o.material) {
-      (Array.isArray(o.material) ? o.material : [o.material]).forEach(drop);
-    }
-    drop(obj.userData?.__solidMaterial as THREE.Material | undefined);
-    drop(obj.userData?.__wireMaterial as THREE.Material | undefined);
-  });
-}
+const disposeTree = disposeObjectTree;
 
 function applyTubeColors(
   geo: THREE.TubeGeometry,
@@ -321,6 +301,10 @@ export function buildThreeBody(
       const dt = Math.min(0.03, delta * (v.speed ?? 1.0)) / 4;
       const G = v.gravity ?? 1.0;
       for (let s = 0; s < 4; s++) step(dt, G);
+      // Numerisch entgleist (NaN/Unendlich)? Neu starten statt einzufrieren.
+      if (state.some((b) => !Number.isFinite(b.x + b.y + b.z + b.vx + b.vy + b.vz))) {
+        reset(v, p);
+      }
       sync(p, true);
       group.rotation.y += delta * 0.14;
       baryMarker.rotation.y += delta * 1.4;

@@ -89,7 +89,11 @@ export function sampleGradient(
   return target;
 }
 
-export function disposeObjectTree(group: THREE.Group): void {
+/**
+ * Gibt alle GPU-Ressourcen eines Modells frei: Geometrien, Materialien und
+ * die Instanzpuffer von InstancedMesh (die geometry.dispose() nicht erfasst).
+ */
+export function disposeObjectTree(group: THREE.Object3D): void {
   const seenGeo = new Set<THREE.BufferGeometry>();
   const seenMat = new Set<THREE.Material>();
   const disposeMat = (m: THREE.Material | undefined) => {
@@ -99,6 +103,9 @@ export function disposeObjectTree(group: THREE.Group): void {
     }
   };
   group.traverse((obj) => {
+    if ((obj as THREE.InstancedMesh).isInstancedMesh) {
+      (obj as THREE.InstancedMesh).dispose();
+    }
     const anyObj = obj as THREE.Mesh & THREE.Line & THREE.Points;
     if (anyObj.geometry && !seenGeo.has(anyObj.geometry)) {
       seenGeo.add(anyObj.geometry);

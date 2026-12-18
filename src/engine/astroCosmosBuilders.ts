@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { PaletteConfig } from '../patterns/types';
 import type { ActivePatternObject } from './patternBuilders';
+import { disposeObjectTree } from './builderShared';
 
 const _dummy = new THREE.Object3D();
 const _colA = new THREE.Color();
@@ -21,28 +22,7 @@ function sampleGrad(t: number, palette: PaletteConfig, target: THREE.Color): THR
   return target;
 }
 
-function disposeTree(group: THREE.Group): void {
-  const seenGeo = new Set<THREE.BufferGeometry>();
-  const matSet = new Set<THREE.Material>();
-  const drop = (m: THREE.Material | undefined) => {
-    if (m && !matSet.has(m)) {
-      matSet.add(m);
-      m.dispose();
-    }
-  };
-  group.traverse((obj) => {
-    const o = obj as THREE.Mesh & THREE.Line & THREE.Points;
-    if (o.geometry && !seenGeo.has(o.geometry)) {
-      seenGeo.add(o.geometry);
-      o.geometry.dispose();
-    }
-    if (o.material) {
-      (Array.isArray(o.material) ? o.material : [o.material]).forEach(drop);
-    }
-    drop(obj.userData?.__solidMaterial as THREE.Material | undefined);
-    drop(obj.userData?.__wireMaterial as THREE.Material | undefined);
-  });
-}
+const disposeTree = disposeObjectTree;
 
 function applyTubeColors(
   geo: THREE.TubeGeometry,
