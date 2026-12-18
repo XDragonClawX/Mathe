@@ -26,6 +26,8 @@ import {
   valuesMatchBookmark,
 } from '../utils/bookmarks';
 import { NumericParamControl } from './NumericParamControl';
+import { FibonacciExplainControls } from './FibonacciExplainControls';
+import type { SpiralMode } from '../patterns/phyllotaxis';
 import { SpiralControls, SpiralSettings } from './SpiralControls';
 import { supportsSpiralGuide } from '../patterns/categories';
 import { SonificationMode } from '../audio/AmbientSynth';
@@ -79,6 +81,10 @@ interface ValuesPanelProps {
   onReplayBloom: () => void;
   onToggleBloomLoop: () => void;
   onChangeBloomSpeed: (speed: number) => void;
+  spiralMode: SpiralMode;
+  onChangeSpiralMode: (mode: SpiralMode) => void;
+  stepActive: boolean;
+  onStartStep: () => void;
 }
 
 /** Every value of the active model: left column on desktop, sheet on phones. */
@@ -97,6 +103,10 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
   bloomProgress,
   bloomLoop,
   bloomSpeed,
+  spiralMode,
+  onChangeSpiralMode,
+  stepActive,
+  onStartStep,
   bookmarks,
   onSaveBookmark,
   onLoadBookmark,
@@ -366,6 +376,15 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
         {/* Fibonacci-Specific Bloom Phase & Speed Controls */}
         {activePattern.id === 'fibonacci' && (
           <div className="pt-2.5 border-t border-white/[0.08] space-y-2.5">
+            <FibonacciExplainControls
+              count={values.count ?? 520}
+              angle={values.angle ?? 137.5}
+              accentHex={palette.accentHex}
+              spiralMode={spiralMode}
+              onChangeSpiralMode={onChangeSpiralMode}
+              stepActive={stepActive}
+              onStartStep={onStartStep}
+            />
             <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"

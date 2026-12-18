@@ -45,6 +45,13 @@ export interface ActivePatternObject {
   setBloomLoop?: (loop: boolean) => void;
   setBloomSpeed?: (speed: number) => void;
   getBloomProgress?: () => number;
+  /** Faktor für die Glow-Stärke, den das Modell gerade wünscht (1 = unverändert) */
+  getBloomScale?: () => number;
+  /** Fibonacci: Samen nach Spiralarm einfärben (0 = aus) */
+  setSpiralMode?: (mode: 0 | 1 | 2) => void;
+  /** Fibonacci: Erklärmodus „Samen für Samen“ */
+  setStepExplain?: (active: boolean) => void;
+  getStepExplain?: () => { seed: number; count: number; done: boolean } | null;
   getPiStats?: () => PiStats;
   resetPi?: () => void;
   getDesiredCameraView?: () => DesiredCameraView | null;

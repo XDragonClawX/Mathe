@@ -11,6 +11,19 @@ import {
   disposeObjectTree,
   sampleGradient,
 } from './builderShared';
+import { LabelPool } from './labelSprites';
+import {
+  SpiralMode,
+  spiralFamilies,
+  stepSeedsAt,
+} from '../patterns/phyllotaxis';
+
+export interface StepExplainState {
+  /** Nummer des Samens, der gerade gesetzt wird (ab 1) */
+  seed: number;
+  count: number;
+  done: boolean;
+}
 
 export function buildFibonacci(
   initialValues: Record<string, number>,
@@ -32,9 +45,9 @@ export function buildFibonacci(
   const seedGeo = new THREE.LatheGeometry(profile, 16);
   const seedMat = new THREE.MeshPhysicalMaterial({
     color: 0xffffff,
-    roughness: 0.26,
-    metalness: 0.72,
-    clearcoat: 0.5,
+    roughness: 0.38,
+    metalness: 0.42,
+    clearcoat: 0.32,
   });
 
   const seeds = new THREE.InstancedMesh(seedGeo, seedMat, MAX_COUNT);
@@ -53,7 +66,7 @@ export function buildFibonacci(
     roughness: 0.2,
     metalness: 0.5,
     emissive: new THREE.Color(initialPalette.core),
-    emissiveIntensity: 0.45,
+    emissiveIntensity: 0.22,
   });
   const florets = new THREE.InstancedMesh(floretGeo, floretMat, MAX_COUNT);
   florets.frustumCulled = false;
@@ -156,6 +169,49 @@ export function buildFibonacci(
   rimMesh.userData.wireOpacity = 0.55;
   group.add(rimMesh);
 
+  // Erklärmodus: Setzarm, vorheriger Arm und Winkelbogen
+  const ARC_SEGS = 40;
+  const makeGuide = (points: number, opacity: number) => {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute(
+      'position',
+      new THREE.BufferAttribute(new Float32Array(points * 3), 3)
+    );
+    const mat = new THREE.LineBasicMaterial({
+      color: initialPalette.core,
+      transparent: true,
+      opacity,
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    const line = new THREE.Line(geo, mat);
+    line.renderOrder = 15;
+    line.visible = false;
+    line.userData.hideInWireframe = true;
+    group.add(line);
+    return line;
+  };
+  const armLine = makeGuide(2, 0.95);
+  const prevArmLine = makeGuide(2, 0.4);
+  const arcLine = makeGuide(ARC_SEGS + 1, 0.9);
+  const labels = new LabelPool(110);
+  group.add(labels.group);
+
+  const setLine = (
+    line: THREE.Line,
+    pts: Array<[number, number, number]>,
+    opacity: number
+  ) => {
+    const attr = line.geometry.getAttribute('position') as THREE.BufferAttribute;
+    pts.forEach((p, i) => attr.setXYZ(i, p[0], p[1], p[2]));
+    attr.needsUpdate = true;
+    line.geometry.setDrawRange(0, pts.length);
+    line.geometry.computeBoundingSphere();
+    (line.material as THREE.LineBasicMaterial).opacity = opacity;
+    line.visible = opacity > 0.01;
+  };
+
   // Pre-allocated seed coordinates for parastichy connection lookups
   const seedPosX = new Float32Array(MAX_COUNT);
   const seedPosY = new Float32Array(MAX_COUNT);
@@ -169,6 +225,17 @@ export function buildFibonacci(
   let bloomLoop = false;
   let loopHoldTimer = 0;
   const BLOOM_DURATION = 5.4;
+
+  let spiralMode: SpiralMode = 0;
+  let stepActive = false;
+  let stepTime = 0;
+  let stepShown = 0;
+  let zoom = 1;
+  // Der Glow überstrahlt sonst Farben und Zahlen
+  let bloomScale = 0.6;
+  let lastCount = Math.round(initialValues.count ?? 520);
+  const armRank = new Int16Array(160);
+  const armOrder: number[] = [];
 
   function easeOutBackSoft(x: number): number {
     const c1 = 0.95;
@@ -196,6 +263,22 @@ export function buildFibonacci(
 
     seeds.count = count;
     florets.count = count;
+    lastCount = count;
+    group.scale.setScalar(zoom);
+    labels.setColor(palette.core);
+    labels.begin();
+
+    const stepping = stepActive && stepShown < count;
+    rimMesh.visible = !stepping;
+    receptacle.visible = !stepping;
+    if (stepping) {
+      applyStepLayout(count, angleRad, dome, scaleNorm, palette);
+      labels.end();
+      return;
+    }
+    armLine.visible = false;
+    prevArmLine.visible = false;
+    arcLine.visible = false;
 
     const rimScale = 0.18 + 0.82 * easeOutCubic(Math.min(1, bp * 1.15));
     rimMesh.scale.setScalar(rimScale);
@@ -275,6 +358,10 @@ export function buildFibonacci(
       sampleGradient(Math.max(0, colorPos - 0.18), palette, _colOut);
       florets.setColorAt(i, _colOut);
     }
+    const families = spiralFamilies(count, values.angle);
+    const highlight = spiralMode > 0 ? families[spiralMode - 1].step : 0;
+    if (highlight > 0) colorArms(count, angleRad, highlight, scaleNorm, palette);
+
     seeds.instanceMatrix.needsUpdate = true;
     if (seeds.instanceColor) seeds.instanceColor.needsUpdate = true;
     seeds.computeBoundingSphere();
@@ -283,20 +370,27 @@ export function buildFibonacci(
     if (florets.instanceColor) florets.instanceColor.needsUpdate = true;
     florets.computeBoundingSphere();
 
-    // Update 13- and 21-parastichy Fibonacci spiral families connecting adjacent spiral seeds
+    // Die beiden am Rand sichtbaren Spiralfamilien (z. B. 21 und 34 Arme).
+    // Im Spiralmodus nur die gewählte, in den Farben ihrer Arme.
+    const stepA = highlight || families[0].step;
+    const stepB = highlight ? 0 : families[1].step;
+    paraMat.opacity = highlight ? 0.85 : 0.42;
     let segIdx = 0;
     _colA.set(palette.core);
     _colB.set(palette.outer);
     for (let i = 0; i < count && segIdx + 2 < MAX_PARA_SEGS; i++) {
       if (seedLife[i] < 0.25) continue;
-      if (i + 13 < count && seedLife[i + 13] > 0.25) {
+      if (highlight) {
+        armColor(armRank[i % highlight], palette, _colA);
+      }
+      if (i + stepA < count && seedLife[i + stepA] > 0.25) {
         const p = segIdx * 6;
         paraBuffer[p] = seedPosX[i];
         paraBuffer[p + 1] = seedPosY[i] - 0.06;
         paraBuffer[p + 2] = seedPosZ[i];
-        paraBuffer[p + 3] = seedPosX[i + 13];
-        paraBuffer[p + 4] = seedPosY[i + 13] - 0.06;
-        paraBuffer[p + 5] = seedPosZ[i + 13];
+        paraBuffer[p + 3] = seedPosX[i + stepA];
+        paraBuffer[p + 4] = seedPosY[i + stepA] - 0.06;
+        paraBuffer[p + 5] = seedPosZ[i + stepA];
         paraColors[p] = _colA.r;
         paraColors[p + 1] = _colA.g;
         paraColors[p + 2] = _colA.b;
@@ -305,14 +399,14 @@ export function buildFibonacci(
         paraColors[p + 5] = _colA.b;
         segIdx++;
       }
-      if (i + 21 < count && seedLife[i + 21] > 0.25) {
+      if (stepB && i + stepB < count && seedLife[i + stepB] > 0.25) {
         const p = segIdx * 6;
         paraBuffer[p] = seedPosX[i];
         paraBuffer[p + 1] = seedPosY[i] - 0.08;
         paraBuffer[p + 2] = seedPosZ[i];
-        paraBuffer[p + 3] = seedPosX[i + 21];
-        paraBuffer[p + 4] = seedPosY[i + 21] - 0.08;
-        paraBuffer[p + 5] = seedPosZ[i + 21];
+        paraBuffer[p + 3] = seedPosX[i + stepB];
+        paraBuffer[p + 4] = seedPosY[i + stepB] - 0.08;
+        paraBuffer[p + 5] = seedPosZ[i + stepB];
         paraColors[p] = _colB.r;
         paraColors[p + 1] = _colB.g;
         paraColors[p + 2] = _colB.b;
@@ -361,6 +455,173 @@ export function buildFibonacci(
     rimMesh.position.y = outerY - 0.15;
     floretMat.emissive.set(palette.core);
     recMat.color.set(palette.outer);
+    labels.end();
+  }
+
+  /** Farbe eines Spiralarms: abwechselnd hell und dunkel, Arm 1 leuchtet */
+  function armColor(rank: number, palette: PaletteConfig, target: THREE.Color) {
+    if (rank === 0) return target.set(palette.wire).lerp(_colOut.set('#ffffff'), 0.35);
+    return rank % 2 === 0 ? target.set(palette.core) : target.set(palette.outer);
+  }
+
+  /**
+   * Samen nach Spiralarm einfärben (Arm = Samennummer modulo `step`) und die
+   * Arme am Rand der Reihe nach rund um die Blume nummerieren.
+   */
+  function colorArms(
+    count: number,
+    angleRad: number,
+    step: number,
+    scaleNorm: number,
+    palette: PaletteConfig
+  ) {
+    armOrder.length = 0;
+    for (let j = 0; j < step; j++) armOrder.push(j);
+    const outerIndex = (j: number) => j + step * Math.floor((count - 1 - j) / step);
+    const angleOf = (j: number) => {
+      const a = (outerIndex(j) * angleRad) % (Math.PI * 2);
+      return a < 0 ? a + Math.PI * 2 : a;
+    };
+    armOrder.sort((a, b) => angleOf(a) - angleOf(b));
+    armOrder.forEach((j, rank) => {
+      armRank[j] = rank;
+    });
+
+    for (let i = 0; i < count; i++) {
+      if (seedLife[i] <= 0) continue;
+      armColor(armRank[i % step], palette, _colOut);
+      seeds.setColorAt(i, _colOut);
+      _colOut.multiplyScalar(0.7);
+      florets.setColorAt(i, _colOut);
+    }
+
+    // Zahlen erst, wenn die Blume ausgewachsen ist
+    for (let rank = 0; rank < armOrder.length; rank++) {
+      const i = outerIndex(armOrder[rank]);
+      if (seedLife[i] < 0.6) continue;
+      const theta = i * angleRad;
+      const r = scaleNorm * Math.sqrt(i + 0.5) + 0.5;
+      labels.place(
+        String(rank + 1),
+        Math.cos(theta) * r,
+        seedPosY[i] + 0.12,
+        Math.sin(theta) * r,
+        0.34,
+        Math.min(1, (seedLife[i] - 0.6) / 0.3)
+      );
+    }
+  }
+
+  /**
+   * Erklärmodus: Samen erscheinen einzeln. Ein Arm dreht sich jeweils um den
+   * Winkel weiter, dann wird der nächste Samen gesetzt. Das Modell zoomt mit,
+   * damit die ersten Samen groß zu sehen sind.
+   */
+  function applyStepLayout(
+    count: number,
+    angleRad: number,
+    dome: number,
+    scaleNorm: number,
+    palette: PaletteConfig
+  ) {
+    const n = Math.min(stepShown, count);
+    const k = Math.min(count - 1, Math.floor(n));
+    const frac = n - Math.floor(n);
+    const sweep = easeOutCubic(Math.min(1, frac * 1.7));
+    const pop = Math.max(0, Math.min(1, (frac - 0.45) / 0.45));
+    const centerY = dome * 1.25;
+    const labelFade = Math.max(0, Math.min(1, 1 - (n - 21) / 13));
+    const guideFade = Math.max(0, Math.min(1, 1 - (n - 30) / 14));
+    const inv = 1 / zoom;
+
+    for (let i = 0; i < count; i++) {
+      const visible = i < k || (i === k && pop > 0);
+      if (!visible) {
+        seedLife[i] = 0;
+        _dummy.position.set(0, centerY, 0);
+        _dummy.scale.setScalar(0.0001);
+        _dummy.updateMatrix();
+        seeds.setMatrixAt(i, _dummy.matrix);
+        florets.setMatrixAt(i, _dummy.matrix);
+        continue;
+      }
+      seedLife[i] = 1;
+      const frac = i / count;
+      const r = scaleNorm * Math.sqrt(i + 0.5);
+      const theta = i * angleRad;
+      const y = dome * (1.25 - frac * frac * 1.9);
+      const x = Math.cos(theta) * r;
+      const z = Math.sin(theta) * r;
+      seedPosX[i] = x;
+      seedPosY[i] = y;
+      seedPosZ[i] = z;
+
+      const slope = -dome * 3.8 * frac * 0.18;
+      _vecA.set(Math.cos(theta) * slope, 1, Math.sin(theta) * slope).normalize();
+      _dummy.position.set(x, y, z);
+      _dummy.quaternion.setFromUnitVectors(_up, _vecA);
+      const size = (0.58 + frac * 0.68) * (i === k ? easeOutBackSoft(pop) : 1);
+      _dummy.scale.set(size * 0.95, size * 1.08, size * 0.95);
+      _dummy.updateMatrix();
+      seeds.setMatrixAt(i, _dummy.matrix);
+      _dummy.position.set(x + _vecA.x * 0.21 * size, y + _vecA.y * 0.21 * size, z + _vecA.z * 0.21 * size);
+      _dummy.scale.setScalar(size * (0.65 + 0.45 * (1 - frac)));
+      _dummy.updateMatrix();
+      florets.setMatrixAt(i, _dummy.matrix);
+
+      if (i === k) {
+        _colOut.set(palette.wire).lerp(_colA.set('#ffffff'), 0.4);
+      } else {
+        sampleGradient(Math.min(1, frac * 1.05), palette, _colOut);
+      }
+      seeds.setColorAt(i, _colOut);
+      sampleGradient(Math.max(0, frac - 0.18), palette, _colOut);
+      florets.setColorAt(i, _colOut);
+
+      if (i <= k && labelFade > 0 && i < 34) {
+        labels.place(String(i + 1), x, y + 0.28 * inv + 0.1, z, 0.3 * inv, labelFade * (i === k ? pop : 1));
+      }
+    }
+    seeds.instanceMatrix.needsUpdate = true;
+    if (seeds.instanceColor) seeds.instanceColor.needsUpdate = true;
+    seeds.computeBoundingSphere();
+    florets.instanceMatrix.needsUpdate = true;
+    if (florets.instanceColor) florets.instanceColor.needsUpdate = true;
+    florets.computeBoundingSphere();
+
+    petals.count = 0;
+    paraGeo.setDrawRange(0, 0);
+
+    // Setzarm dreht vom vorigen Samen um den Winkel weiter
+    const rK = scaleNorm * Math.sqrt(k + 0.5);
+    const prevTheta = (k - 1) * angleRad;
+    const armTheta = k === 0 ? 0 : prevTheta + angleRad * sweep;
+    const armLen = Math.max(rK * 1.18, 0.7 * inv);
+    const gy = centerY + 0.05;
+    (armLine.material as THREE.LineBasicMaterial).color.set(palette.wire);
+    setLine(armLine, [[0, gy, 0], [Math.cos(armTheta) * armLen, gy, Math.sin(armTheta) * armLen]], 0.95 * guideFade);
+    (arcLine.material as THREE.LineBasicMaterial).color.set(palette.core);
+    (prevArmLine.material as THREE.LineBasicMaterial).color.set(palette.core);
+    if (k === 0) {
+      prevArmLine.visible = false;
+      arcLine.visible = false;
+      return;
+    }
+    setLine(prevArmLine, [[0, gy, 0], [Math.cos(prevTheta) * armLen, gy, Math.sin(prevTheta) * armLen]], 0.42 * guideFade);
+
+    const arcR = Math.max(armLen * 0.5, 0.45 * inv);
+    const arcPts: Array<[number, number, number]> = [];
+    for (let s = 0; s <= ARC_SEGS; s++) {
+      const a = prevTheta + (angleRad * sweep * s) / ARC_SEGS;
+      arcPts.push([Math.cos(a) * arcR, gy, Math.sin(a) * arcR]);
+    }
+    setLine(arcLine, arcPts, 0.9 * guideFade);
+    if (sweep > 0.15) {
+      const mid = prevTheta + (angleRad * sweep) / 2;
+      const deg = (THREE.MathUtils.radToDeg(angleRad * sweep)).toFixed(1).replace('.', ',');
+      const lr = arcR + 0.34 * inv;
+      labels.place(`${deg}°`, Math.cos(mid) * lr, gy + 0.05, Math.sin(mid) * lr, 0.3 * inv, guideFade);
+    }
   }
 
   let lastValues = initialValues;
@@ -384,7 +645,23 @@ export function buildFibonacci(
     updateFrame(_elapsed, delta, values, palette, playing) {
       lastValues = values;
       lastPalette = palette;
-      if (playing) {
+      const stepping = stepActive && stepShown < lastCount;
+      if (stepActive) {
+        if (playing && stepping) {
+          stepTime += delta;
+          stepShown = Math.min(lastCount, stepSeedsAt(stepTime));
+        }
+      }
+      const scaleNorm = 4.45 / Math.sqrt(lastCount);
+      const zoomTarget = stepping
+        ? Math.max(1, Math.min(6, 2.4 / (scaleNorm * Math.sqrt(stepShown + 3))))
+        : 1;
+      zoom += (zoomTarget - zoom) * (1 - Math.exp(-delta * 3.5));
+      const bloomTarget = stepActive || spiralMode > 0 ? 0.08 : 0.6;
+      bloomScale += (bloomTarget - bloomScale) * (1 - Math.exp(-delta * 4));
+      if (Math.abs(bloomTarget - bloomScale) < 0.005) bloomScale = bloomTarget;
+      if (Math.abs(zoomTarget - zoom) < 0.002) zoom = zoomTarget;
+      if (playing && !stepping) {
         phase += delta * Math.max(0, values.speed);
         const spinBoost = autoBloom
           ? 0.14 + 0.1 * Math.min(2, bloomSpeed)
@@ -433,6 +710,32 @@ export function buildFibonacci(
     getBloomProgress() {
       return bloomProgress;
     },
+    getBloomScale() {
+      return bloomScale;
+    },
+    setSpiralMode(mode: SpiralMode) {
+      spiralMode = mode;
+      applyLayout(lastValues, lastPalette, phase);
+    },
+    setStepExplain(active: boolean) {
+      stepActive = active;
+      stepTime = 0;
+      stepShown = 0;
+      if (active) {
+        bloomProgress = 1;
+        autoBloom = false;
+        group.rotation.y = 0;
+      }
+      applyLayout(lastValues, lastPalette, phase);
+    },
+    getStepExplain(): StepExplainState | null {
+      if (!stepActive) return null;
+      return {
+        seed: Math.min(lastCount, Math.floor(stepShown) + 1),
+        count: lastCount,
+        done: stepShown >= lastCount,
+      };
+    },
     getDragHandles() {
       const dome = lastValues.dome ?? 0.85;
       const apexY =
@@ -459,6 +762,7 @@ export function buildFibonacci(
       };
     },
     dispose() {
+      labels.dispose();
       disposeObjectTree(group);
     },
   };

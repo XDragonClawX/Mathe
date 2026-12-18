@@ -96,6 +96,10 @@ export interface SceneCallbacks {
     }>
   ) => void;
   onBloomChange?: (progress: number) => void;
+  /** Fibonacci-Erklärmodus: aktueller Samen, null wenn aus */
+  onStepExplainChange?: (
+    state: { seed: number; count: number; done: boolean } | null
+  ) => void;
   onPiUpdate?: (stats: PiStats) => void;
   on2DUpdate?: (stats: Equation2DStats) => void;
   onMeasurementChange?: (result: MeasurementResult) => void;
@@ -158,6 +162,9 @@ export class MathSceneController {
   private bloomSpeed = 1.0;
   private lastBloomEmit = -1;
   private lastBloomEmitTime = 0;
+  private spiralMode: 0 | 1 | 2 = 0;
+  private patternBloomScale = 1;
+  private lastStepKey = '';
   private lastPiEmitTime = 0;
   private lastPiEmitTotal = -1;
   private last2DEmitTime = 0;
@@ -834,6 +841,7 @@ export class MathSceneController {
     this.activePattern = pattern;
     this.activePattern.setBloomLoop?.(this.bloomLoop);
     this.activePattern.setBloomSpeed?.(this.bloomSpeed);
+    this.activePattern.setSpiralMode?.(this.spiralMode);
     this.lastBloomEmit = -1;
     if (this.wireframe) {
       applyWireframeToGroup(
@@ -1208,6 +1216,20 @@ export class MathSceneController {
     this.requestRender();
   }
 
+  public setSpiralMode(mode: 0 | 1 | 2): void {
+    this.spiralMode = mode;
+    this.activePattern?.setSpiralMode?.(mode);
+    this.requestRender();
+  }
+
+  /** Startet oder beendet den Erklärmodus; false, wenn das Modell ihn nicht kennt */
+  public setStepExplain(active: boolean): boolean {
+    if (!this.activePattern?.setStepExplain) return false;
+    this.activePattern.setStepExplain(active);
+    this.requestRender();
+    return true;
+  }
+
   public setBloomLoop(loop: boolean): void {
     this.bloomLoop = loop;
     this.activePattern?.setBloomLoop?.(loop);
@@ -1568,7 +1590,11 @@ export class MathSceneController {
     width = this.container.clientWidth,
     height = this.container.clientHeight
   ): number {
-    return this.bloomConfig.strength * this.bloomScreenFactor(width, height);
+    return (
+      this.bloomConfig.strength *
+      this.bloomScreenFactor(width, height) *
+      this.patternBloomScale
+    );
   }
 
   private effectiveBloomRadius(
@@ -2056,6 +2082,22 @@ export class MathSceneController {
           this.lastBloomEmit = bp;
           this.lastBloomEmitTime = now;
           this.callbacks.onBloomChange(bp);
+        }
+      }
+
+      const wantedBloom = this.activePattern?.getBloomScale?.() ?? 1;
+      if (Math.abs(wantedBloom - this.patternBloomScale) > 0.004) {
+        this.patternBloomScale = wantedBloom;
+        if (this.bloomPass) this.bloomPass.strength = this.effectiveBloomStrength();
+        this.renderRequested = true;
+      }
+
+      if (this.callbacks.onStepExplainChange) {
+        const st = this.activePattern?.getStepExplain?.() ?? null;
+        const key = st ? `${st.seed}/${st.count}/${st.done}` : '';
+        if (key !== this.lastStepKey) {
+          this.lastStepKey = key;
+          this.callbacks.onStepExplainChange(st);
         }
       }
 

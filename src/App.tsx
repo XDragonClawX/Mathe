@@ -54,6 +54,8 @@ import { useSceneStatus } from './hooks/useSceneStatus';
 import { useTours } from './hooks/useTours';
 import { SceneNotices } from './components/SceneNotices';
 import { buildCommandActions } from './commands/buildCommandActions';
+import { StepExplainCard } from './components/StepExplainCard';
+import type { SpiralMode } from './patterns/phyllotaxis';
 import { useAppShortcuts } from './hooks/useAppShortcuts';
 import { useMicrophone } from './hooks/useMicrophone';
 import { PATTERN_CALLOUTS } from './patterns/callouts';
@@ -261,6 +263,14 @@ export default function App() {
   const [bloomProgress, setBloomProgress] = useState<number>(0);
   const [bloomLoop, setBloomLoop] = useState<boolean>(false);
   const [bloomSpeed, setBloomSpeed] = useState<number>(1.0);
+  const [spiralMode, setSpiralMode] = useState<SpiralMode>(0);
+  const [stepExplain, setStepExplain] = useState<{
+    seed: number;
+    count: number;
+    done: boolean;
+  } | null>(null);
+  // Auto-Orbit vor dem Erklärmodus, um ihn danach wiederherzustellen
+  const orbitBeforeStepRef = useRef<boolean | null>(null);
   const [piStats, setPiStats] = useState<PiStats>({
     estimate: 0,
     total: 0,
@@ -358,6 +368,9 @@ export default function App() {
             },
             onBloomChange: (progress) => {
               setBloomProgress(progress);
+            },
+            onStepExplainChange: (state) => {
+              setStepExplain(state);
             },
             onMeasurementChange: (result) => {
               setMeasurement(result);
@@ -1167,6 +1180,50 @@ export default function App() {
     });
   }, []);
 
+  const handleChangeSpiralMode = useCallback((mode: SpiralMode) => {
+    setSpiralMode(mode);
+    controllerRef.current?.setSpiralMode(mode);
+  }, []);
+
+  const handleStartStepExplain = useCallback(() => {
+    const controller = controllerRef.current;
+    if (!controller?.setStepExplain(true)) return;
+    if (orbitBeforeStepRef.current === null) {
+      orbitBeforeStepRef.current = autoOrbit;
+    }
+    // Spiralfarben würden die Reihenfolge der Samen überdecken
+    setSpiralMode(0);
+    controller.setSpiralMode(0);
+    setAutoOrbit(false);
+    controller.setAutoOrbit(false);
+    if (!playing) {
+      setPlaying(true);
+      controller.setPlaying(true);
+      synthRef.current?.updateState({ playing: true });
+    }
+    controller.applyCameraPreset('top');
+  }, [autoOrbit, playing]);
+
+  const handleExitStepExplain = useCallback(() => {
+    controllerRef.current?.setStepExplain(false);
+    controllerRef.current?.applyCameraPreset('default');
+  }, []);
+
+  const handleStepShowSpirals = useCallback(() => {
+    controllerRef.current?.setStepExplain(false);
+    setSpiralMode(1);
+    controllerRef.current?.setSpiralMode(1);
+  }, []);
+
+  // Erklärmodus vorbei (auch durch Modellwechsel): Auto-Orbit zurück
+  useEffect(() => {
+    if (stepExplain !== null || orbitBeforeStepRef.current === null) return;
+    const restore = orbitBeforeStepRef.current;
+    orbitBeforeStepRef.current = null;
+    setAutoOrbit(restore);
+    controllerRef.current?.setAutoOrbit(restore);
+  }, [stepExplain]);
+
   const handleChangeBloomSpeed = useCallback((speed: number) => {
     setBloomSpeed(speed);
     controllerRef.current?.setBloomSpeed(speed);
@@ -1210,7 +1267,7 @@ export default function App() {
           _eqRadius: eqStats.radius,
         }}
         palette={activePalette}
-        visible={calloutsVisible && !webglError && !contextLost}
+        visible={calloutsVisible && !stepExplain && !webglError && !contextLost}
         sidebarOpen={leftColumnOpen}
         dockHeight={dockHeight}
         hasRightChart={
@@ -1232,7 +1289,7 @@ export default function App() {
       />
 
       {/* Real-Time Recharts Exponential Growth & Golden Ratio Divergence Graph (Fibonacci only) */}
-      {patternId === 'fibonacci' && !presenting && !webglError && !contextLost && (
+      {patternId === 'fibonacci' && !presenting && !stepExplain && !webglError && !contextLost && (
         <Suspense fallback={null}>
           <FibonacciGrowthChart
             bloomProgress={bloomProgress}
@@ -1419,6 +1476,23 @@ export default function App() {
             />
           )}
 
+          {stepExplain && !webglError && !contextLost && (
+            <StepExplainCard
+              seed={stepExplain.seed}
+              count={stepExplain.count}
+              done={stepExplain.done}
+              angle={activeValues.angle ?? 137.5}
+              playing={playing}
+              palette={activePalette}
+              shiftX={viewShift}
+              bottom={dockHeight + 20}
+              onTogglePlaying={handleTogglePlaying}
+              onRestart={handleStartStepExplain}
+              onShowSpirals={handleStepShowSpirals}
+              onExit={handleExitStepExplain}
+            />
+          )}
+
           {measurement.active && !webglError && !contextLost && (
             <MeasureOverlay
               measurement={measurement}
@@ -1503,6 +1577,10 @@ export default function App() {
             onReplayBloom={handleReplayBloom}
             onToggleBloomLoop={handleToggleBloomLoop}
             onChangeBloomSpeed={handleChangeBloomSpeed}
+            spiralMode={spiralMode}
+            onChangeSpiralMode={handleChangeSpiralMode}
+            stepActive={stepExplain !== null}
+            onStartStep={handleStartStepExplain}
           />
 
           <ViewBar
