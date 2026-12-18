@@ -357,12 +357,17 @@ export function buildWave(
   }
 
   let phase = 0;
+  let peakPos: [number, number, number] = [0, 0, 0];
 
   function deform(values: Record<string, number>, palette: PaletteConfig, t: number) {
     const amp = values.amplitude;
     const freq = values.frequency;
     const sym = Math.round(values.symmetry);
     const colors = surfaceGeo.attributes.color as THREE.BufferAttribute;
+
+    let bestY = -Infinity;
+    let bestX = 0;
+    let bestZ = 0;
 
     for (let i = 0; i < vertexCount; i++) {
       const r = baseR[i];
@@ -373,6 +378,11 @@ export function buildWave(
       const h = amp * Math.sin(freq * r - t * 2.2) * angular * falloff * edgeFade;
 
       posAttr.setY(i, h);
+      if (r < 3.4 && h > bestY) {
+        bestY = h;
+        bestX = posAttr.getX(i);
+        bestZ = posAttr.getZ(i);
+      }
 
       const normH = (h / Math.max(0.2, amp) + 1) * 0.5;
       sampleGradient(1 - normH, palette, _colOut);
@@ -385,6 +395,7 @@ export function buildWave(
       );
     }
 
+    peakPos = [bestX, Number.isFinite(bestY) ? bestY : amp * 0.65, bestZ];
     posAttr.needsUpdate = true;
     colors.needsUpdate = true;
     surfaceGeo.computeVertexNormals();
@@ -407,6 +418,28 @@ export function buildWave(
         group.rotation.y += delta * 0.05;
       }
       deform(values, palette, phase);
+    },
+    getDragHandles() {
+      return [
+        {
+          id: 'crest',
+          label: 'Wellenamplitude A ziehen',
+          position: peakPos,
+          hitRadiusPx: 30,
+          plane: 'vertical',
+        },
+      ];
+    },
+    onDragHandle(handleId, localPoint) {
+      if (handleId !== 'crest') return null;
+      const nextAmp = Math.max(
+        0.25,
+        Math.min(2.6, Math.round(Math.abs(localPoint.y) * 20) / 20)
+      );
+      return {
+        values: { amplitude: nextAmp },
+        readout: `A = ${nextAmp.toFixed(2).replace('.', ',')}`,
+      };
     },
     dispose() {
       disposeObjectTree(group);
@@ -1142,6 +1175,7 @@ export function buildFourier(
   group.add(ribMesh);
 
   let phase = 0;
+  let isDraggingPhase = false;
   let activeColorHex = initialPalette.core;
 
   function applyColors(palette: PaletteConfig) {
@@ -1299,10 +1333,62 @@ export function buildFourier(
       updateFourier(values, palette, phase);
     },
     updateFrame(_elapsed, delta, values, palette, playing) {
-      if (playing) {
+      if (playing && !isDraggingPhase) {
         phase += delta * (values.speed ?? 0.85) * 1.35;
       }
       updateFourier(values, palette, phase);
+    },
+    getDragHandles() {
+      return [
+        {
+          id: 'waveHead',
+          label: 'Fourier-Amplitude A ziehen',
+          position: [
+            waveHead.position.x,
+            waveHead.position.y,
+            waveHead.position.z,
+          ],
+          hitRadiusPx: 28,
+          plane: 'camera',
+        },
+        {
+          id: 'epicTip',
+          label: 'Epizykel-Phase φ drehen',
+          position: [
+            tipSphere.position.x,
+            tipSphere.position.y,
+            tipSphere.position.z,
+          ],
+          hitRadiusPx: 28,
+          plane: 'xy',
+        },
+      ];
+    },
+    onDragHandle(handleId, localPoint) {
+      if (handleId === 'waveHead') {
+        const radial = Math.hypot(localPoint.y, localPoint.z);
+        const nextAmp = Math.max(
+          0.4,
+          Math.min(2.0, Math.round(Math.max(0.4, radial * 1.1) * 20) / 20)
+        );
+        return {
+          values: { amplitude: nextAmp },
+          readout: `A = ${nextAmp.toFixed(2).replace('.', ',')}`,
+        };
+      }
+      if (handleId === 'epicTip') {
+        isDraggingPhase = true;
+        phase = Math.atan2(localPoint.y, localPoint.x - EPIC_X);
+        let deg = Math.round(THREE.MathUtils.radToDeg(phase));
+        if (deg < 0) deg += 360;
+        return {
+          readout: `Phase = ${deg}°`,
+        };
+      }
+      return null;
+    },
+    onDragEnd() {
+      isDraggingPhase = false;
     },
     dispose() {
       disposeObjectTree(group);

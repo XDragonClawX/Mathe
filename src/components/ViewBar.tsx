@@ -12,6 +12,7 @@ import {
   Palette,
   Pause,
   Play,
+  RotateCcw,
   Ruler,
   Scissors,
   SlidersHorizontal,
@@ -91,6 +92,7 @@ const Divider = () => (
 
 interface ViewBarProps {
   palette: PaletteConfig;
+  is2D: boolean;
   playing: boolean;
   soundEnabled: boolean;
   glow: boolean;
@@ -118,6 +120,8 @@ interface ViewBarProps {
   onToggleAutoOrbit: () => void;
   onToggleMeasure: () => void;
   onToggleCameraMenu: () => void;
+  onResetCamera: () => void;
+  onReset2DGrowth: () => void;
   onToggleFullscreen: () => void;
   onToggleValues: () => void;
   onToggleViewMenu: () => void;
@@ -199,22 +203,26 @@ export const ViewBar: React.FC<ViewBarProps> = (props) => {
             onClick={props.onToggleLookMenu}
           />
           <ToolButton label="Glow" icon={Sun} shortcut="B" palette={palette} pressed={props.glow} onClick={props.onToggleGlow} />
-          <ToolButton label="Drahtgitter" icon={Box} shortcut="W" palette={palette} pressed={props.wireframe} onClick={props.onToggleWireframe} />
-          <ToolButton
-            id={CLIP_MENU_TRIGGER_ID}
-            label="Schnitt"
-            icon={Scissors}
-            hint="3D-Schnittebene konfigurieren (S zum Umschalten)"
-            shortcut="S"
-            palette={palette}
-            pressed={props.clipEnabled}
-            expanded={props.clipMenuOpen}
-            onClick={props.onToggleClipMenu}
-          />
+          {!props.is2D && (
+            <>
+              <ToolButton label="Drahtgitter" icon={Box} shortcut="W" palette={palette} pressed={props.wireframe} onClick={props.onToggleWireframe} />
+              <ToolButton
+                id={CLIP_MENU_TRIGGER_ID}
+                label="Schnitt"
+                icon={Scissors}
+                hint="3D-Schnittebene konfigurieren (S zum Umschalten)"
+                shortcut="S"
+                palette={palette}
+                pressed={props.clipEnabled}
+                expanded={props.clipMenuOpen}
+                onClick={props.onToggleClipMenu}
+              />
+            </>
+          )}
           <ToolButton
             label="Messen"
             icon={Ruler}
-            hint="3D-Abstände und Winkel am Modell messen"
+            hint={props.is2D ? 'Abstände und Winkel in der Ebene messen' : '3D-Abstände und Winkel am Modell messen'}
             shortcut="D"
             palette={palette}
             pressed={props.measureEnabled}
@@ -224,17 +232,39 @@ export const ViewBar: React.FC<ViewBarProps> = (props) => {
           <ToolButton label="Raster" icon={Grid3x3} hint="Raumraster" palette={palette} pressed={props.gridVisible} onClick={props.onToggleGrid} />
           {/* Callout boxes are only drawn from the md breakpoint up */}
           <ToolButton label="Callouts" icon={Tag} hint="Beschriftungen am Modell" shortcut="C" palette={palette} pressed={props.calloutsVisible} onClick={props.onToggleCallouts} className="hidden md:inline-flex" />
-          <ToolButton label="Drehen" icon={Orbit} hint="Modell langsam drehen (Auto-Orbit)" shortcut="O" palette={palette} pressed={props.autoOrbit} onClick={props.onToggleAutoOrbit} />
-          <ToolButton
-            id={CAMERA_MENU_TRIGGER_ID}
-            label="Kamera"
-            icon={Compass}
-            hint="Kamera-Presets & Fokus (R zum Zentrieren)"
-            shortcut="R"
-            palette={palette}
-            expanded={props.cameraMenuOpen}
-            onClick={props.onToggleCameraMenu}
-          />
+          {props.is2D ? (
+            <>
+              <ToolButton
+                label="t = 0"
+                icon={RotateCcw}
+                hint="Wachstum und Winkel zurücksetzen (t = 0)"
+                palette={palette}
+                onClick={props.onReset2DGrowth}
+              />
+              <ToolButton
+                label="Zentrieren"
+                icon={Compass}
+                hint="2D-Ansicht zentrieren"
+                shortcut="R"
+                palette={palette}
+                onClick={props.onResetCamera}
+              />
+            </>
+          ) : (
+            <>
+              <ToolButton label="Drehen" icon={Orbit} hint="Modell langsam drehen (Auto-Orbit)" shortcut="O" palette={palette} pressed={props.autoOrbit} onClick={props.onToggleAutoOrbit} />
+              <ToolButton
+                id={CAMERA_MENU_TRIGGER_ID}
+                label="Kamera"
+                icon={Compass}
+                hint="Kamera-Presets & Fokus (R zum Zentrieren)"
+                shortcut="R"
+                palette={palette}
+                expanded={props.cameraMenuOpen}
+                onClick={props.onToggleCameraMenu}
+              />
+            </>
+          )}
         </div>
 
         <Divider />

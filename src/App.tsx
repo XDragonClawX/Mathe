@@ -4,12 +4,14 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
 import { AmbientSynth, SonificationMode } from './audio/AmbientSynth';
 import { micModel } from './audio/micMapping';
 import { AppHeader, HeaderMenuId } from './components/AppHeader';
+import { CommandAction, CommandPalette } from './components/CommandPalette';
 import { GoldenSpiralOverlay } from './components/GoldenSpiralOverlay';
 import { InfoDrawer } from './components/InfoDrawer';
 import { MeasureOverlay } from './components/MeasureOverlay';
@@ -40,6 +42,7 @@ import {
   ClippingConfig,
   DEFAULT_BLOOM_CONFIG,
   DEFAULT_CLIPPING_CONFIG,
+  DragHudState,
   MathSceneController,
   MeasurementResult,
 } from './engine/MathSceneController';
@@ -48,11 +51,24 @@ import { useAppShortcuts } from './hooks/useAppShortcuts';
 import { useMicrophone } from './hooks/useMicrophone';
 import { PATTERN_CALLOUTS } from './patterns/callouts';
 import {
+  is2DPattern,
   MODEL_CATEGORIES,
   PATTERN_ORDER,
+  supportsCustomFormula,
   supportsSpiralGuide,
 } from './patterns/categories';
 import { GuidedTour } from './patterns/tours';
+import {
+  Equation2DStats,
+  getStoredCustomFormula,
+  liveEquation2DStats,
+  setStoredCustomFormula,
+} from './utils/equation2dStore';
+import {
+  formatExponentialFormula,
+  formatLinearFormula,
+  parseMathFormula,
+} from './utils/formulaParser';
 
 const FibonacciGrowthChart = lazy(() =>
   import('./components/FibonacciGrowthChart').then((m) => ({
@@ -80,6 +96,11 @@ import {
   ParamBookmark,
   saveBookmarks,
 } from './utils/bookmarks';
+import {
+  loadFavorites,
+  saveFavorites,
+  toggleFavoriteId,
+} from './utils/favorites';
 import {
   captionPainter,
   downloadCanvas,
@@ -212,11 +233,46 @@ export default function App() {
     polygonN: 10,
   });
   const [piHistory, setPiHistory] = useState<PiHistoryPoint[]>([]);
+  const [eqStats, setEqStats] = useState<Equation2DStats>({
+    ...liveEquation2DStats,
+  });
+  const [customFormulas, setCustomFormulas] = useState<{
+    linear2d: string;
+    exponential2d: string;
+  }>(() => {
+    const base = {
+      linear2d: getStoredCustomFormula('linear2d').expr,
+      exponential2d: getStoredCustomFormula('exponential2d').expr,
+    };
+    if (
+      initialView.formula &&
+      (initialView.patternId === 'linear2d' ||
+        initialView.patternId === 'exponential2d')
+    ) {
+      const parsed = parseMathFormula(initialView.formula);
+      if (parsed.ok) {
+        setStoredCustomFormula(
+          initialView.patternId,
+          initialView.formula,
+          parsed.fn
+        );
+        base[initialView.patternId] = initialView.formula;
+      }
+    }
+    return base;
+  });
+  const customFormulasRef = useRef(customFormulas);
+  customFormulasRef.current = customFormulas;
+  const [formulaError, setFormulaError] = useState<string | null>(null);
+  const [favorites, setFavorites] = useState<PatternId[]>(() => loadFavorites());
+  const [paletteOpen, setPaletteOpen] = useState<boolean>(false);
+  const [dragHud, setDragHud] = useState<DragHudState | null>(null);
 
   const activePattern = PATTERN_MAP[patternId];
   const activeValues = allValues[patternId];
   const activePalette = PALETTES[paletteId];
   const activeCallouts = PATTERN_CALLOUTS[patternId];
+  const is2D = is2DPattern(patternId);
   const leftColumnOpen = !presenting && (valuesOpen || modelMenuOpen);
   const spiralShown = spiralGuideVisible && supportsSpiralGuide(patternId);
 
@@ -226,7 +282,9 @@ export default function App() {
   // What the model shows right now: sliders plus microphone
   const shownValues =
     micStatus === 'on' ? { ...activeValues, ...mic.live.values } : activeValues;
-  const formula = activePattern.formatFormula(shownValues);
+  const formula = supportsCustomFormula(patternId)
+    ? `f(x) = ${customFormulas[patternId as 'linear2d' | 'exponential2d']}`
+    : activePattern.formatFormula(shownValues);
 
   // Mount Three.js controller & lazy Web Audio synthesizer once
   useEffect(() => {
@@ -280,6 +338,35 @@ export default function App() {
                   ];
                   return next.length > 90 ? next.slice(next.length - 90) : next;
                 });
+              }
+            },
+            on2DUpdate: (stats) => {
+              setEqStats({ ...stats });
+            },
+            onDragStateChange: (state) => {
+              setDragHud(state);
+            },
+            onInteractiveUpdate: (update) => {
+              const pid = patternIdRef.current;
+              if (update.values) {
+                const merged = {
+                  ...allValuesRef.current[pid],
+                  ...update.values,
+                };
+                allValuesRef.current = {
+                  ...allValuesRef.current,
+                  [pid]: merged,
+                };
+                setAllValues(allValuesRef.current);
+                synthRef.current?.updateState({ values: merged });
+              }
+              if (update.customFormula !== undefined && supportsCustomFormula(pid)) {
+                const targetId = pid as 'linear2d' | 'exponential2d';
+                setCustomFormulas((prev) => ({
+                  ...prev,
+                  [targetId]: update.customFormula!,
+                }));
+                setFormulaError(null);
               }
             },
           }
@@ -482,10 +569,19 @@ export default function App() {
             patternId: target,
             values: allValuesRef.current[target],
             paletteId: paletteIdRef.current,
+            formula: supportsCustomFormula(target)
+              ? customFormulasRef.current[target as 'linear2d' | 'exponential2d']
+              : undefined,
           });
         // Store the latest slider values in the entry we are leaving
         window.history.replaceState(null, '', entry(patternIdRef.current));
         window.history.pushState(null, '', entry(id));
+      }
+      setFormulaError(null);
+      if (is2DPattern(id)) {
+        setOpenMenu((prev) =>
+          prev === 'clip' || prev === 'camera' ? null : prev
+        );
       }
       setPatternId(id);
       const currentVals = allValuesRef.current[id];
@@ -510,6 +606,35 @@ export default function App() {
       setAllValues((prev) => {
         const nextPatternVals = { ...prev[patternId], [key]: value };
         allValuesRef.current = { ...prev, [patternId]: nextPatternVals };
+
+        // Sync standard parameter sliders back to the editable 2D header formula
+        if (patternId === 'linear2d' && (key === 'slope' || key === 'intercept')) {
+          const expr = formatLinearFormula(
+            nextPatternVals.slope ?? 0.75,
+            nextPatternVals.intercept ?? 1.0
+          );
+          const parsed = parseMathFormula(expr);
+          if (parsed.ok) {
+            setStoredCustomFormula('linear2d', expr, parsed.fn);
+            setCustomFormulas((f) => ({ ...f, linear2d: expr }));
+            setFormulaError(null);
+          }
+        } else if (
+          patternId === 'exponential2d' &&
+          (key === 'initial' || key === 'rate')
+        ) {
+          const expr = formatExponentialFormula(
+            nextPatternVals.initial ?? 0.6,
+            nextPatternVals.rate ?? 0.32
+          );
+          const parsed = parseMathFormula(expr);
+          if (parsed.ok) {
+            setStoredCustomFormula('exponential2d', expr, parsed.fn);
+            setCustomFormulas((f) => ({ ...f, exponential2d: expr }));
+            setFormulaError(null);
+          }
+        }
+
         controllerRef.current?.updateValues(nextPatternVals);
         synthRef.current?.updateState({ values: nextPatternVals });
         return { ...prev, [patternId]: nextPatternVals };
@@ -517,6 +642,42 @@ export default function App() {
     },
     [cancelTween, patternId]
   );
+
+  const handleChangeFormula = useCallback(
+    (expr: string) => {
+      if (!supportsCustomFormula(patternId)) return;
+      const targetId = patternId as 'linear2d' | 'exponential2d';
+      setCustomFormulas((prev) => ({ ...prev, [targetId]: expr }));
+      const parsed = parseMathFormula(expr);
+      if (parsed.ok) {
+        setFormulaError(null);
+        setStoredCustomFormula(targetId, expr, parsed.fn);
+        controllerRef.current?.refreshActiveGeometry();
+      } else {
+        setFormulaError(parsed.error);
+      }
+    },
+    [patternId]
+  );
+
+  const handleSelectFormulaPreset = useCallback(
+    (expr: string) => {
+      if (!supportsCustomFormula(patternId)) return;
+      const targetId = patternId as 'linear2d' | 'exponential2d';
+      setCustomFormulas((prev) => ({ ...prev, [targetId]: expr }));
+      const parsed = parseMathFormula(expr);
+      if (parsed.ok) {
+        setFormulaError(null);
+        setStoredCustomFormula(targetId, expr, parsed.fn);
+        controllerRef.current?.reset2DGrowth();
+      }
+    },
+    [patternId]
+  );
+
+  const handleResetGrowth = useCallback(() => {
+    controllerRef.current?.reset2DGrowth();
+  }, []);
 
   const handleApplyFourierPreset = useCallback(
     (preset: FourierPreset) => {
@@ -534,6 +695,25 @@ export default function App() {
     if (patternId === 'pi') {
       controllerRef.current?.resetPi();
       setPiHistory([]);
+    }
+    if (patternId === 'linear2d') {
+      const expr = formatLinearFormula(defaults.slope, defaults.intercept);
+      const parsed = parseMathFormula(expr);
+      if (parsed.ok) {
+        setStoredCustomFormula('linear2d', expr, parsed.fn);
+        setCustomFormulas((f) => ({ ...f, linear2d: expr }));
+      }
+      setFormulaError(null);
+      controllerRef.current?.reset2DGrowth();
+    } else if (patternId === 'exponential2d') {
+      const expr = formatExponentialFormula(defaults.initial, defaults.rate);
+      const parsed = parseMathFormula(expr);
+      if (parsed.ok) {
+        setStoredCustomFormula('exponential2d', expr, parsed.fn);
+        setCustomFormulas((f) => ({ ...f, exponential2d: expr }));
+      }
+      setFormulaError(null);
+      controllerRef.current?.reset2DGrowth();
     }
     tweenPatternValues(patternId, defaults, 480);
   }, [patternId, tweenPatternValues]);
@@ -600,13 +780,33 @@ export default function App() {
         [view.patternId]: view.values,
       };
       setAllValues(allValuesRef.current);
+      if (
+        view.formula &&
+        (view.patternId === 'linear2d' || view.patternId === 'exponential2d')
+      ) {
+        const parsed = parseMathFormula(view.formula);
+        if (parsed.ok) {
+          setStoredCustomFormula(view.patternId, view.formula, parsed.fn);
+          setCustomFormulas((prev) => ({
+            ...prev,
+            [view.patternId]: view.formula!,
+          }));
+        }
+      }
       handleSelectPattern(view.patternId, false);
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, [handleSelectPalette, handleSelectPattern]);
 
-  const hash = buildHash({ patternId, values: activeValues, paletteId });
+  const hash = buildHash({
+    patternId,
+    values: activeValues,
+    paletteId,
+    formula: supportsCustomFormula(patternId)
+      ? customFormulas[patternId as 'linear2d' | 'exponential2d']
+      : undefined,
+  });
 
   // Keep the address bar current without filling the browser history
   useEffect(() => {
@@ -888,13 +1088,170 @@ export default function App() {
     setSpiralGuideVisible((prev) => !prev);
   }, []);
 
+  const handleToggleFavorite = useCallback((id: PatternId) => {
+    setFavorites((prev) => {
+      const next = toggleFavoriteId(prev, id);
+      saveFavorites(next);
+      return next;
+    });
+  }, []);
+
+  const toggleCommandPalette = useCallback(() => {
+    setOpenMenu(null);
+    setPaletteOpen((prev) => !prev);
+  }, []);
+
   const closeAllMenus = useCallback(() => {
     setOpenMenu(null);
     setModelMenuOpen(false);
+    setPaletteOpen(false);
   }, []);
+
+  const commandActions = useMemo<CommandAction[]>(() => {
+    const list: CommandAction[] = [
+      {
+        id: 'toggle-play',
+        label: playing ? 'Animation pausieren' : 'Animation starten',
+        detail: 'Zeitentwicklung der Szene umschalten',
+        shortcut: 'Leertaste',
+        keywords: 'play pause start stopp animation',
+        run: handleTogglePlaying,
+      },
+      {
+        id: 'toggle-sound',
+        label: soundEnabled ? 'Klang ausschalten' : 'Klang einschalten',
+        detail: 'Mathematische Sonifikation der Parameter',
+        shortcut: 'M',
+        keywords: 'ton musik audio sound stumm',
+        run: handleToggleSound,
+      },
+      {
+        id: 'reset-camera',
+        label: is2D ? '2D-Ansicht zentrieren' : 'Kamera zentrieren',
+        detail: 'Auf die Standardperspektive zurücksetzen',
+        shortcut: 'R',
+        keywords: 'kamera reset zentrieren fokus ansicht',
+        run: handleResetCamera,
+      },
+    ];
+    if (is2D) {
+      list.push({
+        id: 'reset-2d-growth',
+        label: 'Wachstum & Winkel zurücksetzen (t = 0)',
+        detail: '2D-Fortschritt und Kamera-Zoom neu starten',
+        keywords: 'reset 2d wachstum t=0 neu starten',
+        run: handleResetGrowth,
+      });
+    } else {
+      list.push(
+        {
+          id: 'toggle-wireframe',
+          label: wireframe ? 'Drahtgitter ausschalten' : 'Drahtgitter einschalten',
+          detail: 'Geometrie-Netz sichtbar machen',
+          shortcut: 'W',
+          keywords: 'wireframe gitter netz 3d',
+          run: handleToggleWireframe,
+        },
+        {
+          id: 'toggle-clipping',
+          label: clippingConfig.enabled
+            ? 'Schnitt-Ebene ausblenden'
+            : 'Schnitt-Ebene einblenden',
+          detail: '3D-Querschnitt durch das Modell',
+          shortcut: 'S',
+          keywords: 'querschnitt schnitt clipping',
+          run: handleToggleClipping,
+        },
+        {
+          id: 'toggle-orbit',
+          label: autoOrbit ? 'Auto-Orbit anhalten' : 'Auto-Orbit starten',
+          detail: 'Automatische Kameradrehung umschalten',
+          shortcut: 'O',
+          keywords: 'drehen orbit rotation kamera',
+          run: handleToggleAutoOrbit,
+        }
+      );
+    }
+    list.push(
+      {
+        id: 'toggle-measure',
+        label: measurement.active ? 'Messwerkzeug beenden' : 'Abstände messen',
+        detail: 'Zwei Punkte auf dem Modell anklicken',
+        shortcut: 'D',
+        keywords: 'messen abstand winkel distanz lineal',
+        run: handleToggleMeasure,
+      },
+      {
+        id: 'toggle-glow',
+        label: bloomConfig.enabled ? 'Glow ausschalten' : 'Glow einschalten',
+        detail: 'Lichtschein und Bloom-Effekt umschalten',
+        shortcut: 'B',
+        keywords: 'glow bloom licht leuchten',
+        run: handleToggleGlow,
+      },
+      {
+        id: 'toggle-callouts',
+        label: calloutsVisible ? 'Callouts ausblenden' : 'Callouts einblenden',
+        detail: 'Formel-Beschriftungen im Sichtfeld',
+        shortcut: 'C',
+        keywords: 'callouts beschriftung labels hinweise',
+        run: handleToggleCallouts,
+      },
+      {
+        id: 'toggle-values',
+        label: valuesOpen ? 'Werte-Leiste einklappen' : 'Werte-Leiste öffnen',
+        detail: 'Parameter und Regler links anzeigen',
+        shortcut: 'H',
+        keywords: 'werte regler parameter schieberegler',
+        run: toggleValues,
+      },
+      {
+        id: 'toggle-models',
+        label: 'Modellauswahl & Touren öffnen',
+        detail: 'Alle Kategorien und Themen-Touren',
+        shortcut: 'L',
+        keywords: 'modelle kategorien touren katalog',
+        run: toggleModelMenu,
+      },
+      {
+        id: 'show-shortcuts',
+        label: 'Tastenkürzel anzeigen',
+        detail: 'Alle verfügbaren Kürzel im Überblick',
+        shortcut: '?',
+        keywords: 'hilfe tasten shortcuts',
+        run: showShortcuts,
+      }
+    );
+    return list;
+  }, [
+    autoOrbit,
+    bloomConfig.enabled,
+    calloutsVisible,
+    clippingConfig.enabled,
+    handleResetCamera,
+    handleResetGrowth,
+    handleToggleAutoOrbit,
+    handleToggleCallouts,
+    handleToggleClipping,
+    handleToggleGlow,
+    handleToggleMeasure,
+    handleTogglePlaying,
+    handleToggleSound,
+    handleToggleWireframe,
+    is2D,
+    measurement.active,
+    playing,
+    showShortcuts,
+    soundEnabled,
+    toggleModelMenu,
+    toggleValues,
+    valuesOpen,
+    wireframe,
+  ]);
 
   useAppShortcuts({
     helpOpen,
+    paletteOpen,
     patternId,
     presenting,
     endPresentation,
@@ -914,6 +1271,7 @@ export default function App() {
     handleToggleSpiral,
     handleToggleWireframe,
     showShortcuts,
+    toggleCommandPalette,
     toggleModelMenu,
     toggleValues,
     closeMenus: closeAllMenus,
@@ -978,6 +1336,11 @@ export default function App() {
           _piEst: piStats.estimate,
           _piTotal: piStats.total,
           _piInside: piStats.inside,
+          _eqX: eqStats.x,
+          _eqY: eqStats.y,
+          _eqSlope: eqStats.slope,
+          _eqTheta: eqStats.theta,
+          _eqRadius: eqStats.radius,
         }}
         palette={activePalette}
         visible={calloutsVisible && !webglError && !contextLost}
@@ -1059,11 +1422,23 @@ export default function App() {
             activePattern={activePattern}
             activePalette={activePalette}
             formula={formula}
+            formulaInput={
+              supportsCustomFormula(patternId)
+                ? customFormulas[patternId as 'linear2d' | 'exponential2d']
+                : undefined
+            }
+            formulaError={
+              supportsCustomFormula(patternId) ? formulaError : null
+            }
+            onChangeFormula={handleChangeFormula}
+            onSelectFormulaPreset={handleSelectFormulaPreset}
+            onResetGrowth={handleResetGrowth}
             modelMenuOpen={modelMenuOpen}
             openMenu={openMenu}
             onSelectPattern={handleSelectPattern}
             onToggleModelMenu={toggleModelMenu}
             onToggleMenu={toggleMenu}
+            onOpenSearch={() => setPaletteOpen(true)}
           />
 
           {openMenu === 'view' && (
@@ -1093,6 +1468,9 @@ export default function App() {
               onToggleGodRayColorShift={handleToggleGodRayColorShift}
               onToggleQuantumWeb={handleToggleQuantumWeb}
               onApplyCameraPreset={handleApplyCameraPreset}
+              is2D={is2D}
+              onReset2DGrowth={handleResetGrowth}
+              onResetCamera={handleResetCamera}
               fullscreen={fullscreen}
               presentation={presentation}
               onToggleFullscreen={toggleFullscreen}
@@ -1118,7 +1496,7 @@ export default function App() {
             />
           )}
 
-          {openMenu === 'clip' && (
+          {!is2D && openMenu === 'clip' && (
             <ClipMenu
               paletteId={paletteId}
               config={clippingConfig}
@@ -1127,7 +1505,7 @@ export default function App() {
             />
           )}
 
-          {openMenu === 'camera' && (
+          {!is2D && openMenu === 'camera' && (
             <CameraMenu
               paletteId={paletteId}
               autoOrbit={autoOrbit}
@@ -1200,6 +1578,8 @@ export default function App() {
             activePatternId={patternId}
             activeTourId={activeTour?.tour.id ?? null}
             palette={activePalette}
+            favorites={favorites}
+            onToggleFavorite={handleToggleFavorite}
             onClose={() => setModelMenuOpen(false)}
             onShowShortcuts={showShortcuts}
             onSelectPattern={handleSelectPattern}
@@ -1257,6 +1637,7 @@ export default function App() {
 
           <ViewBar
             palette={activePalette}
+            is2D={is2D}
             playing={playing}
             soundEnabled={soundEnabled}
             glow={bloomConfig.enabled}
@@ -1284,6 +1665,8 @@ export default function App() {
             onToggleAutoOrbit={handleToggleAutoOrbit}
             onToggleMeasure={handleToggleMeasure}
             onToggleCameraMenu={() => toggleMenu('camera')}
+            onResetCamera={handleResetCamera}
+            onReset2DGrowth={handleResetGrowth}
             onToggleFullscreen={toggleFullscreen}
             onToggleValues={toggleValues}
             onToggleViewMenu={() => toggleMenu('view')}
@@ -1292,6 +1675,55 @@ export default function App() {
             onToggleClipMenu={() => toggleMenu('clip')}
             onHeightChange={setDockHeight}
           />
+
+          <CommandPalette
+            open={paletteOpen}
+            activePatternId={patternId}
+            activePalette={activePalette}
+            favorites={favorites}
+            actions={commandActions}
+            onToggleFavorite={handleToggleFavorite}
+            onSelectPattern={(id) => handleSelectPattern(id)}
+            onSelectPalette={handleSelectPalette}
+            onStartTour={handleStartTour}
+            onClose={() => setPaletteOpen(false)}
+          />
+
+          {dragHud && !webglError && !contextLost && (
+            <div
+              className="pointer-events-none fixed z-30 flex items-center gap-2 px-2.5 py-1.5 rounded-lg phi-glass-surface text-xs shadow-xl"
+              style={{
+                left: `${Math.min(Math.max(14, dragHud.screenX + 16), window.innerWidth - 230)}px`,
+                top: `${Math.min(Math.max(14, dragHud.screenY - 40), window.innerHeight - 60)}px`,
+              }}
+            >
+              <span
+                className="w-1.5 h-1.5 rounded-full shrink-0"
+                style={{ backgroundColor: activePalette.accentHex }}
+                aria-hidden="true"
+              />
+              <span className="font-medium text-white whitespace-nowrap">
+                {dragHud.label}
+              </span>
+              {dragHud.readout ? (
+                <>
+                  <span className="text-neutral-500" aria-hidden="true">
+                    ·
+                  </span>
+                  <span
+                    className="font-mono-math tabular-nums whitespace-nowrap"
+                    style={{ color: activePalette.accentHex }}
+                  >
+                    {dragHud.readout}
+                  </span>
+                </>
+              ) : (
+                <span className="text-[11px] text-neutral-400 whitespace-nowrap">
+                  · Ziehen
+                </span>
+              )}
+            </div>
+          )}
         </>
       )}
     </div>

@@ -9,7 +9,8 @@ export type BuilderPackKey =
   | 'astro-orbital'
   | 'astro-cosmos'
   | 'quantum-bio-crystal'
-  | 'hydrogen-orbitals';
+  | 'hydrogen-orbitals'
+  | 'equations-2d';
 
 export interface ModelPackDescriptor {
   pack: BuilderPackKey;
@@ -141,6 +142,11 @@ export const MODEL_PACKS: ModelPackDescriptor[] = [
     pack: 'hydrogen-orbitals',
     label: 'Wasserstoff-Orbitale (s, p, d, f)',
     ids: ['orbital_s', 'orbital_p', 'orbital_d', 'orbital_f'],
+  },
+  {
+    pack: 'equations-2d',
+    label: '2D-Gleichungen & Kreisbewegung',
+    ids: ['linear2d', 'exponential2d', 'euler2d'],
   },
 ];
 

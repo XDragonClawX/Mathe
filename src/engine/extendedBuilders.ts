@@ -901,6 +901,7 @@ export function buildPendulum(
   let th2 = Math.PI * 0.92;
   let w1 = 0;
   let w2 = 0;
+  let isDraggingBob = false;
 
   const armMat = new THREE.MeshStandardMaterial({
     color: new THREE.Color(initialPalette.wire),
@@ -1060,7 +1061,7 @@ export function buildPendulum(
       const m2 = values.mass2 ?? 1.1;
       const g = values.gravity ?? 9.8;
       const speed = values.speed ?? 1.0;
-      if (playing) {
+      if (playing && !isDraggingBob) {
         const sub = 4;
         const dt = (delta * speed * 1.15) / sub;
         for (let s = 0; s < sub; s++) {
@@ -1068,6 +1069,49 @@ export function buildPendulum(
         }
       }
       refreshMeshes(palette, L2);
+    },
+    getDragHandles() {
+      return [
+        {
+          id: 'bob1',
+          label: 'Oberes Pendelgewicht ziehen',
+          position: [bob1.position.x, bob1.position.y, 0],
+          hitRadiusPx: 26,
+          plane: 'xy',
+        },
+        {
+          id: 'bob2',
+          label: 'Unteres Pendelgewicht auslenken',
+          position: [bob2.position.x, bob2.position.y, 0],
+          hitRadiusPx: 30,
+          plane: 'xy',
+        },
+      ];
+    },
+    onDragHandle(handleId, localPoint) {
+      isDraggingBob = true;
+      w1 = 0;
+      w2 = 0;
+      if (handleId === 'bob1') {
+        th1 = Math.atan2(localPoint.x, pivotY - localPoint.y);
+        trailPts.length = 0;
+        return {
+          readout: `θ₁ = ${Math.round(THREE.MathUtils.radToDeg(th1))}°`,
+        };
+      }
+      if (handleId === 'bob2') {
+        th2 = Math.atan2(
+          localPoint.x - bob1.position.x,
+          bob1.position.y - localPoint.y
+        );
+        return {
+          readout: `θ₂ = ${Math.round(THREE.MathUtils.radToDeg(th2))}°`,
+        };
+      }
+      return null;
+    },
+    onDragEnd() {
+      isDraggingBob = false;
     },
     dispose() {
       disposeTree(group);

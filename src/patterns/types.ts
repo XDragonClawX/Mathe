@@ -2,6 +2,7 @@ import { ASTRO_PHYSICS_PATTERNS } from './defs/astroPhysics';
 import { CHAOS_WAVES_TOPO_PATTERNS } from './defs/chaosWavesTopo';
 import { CORE_MATH_PATTERNS } from './defs/coreMath';
 import { COSMOS_FIELDS_PATTERNS } from './defs/cosmosFields';
+import { EQUATIONS_2D_PATTERNS } from './defs/equations2d';
 import { HYDROGEN_ORBITAL_PATTERNS } from './defs/hydrogenOrbitals';
 import { QUANTUM_BIO_CRYSTAL_PATTERNS } from './defs/quantumBioCrystal';
 import { AllPatternValues, FOURIER_PRESETS, PatternDef, PatternId } from './schema';
@@ -16,6 +17,7 @@ export const PATTERNS: PatternDef[] = [
   ...ASTRO_PHYSICS_PATTERNS,
   ...QUANTUM_BIO_CRYSTAL_PATTERNS,
   ...HYDROGEN_ORBITAL_PATTERNS,
+  ...EQUATIONS_2D_PATTERNS,
 ];
 
 export const PATTERN_MAP: Record<PatternId, PatternDef> = Object.fromEntries(

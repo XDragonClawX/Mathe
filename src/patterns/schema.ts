@@ -81,7 +81,10 @@ export type PatternId =
   | 'axon'
   | 'bravais'
   | 'buckyball'
-  | 'quasicrystal';
+  | 'quasicrystal'
+  | 'linear2d'
+  | 'exponential2d'
+  | 'euler2d';
 
 export type PaletteId =
   | 'amber'

@@ -52,6 +52,9 @@ interface ViewMenuProps {
   onToggleGodRayColorShift: () => void;
   onToggleQuantumWeb: () => void;
   onApplyCameraPreset: (preset: CameraPreset) => void;
+  is2D?: boolean;
+  onReset2DGrowth?: () => void;
+  onResetCamera?: () => void;
   fullscreen: boolean;
   presentation: PresentationSettings;
   onToggleFullscreen: () => void;
@@ -445,6 +448,9 @@ export const ViewMenu: React.FC<ViewMenuProps> = ({
   onToggleGodRayColorShift,
   onToggleQuantumWeb,
   onApplyCameraPreset,
+  is2D = false,
+  onReset2DGrowth,
+  onResetCamera,
   fullscreen,
   presentation,
   onToggleFullscreen,
@@ -465,7 +471,9 @@ export const ViewMenu: React.FC<ViewMenuProps> = ({
       <section className="mt-3">
         <GroupTitle>Darstellung</GroupTitle>
         <PalettePicker paletteId={paletteId} onSelect={onSelectPalette} />
-        <SwitchRow label="Drahtgitter" shortcut="W" checked={wireframe} palette={palette} onToggle={onToggleWireframe} />
+        {!is2D && (
+          <SwitchRow label="Drahtgitter" shortcut="W" checked={wireframe} palette={palette} onToggle={onToggleWireframe} />
+        )}
         <SwitchRow label="Partikel" shortcut="P" checked={particlesVisible} palette={palette} onToggle={onToggleParticles} />
         <SwitchRow label="Raster" checked={gridVisible} palette={palette} onToggle={onToggleGrid} />
         {/* Callout boxes are only drawn from the md breakpoint up */}
@@ -474,26 +482,30 @@ export const ViewMenu: React.FC<ViewMenuProps> = ({
 
       <section className="mt-3 pt-2.5 border-t border-white/[0.08]">
         <GroupTitle>Effekte</GroupTitle>
-        <SwitchRow
-          label="Lichtstrahlen"
-          checked={godRaysEnabled}
-          palette={palette}
-          onToggle={onToggleGodRays}
-        />
-        {godRaysEnabled && (
-          <SwitchRow
-            label="Distanz-Farbwechsel"
-            checked={godRayColorShift}
-            palette={palette}
-            onToggle={onToggleGodRayColorShift}
-          />
+        {!is2D && (
+          <>
+            <SwitchRow
+              label="Lichtstrahlen"
+              checked={godRaysEnabled}
+              palette={palette}
+              onToggle={onToggleGodRays}
+            />
+            {godRaysEnabled && (
+              <SwitchRow
+                label="Distanz-Farbwechsel"
+                checked={godRayColorShift}
+                palette={palette}
+                onToggle={onToggleGodRayColorShift}
+              />
+            )}
+            <SwitchRow
+              label="Quantennetz"
+              checked={quantumWebEnabled}
+              palette={palette}
+              onToggle={onToggleQuantumWeb}
+            />
+          </>
         )}
-        <SwitchRow
-          label="Quantennetz"
-          checked={quantumWebEnabled}
-          palette={palette}
-          onToggle={onToggleQuantumWeb}
-        />
         <SwitchRow
           label="Glow"
           shortcut="B"
@@ -527,27 +539,59 @@ export const ViewMenu: React.FC<ViewMenuProps> = ({
       </section>
 
       <section className="mt-3 pt-2.5 border-t border-white/[0.08]">
-        <GroupTitle>Analyse &amp; Schnitt-Ebene</GroupTitle>
+        <GroupTitle>{is2D ? 'Analyse' : 'Analyse & Schnitt-Ebene'}</GroupTitle>
         <SwitchRow
-          label="3D-Abstand messen"
+          label={is2D ? 'Abstand messen' : '3D-Abstand messen'}
           shortcut="D"
           checked={measureEnabled}
           palette={palette}
           onToggle={onToggleMeasure}
         />
-        <ClipControls
-          config={clippingConfig}
-          palette={palette}
-          onChange={onChangeClippingConfig}
-        />
+        {!is2D && (
+          <ClipControls
+            config={clippingConfig}
+            palette={palette}
+            onChange={onChangeClippingConfig}
+          />
+        )}
       </section>
 
       <section className="mt-3 pt-2.5 border-t border-white/[0.08]">
-        <GroupTitle>Kamera</GroupTitle>
-        <CameraPresetGrid palette={palette} onSelect={onApplyCameraPreset} />
-        <div className="mt-1.5">
-          <SwitchRow label="Drehen" shortcut="O" checked={autoOrbit} palette={palette} onToggle={onToggleAutoOrbit} />
-        </div>
+        <GroupTitle>{is2D ? '2D-Ansicht' : 'Kamera'}</GroupTitle>
+        {is2D ? (
+          <div className="space-y-1">
+            {onReset2DGrowth && (
+              <button
+                type="button"
+                onClick={() => {
+                  onReset2DGrowth();
+                  onClose();
+                }}
+                className={menuRowClass}
+              >
+                <span className="flex-1 text-left">Wachstum / Winkel (t = 0)</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                onResetCamera ? onResetCamera() : onApplyCameraPreset('default');
+                onClose();
+              }}
+              className={menuRowClass}
+            >
+              <span className="flex-1 text-left">2D-Ansicht zentrieren</span>
+              <ShortcutHint>R</ShortcutHint>
+            </button>
+          </div>
+        ) : (
+          <>
+            <CameraPresetGrid palette={palette} onSelect={onApplyCameraPreset} />
+            <div className="mt-1.5">
+              <SwitchRow label="Drehen" shortcut="O" checked={autoOrbit} palette={palette} onToggle={onToggleAutoOrbit} />
+            </div>
+          </>
+        )}
       </section>
 
       <section className="mt-3 pt-2.5 border-t border-white/[0.08]">

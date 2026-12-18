@@ -5,6 +5,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { is2DPattern } from '../patterns/categories';
 import {
   PALETTES,
   PaletteConfig,
@@ -12,10 +13,13 @@ import {
   PATTERN_MAP,
   PatternId,
 } from '../patterns/types';
+import type { Equation2DStats } from '../utils/equation2dStore';
 import {
   ActivePatternObject,
   applyWireframeToGroup,
   createPatternObjectSyncIfReady,
+  DragHandleSpec,
+  DragUpdateResult,
   loadPatternObject,
   PiStats,
   updateWireframeGlow,
@@ -65,6 +69,14 @@ export const DEFAULT_CLIPPING_CONFIG: ClippingConfig = {
   inverted: false,
 };
 
+export interface DragHudState {
+  active: boolean;
+  label: string;
+  readout?: string;
+  screenX: number;
+  screenY: number;
+}
+
 export interface SceneCallbacks {
   onContextLost?: () => void;
   onContextRestored?: () => void;
@@ -82,7 +94,10 @@ export interface SceneCallbacks {
   ) => void;
   onBloomChange?: (progress: number) => void;
   onPiUpdate?: (stats: PiStats) => void;
+  on2DUpdate?: (stats: Equation2DStats) => void;
   onMeasurementChange?: (result: MeasurementResult) => void;
+  onInteractiveUpdate?: (update: DragUpdateResult) => void;
+  onDragStateChange?: (state: DragHudState | null) => void;
 }
 
 function detectSoftwareGl(): boolean {
@@ -142,6 +157,10 @@ export class MathSceneController {
   private lastBloomEmitTime = 0;
   private lastPiEmitTime = 0;
   private lastPiEmitTotal = -1;
+  private last2DEmitTime = 0;
+  private gridVisibleFlag = true;
+  private userOverrode2DZoom = false;
+  private defaultFog = new THREE.FogExp2(0x07090e, 0.022);
 
   private calloutAnchors: THREE.Vector3[] = [];
   private _projVec = new THREE.Vector3();
@@ -179,6 +198,22 @@ export class MathSceneController {
   // Pixels the scene sits right of center, to stay clear of the left column
   private viewShift = 0;
   private viewShiftGoal = 0;
+
+  private dragIndicator: THREE.Group;
+  private dragRingMat: THREE.MeshBasicMaterial;
+  private dragCoreMat: THREE.MeshBasicMaterial;
+  private hoveredHandleId: string | null = null;
+  private activeDragHandle: DragHandleSpec | null = null;
+  private activeDragPointerId: number | null = null;
+  private activeDragPlane = new THREE.Plane();
+  private dragRaycaster = new THREE.Raycaster();
+  private _dragNdc = new THREE.Vector2();
+  private _dragHitWorld = new THREE.Vector3();
+  private _dragHitLocal = new THREE.Vector3();
+  private _dragHandleWorld = new THREE.Vector3();
+  private _dragInvMatrix = new THREE.Matrix4();
+  private _dragNormal = new THREE.Vector3();
+  private lastDragReadout: string | undefined;
 
   private resizeObserver: ResizeObserver;
   private callbacks: SceneCallbacks;
@@ -227,7 +262,7 @@ export class MathSceneController {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x07090e);
-    this.scene.fog = new THREE.FogExp2(0x07090e, 0.022);
+    this.scene.fog = is2DPattern(initialPattern) ? null : this.defaultFog;
 
     this.camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 120);
     const pDef = PATTERN_MAP[initialPattern];
@@ -354,6 +389,32 @@ export class MathSceneController {
     this.measureTool = new MeasureTool(this.currentPalette);
     this.scene.add(this.measureTool.group);
 
+    // Subtle distance-invariant highlight ring for interactive 2D/3D drag handles
+    this.dragIndicator = new THREE.Group();
+    const dragRingGeo = new THREE.RingGeometry(0.95, 1.32, 32);
+    this.dragRingMat = new THREE.MeshBasicMaterial({
+      color: this.currentPalette.accentHex,
+      transparent: true,
+      opacity: 0.9,
+      side: THREE.DoubleSide,
+      depthTest: false,
+      depthWrite: false,
+    });
+    const dragCoreGeo = new THREE.SphereGeometry(0.36, 16, 14);
+    this.dragCoreMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.95,
+      depthTest: false,
+      depthWrite: false,
+    });
+    const dragRing = new THREE.Mesh(dragRingGeo, this.dragRingMat);
+    const dragCore = new THREE.Mesh(dragCoreGeo, this.dragCoreMat);
+    this.dragIndicator.add(dragRing, dragCore);
+    this.dragIndicator.renderOrder = 12;
+    this.dragIndicator.visible = false;
+    this.scene.add(this.dragIndicator);
+
     // Smooth OrbitControls
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = !this.isSoftwareGl;
@@ -370,6 +431,9 @@ export class MathSceneController {
       this.cancelCameraTransition();
       this.currentAutoOrbitRate = 0;
       this.isUserDragging = true;
+      if (is2DPattern(this.currentPatternId)) {
+        this.userOverrode2DZoom = true;
+      }
       this.orbitResumeDelay = 1.6;
       this.requestRender();
     };
@@ -412,7 +476,7 @@ export class MathSceneController {
       this.handleReducedMotionChange
     );
 
-    // Pointer velocity tracking across the 3D viewport for the quantum storm layer
+    // Pointer velocity tracking + priority interactive handle hover & drag
     const toNdc = (e: PointerEvent): [number, number] | null => {
       const rect = this.renderer.domElement.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return null;
@@ -421,7 +485,124 @@ export class MathSceneController {
         -((e.clientY - rect.top) / rect.height) * 2 + 1,
       ];
     };
+
+    const hitTestHandle = (
+      clientX: number,
+      clientY: number,
+      isTouch: boolean
+    ): DragHandleSpec | null => {
+      if (this.measureTool.isEnabled()) return null;
+      const handles = this.activePattern?.getDragHandles?.();
+      if (!handles || handles.length === 0) return null;
+      const rect = this.renderer.domElement.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return null;
+      const px = clientX - rect.left;
+      const py = clientY - rect.top;
+      const groupMatrix = this.activePattern?.group.matrixWorld;
+      let best: DragHandleSpec | null = null;
+      let bestDist = Infinity;
+
+      for (const h of handles) {
+        this._dragHandleWorld.set(h.position[0], h.position[1], h.position[2]);
+        if (groupMatrix) {
+          this._dragHandleWorld.applyMatrix4(groupMatrix);
+        }
+        this._projVec.copy(this._dragHandleWorld).project(this.camera);
+        if (this._projVec.z < -1 || this._projVec.z > 1) continue;
+        const sx = (this._projVec.x * 0.5 + 0.5) * rect.width;
+        const sy = (-this._projVec.y * 0.5 + 0.5) * rect.height;
+        const dist = Math.hypot(px - sx, py - sy);
+        const radius = (h.hitRadiusPx ?? 24) + (isTouch ? 12 : 0);
+        if (dist <= radius && dist < bestDist) {
+          bestDist = dist;
+          best = h;
+        }
+      }
+      return best;
+    };
+
+    const applyDragAtPointer = (e: PointerEvent, isStart: boolean) => {
+      if (!this.activeDragHandle || !this.activePattern?.onDragHandle) return;
+      const ndc = toNdc(e);
+      if (!ndc) return;
+      this._dragNdc.set(ndc[0], ndc[1]);
+      this.dragRaycaster.setFromCamera(this._dragNdc, this.camera);
+      if (!this.dragRaycaster.ray.intersectPlane(this.activeDragPlane, this._dragHitWorld)) {
+        return;
+      }
+      this._dragHitLocal.copy(this._dragHitWorld);
+      this._dragInvMatrix.copy(this.activePattern.group.matrixWorld).invert();
+      this._dragHitLocal.applyMatrix4(this._dragInvMatrix);
+
+      const res = this.activePattern.onDragHandle(
+        this.activeDragHandle.id,
+        this._dragHitLocal,
+        isStart
+      );
+      if (res) {
+        if (res.values) {
+          this.currentValues = { ...this.currentValues, ...res.values };
+        }
+        this.activePattern.updateGeometry(this.currentValues, this.currentPalette);
+        if (res.readout !== undefined) {
+          this.lastDragReadout = res.readout;
+        }
+        this.callbacks.onInteractiveUpdate?.(res);
+      }
+      this.callbacks.onDragStateChange?.({
+        active: true,
+        label: this.activeDragHandle.label,
+        readout: this.lastDragReadout,
+        screenX: e.clientX,
+        screenY: e.clientY,
+      });
+      this.requestRender();
+    };
+
+    const finishDrag = (e?: PointerEvent) => {
+      if (!this.activeDragHandle) return;
+      const endedId = this.activeDragHandle.id;
+      this.activeDragHandle = null;
+      if (
+        this.activeDragPointerId !== null &&
+        this.renderer.domElement.hasPointerCapture?.(this.activeDragPointerId)
+      ) {
+        try {
+          this.renderer.domElement.releasePointerCapture(this.activeDragPointerId);
+        } catch {
+          // Ignore if already released
+        }
+      }
+      this.activeDragPointerId = null;
+      this.controls.enabled = true;
+      this.isUserDragging = false;
+      this.activePattern?.onDragEnd?.(endedId);
+      this.lastDragReadout = undefined;
+      this.callbacks.onDragStateChange?.(null);
+
+      if (e) {
+        const hover = hitTestHandle(e.clientX, e.clientY, e.pointerType === 'touch');
+        this.hoveredHandleId = hover?.id ?? null;
+        this.renderer.domElement.style.cursor = this.measureTool.isEnabled()
+          ? 'crosshair'
+          : hover
+            ? 'grab'
+            : '';
+      } else {
+        this.hoveredHandleId = null;
+        this.renderer.domElement.style.cursor = this.measureTool.isEnabled()
+          ? 'crosshair'
+          : '';
+      }
+      this.requestRender();
+    };
+
     this.handlePointerMove = (e: PointerEvent) => {
+      if (this.activeDragHandle) {
+        applyDragAtPointer(e, false);
+        return;
+      }
+
       const ndc = toNdc(e);
       if (ndc) {
         this.quantumStorm.onPointerMove(ndc[0], ndc[1], this.camera, this.controls.target);
@@ -429,9 +610,77 @@ export class MathSceneController {
           this.requestRender();
         }
       }
+
+      const hover = hitTestHandle(e.clientX, e.clientY, e.pointerType === 'touch');
+      const nextId = hover?.id ?? null;
+      if (nextId !== this.hoveredHandleId) {
+        this.hoveredHandleId = nextId;
+        this.renderer.domElement.style.cursor = this.measureTool.isEnabled()
+          ? 'crosshair'
+          : hover
+            ? 'grab'
+            : '';
+        if (hover) {
+          this.callbacks.onDragStateChange?.({
+            active: false,
+            label: hover.label,
+            screenX: e.clientX,
+            screenY: e.clientY,
+          });
+        } else {
+          this.callbacks.onDragStateChange?.(null);
+        }
+        this.requestRender();
+      } else if (hover) {
+        this.callbacks.onDragStateChange?.({
+          active: false,
+          label: hover.label,
+          screenX: e.clientX,
+          screenY: e.clientY,
+        });
+      }
     };
+
     this.handlePointerDown = (e: PointerEvent) => {
       if (e.button === 0) {
+        const hit = hitTestHandle(e.clientX, e.clientY, e.pointerType === 'touch');
+        if (hit && this.activePattern?.onDragHandle) {
+          e.stopPropagation();
+          this.cancelCameraTransition();
+          this.activeDragHandle = hit;
+          this.hoveredHandleId = hit.id;
+          this.activeDragPointerId = e.pointerId;
+          this.controls.enabled = false;
+          this.isUserDragging = true;
+          this.renderer.domElement.style.cursor = 'grabbing';
+          try {
+            this.renderer.domElement.setPointerCapture?.(e.pointerId);
+          } catch {
+            // Synthetic events may not carry active pointer ids
+          }
+
+          this._dragHandleWorld.set(hit.position[0], hit.position[1], hit.position[2]);
+          this._dragHandleWorld.applyMatrix4(this.activePattern.group.matrixWorld);
+
+          if (hit.plane === 'xy') {
+            this._dragNormal.set(0, 0, 1);
+          } else if (hit.plane === 'vertical') {
+            this._dragNormal
+              .copy(this.camera.position)
+              .sub(this._dragHandleWorld)
+              .setY(0);
+            if (this._dragNormal.lengthSq() < 1e-4) this._dragNormal.set(0, 0, 1);
+            this._dragNormal.normalize();
+          } else {
+            this.camera.getWorldDirection(this._dragNormal).negate();
+          }
+          this.activeDragPlane.setFromNormalAndCoplanarPoint(
+            this._dragNormal,
+            this._dragHandleWorld
+          );
+          applyDragAtPointer(e, true);
+          return;
+        }
         this.pointerDownPos = { x: e.clientX, y: e.clientY };
       }
       const ndc = toNdc(e);
@@ -442,7 +691,12 @@ export class MathSceneController {
         }
       }
     };
+
     this.handlePointerUp = (e: PointerEvent) => {
+      if (this.activeDragHandle) {
+        finishDrag(e);
+        return;
+      }
       if (e.button !== 0 || !this.pointerDownPos) return;
       const moved = Math.hypot(
         e.clientX - this.pointerDownPos.x,
@@ -465,13 +719,25 @@ export class MathSceneController {
         }
       }
     };
+
     this.handlePointerLeave = () => {
       this.pointerDownPos = null;
       this.quantumStorm.onPointerLeave();
+      if (!this.activeDragHandle && this.hoveredHandleId) {
+        this.hoveredHandleId = null;
+        this.renderer.domElement.style.cursor = this.measureTool.isEnabled()
+          ? 'crosshair'
+          : '';
+        this.callbacks.onDragStateChange?.(null);
+        this.requestRender();
+      }
     };
     this.renderer.domElement.addEventListener('pointermove', this.handlePointerMove);
-    this.renderer.domElement.addEventListener('pointerdown', this.handlePointerDown);
+    this.renderer.domElement.addEventListener('pointerdown', this.handlePointerDown, {
+      capture: true,
+    });
     this.renderer.domElement.addEventListener('pointerup', this.handlePointerUp);
+    this.renderer.domElement.addEventListener('pointercancel', this.handlePointerUp);
     this.renderer.domElement.addEventListener('pointerleave', this.handlePointerLeave);
 
     // WebGL context safety handlers
@@ -539,6 +805,8 @@ export class MathSceneController {
       );
     }
     this.applyClippingToActivePattern();
+    this.stage.group.visible =
+      this.gridVisibleFlag && !is2DPattern(this.currentPatternId);
     this.scene.add(this.activePattern.group);
   }
 
@@ -546,6 +814,16 @@ export class MathSceneController {
     const token = ++this.mountToken;
     this.currentPatternId = id;
     this.currentValues = { ...values };
+    this.userOverrode2DZoom = false;
+    this.scene.fog = is2DPattern(id) ? null : this.defaultFog;
+    this.stage.group.visible = this.gridVisibleFlag && !is2DPattern(id);
+    if (!is2DPattern(id)) {
+      this.controls.maxDistance = 28;
+      if (this.camera.far !== 120) {
+        this.camera.far = 120;
+        this.camera.updateProjectionMatrix();
+      }
+    }
 
     const syncPattern = createPatternObjectSyncIfReady(
       id,
@@ -601,6 +879,10 @@ export class MathSceneController {
       this.updateValues(values);
       return;
     }
+    this.activeDragHandle = null;
+    this.hoveredHandleId = null;
+    this.controls.enabled = true;
+    this.callbacks.onDragStateChange?.(null);
     if (this.measureTool.isEnabled()) {
       this.measureTool.clear();
       this.callbacks.onMeasurementChange?.(this.measureTool.getResult());
@@ -622,6 +904,20 @@ export class MathSceneController {
       );
     }
     this.applyClippingToActivePattern();
+    this.requestRender();
+  }
+
+  public refreshActiveGeometry(): void {
+    this.activePattern?.updateGeometry(this.currentValues, this.currentPalette);
+    this.requestRender();
+  }
+
+  public reset2DGrowth(): void {
+    this.userOverrode2DZoom = false;
+    this.activePattern?.resetGrowth?.();
+    const pDef = PATTERN_MAP[this.currentPatternId];
+    this.controls.maxDistance = 60;
+    this.beginCameraTransition(pDef.cameraPosition, pDef.cameraTarget, false);
     this.requestRender();
   }
 
@@ -652,6 +948,7 @@ export class MathSceneController {
     this.quantumStorm.updatePalette(this.currentPalette);
     this.clipGuideFillMat.color.set(this.currentPalette.accentHex);
     this.clipGuideLineMat.color.set(this.currentPalette.accentHex);
+    this.dragRingMat.color.set(this.currentPalette.accentHex);
     this.measureTool.updatePalette(this.currentPalette);
     this.activePattern?.updatePalette(this.currentPalette, this.currentValues);
     if (this.wireframe && this.activePattern) {
@@ -760,7 +1057,8 @@ export class MathSceneController {
   }
 
   public setGridVisible(visible: boolean): void {
-    this.stage.group.visible = visible;
+    this.gridVisibleFlag = visible;
+    this.stage.group.visible = visible && !is2DPattern(this.currentPatternId);
     this.requestRender();
   }
 
@@ -854,6 +1152,7 @@ export class MathSceneController {
   }
 
   public resetCamera(): void {
+    this.userOverrode2DZoom = false;
     const pDef = PATTERN_MAP[this.currentPatternId];
     this.beginCameraTransition(pDef.cameraPosition, pDef.cameraTarget, false);
     this.requestRender();
@@ -872,6 +1171,7 @@ export class MathSceneController {
     );
     switch (preset) {
       case 'default':
+        this.userOverrode2DZoom = false;
         this.beginCameraTransition(pDef.cameraPosition, pDef.cameraTarget, false);
         break;
       case 'top':
@@ -1198,14 +1498,35 @@ export class MathSceneController {
 
   private projectCalloutAnchors(): void {
     const cb = this.callbacks.onProjectAnchors;
-    if (!cb || this.calloutAnchors.length === 0) return;
+    if (!cb) return;
     const width = this.container.clientWidth;
     const height = this.container.clientHeight;
     if (width <= 0 || height <= 0) return;
 
+    const dynamicAnchors = this.activePattern?.getCalloutAnchors?.();
+    const count = dynamicAnchors
+      ? dynamicAnchors.length
+      : this.calloutAnchors.length;
+    if (count === 0) return;
+
     const patternObj = this.activePattern?.group;
-    const points = this.calloutAnchors.map((localPt) => {
-      this._projVec.copy(localPt);
+    const points: Array<{
+      x: number;
+      y: number;
+      z: number;
+      wx: number;
+      wy: number;
+      wz: number;
+      visible: boolean;
+    }> = new Array(count);
+
+    for (let i = 0; i < count; i++) {
+      if (dynamicAnchors) {
+        const [lx, ly, lz] = dynamicAnchors[i];
+        this._projVec.set(lx, ly, lz);
+      } else {
+        this._projVec.copy(this.calloutAnchors[i]);
+      }
       if (patternObj) {
         this._projVec.applyMatrix4(patternObj.matrixWorld);
       }
@@ -1218,7 +1539,7 @@ export class MathSceneController {
         this._projVec.z <= 1 &&
         Number.isFinite(this._projVec.x) &&
         Number.isFinite(this._projVec.y);
-      return {
+      points[i] = {
         x: (this._projVec.x * 0.5 + 0.5) * width,
         y: (-this._projVec.y * 0.5 + 0.5) * height,
         z: this._projVec.z,
@@ -1227,7 +1548,7 @@ export class MathSceneController {
         wz,
         visible,
       };
-    });
+    }
     cb(points);
   }
 
@@ -1387,7 +1708,8 @@ export class MathSceneController {
       } else if (
         activePlay &&
         this.autoOrbit &&
-        !this.isUserDragging
+        !this.isUserDragging &&
+        !is2DPattern(this.currentPatternId)
       ) {
         if (this.orbitResumeDelay > 0) {
           this.orbitResumeDelay = Math.max(0, this.orbitResumeDelay - delta);
@@ -1445,6 +1767,45 @@ export class MathSceneController {
         this.currentPalette,
         activePlay
       );
+
+      // Continuous smooth zoom-out for endless 2D growth models
+      const desired2DView = this.activePattern?.getDesiredCameraView?.();
+      if (desired2DView) {
+        const neededFar = Math.max(240, desired2DView.distance * 8);
+        if (this.camera.far < neededFar) {
+          this.camera.far = neededFar * 1.5;
+          this.camera.updateProjectionMatrix();
+        }
+        this.controls.maxDistance = Math.max(60, desired2DView.distance * 3.0);
+
+        if (
+          activePlay &&
+          !this.camTransitionActive &&
+          !this.userOverrode2DZoom &&
+          !this.isUserDragging
+        ) {
+          const [gx, gy, gz] = desired2DView.target;
+          const k = this.prefersReducedMotion ? 20 : 4.2;
+          this.controls.target.x = THREE.MathUtils.damp(this.controls.target.x, gx, k, delta);
+          this.controls.target.y = THREE.MathUtils.damp(this.controls.target.y, gy, k, delta);
+          this.controls.target.z = THREE.MathUtils.damp(this.controls.target.z, gz, k, delta);
+
+          this._orbitOffset.copy(this.camera.position).sub(this.controls.target);
+          const curDist = Math.max(2.5, this._orbitOffset.length());
+          if (curDist < 1e-4) this._orbitOffset.set(0, 0, 1);
+          this._orbitOffset.normalize();
+          const nextDist = THREE.MathUtils.damp(
+            curDist,
+            desired2DView.distance,
+            k,
+            delta
+          );
+          this.camera.position
+            .copy(this.controls.target)
+            .addScaledVector(this._orbitOffset, nextDist);
+        }
+      }
+
       this.celestialRadiance.update(
         this.currentPatternId,
         this.currentValues,
@@ -1474,6 +1835,33 @@ export class MathSceneController {
 
       this.measureTool.update(this.camera, this.activePattern?.group ?? null);
 
+      const targetHighlightId = this.activeDragHandle?.id ?? this.hoveredHandleId;
+      if (targetHighlightId && this.activePattern?.getDragHandles) {
+        const handle = this.activePattern
+          .getDragHandles()
+          .find((h) => h.id === targetHighlightId);
+        if (handle) {
+          this._dragHandleWorld.set(
+            handle.position[0],
+            handle.position[1],
+            handle.position[2]
+          );
+          this._dragHandleWorld.applyMatrix4(this.activePattern.group.matrixWorld);
+          const camDist = this.camera.position.distanceTo(this._dragHandleWorld);
+          this.dragIndicator.position.copy(this._dragHandleWorld);
+          this.dragIndicator.quaternion.copy(this.camera.quaternion);
+          this.dragIndicator.scale.setScalar(
+            Math.max(0.08, camDist * (this.activeDragHandle ? 0.025 : 0.021))
+          );
+          this.dragRingMat.opacity = this.activeDragHandle ? 1.0 : 0.78;
+          this.dragIndicator.visible = true;
+        } else {
+          this.dragIndicator.visible = false;
+        }
+      } else {
+        this.dragIndicator.visible = false;
+      }
+
       this.drawFrame();
       this.projectCalloutAnchors();
 
@@ -1495,6 +1883,13 @@ export class MathSceneController {
           this.lastPiEmitTotal = stats.total;
           this.lastPiEmitTime = now;
           this.callbacks.onPiUpdate(stats);
+        }
+      }
+
+      if (this.activePattern?.getEquation2DStats && this.callbacks.on2DUpdate) {
+        if (now - this.last2DEmitTime > 95) {
+          this.last2DEmitTime = now;
+          this.callbacks.on2DUpdate(this.activePattern.getEquation2DStats());
         }
       }
 
@@ -1536,8 +1931,11 @@ export class MathSceneController {
     this.controls.removeEventListener('change', this.handleControlsChange);
     this.controls.dispose();
     this.renderer.domElement.removeEventListener('pointermove', this.handlePointerMove);
-    this.renderer.domElement.removeEventListener('pointerdown', this.handlePointerDown);
+    this.renderer.domElement.removeEventListener('pointerdown', this.handlePointerDown, {
+      capture: true,
+    });
     this.renderer.domElement.removeEventListener('pointerup', this.handlePointerUp);
+    this.renderer.domElement.removeEventListener('pointercancel', this.handlePointerUp);
     this.renderer.domElement.removeEventListener('pointerleave', this.handlePointerLeave);
     this.renderer.domElement.removeEventListener(
       'webglcontextlost',
@@ -1556,6 +1954,12 @@ export class MathSceneController {
     this.quantumStorm.dispose();
     this.stage.dispose();
     this.measureTool.dispose();
+    this.dragIndicator.traverse((obj) => {
+      const geo = (obj as THREE.Mesh).geometry;
+      if (geo) geo.dispose();
+    });
+    this.dragRingMat.dispose();
+    this.dragCoreMat.dispose();
     this.clipGuideGroup.traverse((obj) => {
       const geo = (obj as THREE.Mesh).geometry;
       if (geo) geo.dispose();

@@ -5,6 +5,7 @@ import { PatternId } from '../patterns/types';
 
 interface UseAppShortcutsOptions {
   helpOpen: boolean;
+  paletteOpen: boolean;
   patternId: PatternId;
   presenting: boolean;
   endPresentation: () => void;
@@ -24,6 +25,7 @@ interface UseAppShortcutsOptions {
   handleToggleSpiral: () => void;
   handleToggleWireframe: () => void;
   showShortcuts: () => void;
+  toggleCommandPalette: () => void;
   toggleModelMenu: () => void;
   toggleValues: () => void;
   closeMenus: () => void;
@@ -32,6 +34,7 @@ interface UseAppShortcutsOptions {
 export function useAppShortcuts(opts: UseAppShortcutsOptions): void {
   const {
     helpOpen,
+    paletteOpen,
     patternId,
     presenting,
     endPresentation,
@@ -51,6 +54,7 @@ export function useAppShortcuts(opts: UseAppShortcutsOptions): void {
     handleToggleSpiral,
     handleToggleWireframe,
     showShortcuts,
+    toggleCommandPalette,
     toggleModelMenu,
     toggleValues,
     closeMenus,
@@ -58,10 +62,20 @@ export function useAppShortcuts(opts: UseAppShortcutsOptions): void {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        if (!helpOpen) toggleCommandPalette();
+        return;
+      }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (helpOpen) return;
+      if (helpOpen || paletteOpen) return;
       const target = e.target as HTMLElement | null;
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) {
+        return;
+      }
+      if (e.key === '/') {
+        e.preventDefault();
+        toggleCommandPalette();
         return;
       }
       if (e.code === 'Space') {
@@ -109,6 +123,7 @@ export function useAppShortcuts(opts: UseAppShortcutsOptions): void {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
     helpOpen,
+    paletteOpen,
     patternId,
     presenting,
     endPresentation,
@@ -128,6 +143,7 @@ export function useAppShortcuts(opts: UseAppShortcutsOptions): void {
     handleToggleSpiral,
     handleToggleWireframe,
     showShortcuts,
+    toggleCommandPalette,
     toggleModelMenu,
     toggleValues,
     closeMenus,

@@ -3,7 +3,12 @@ import { BuilderPackKey, PATTERN_TO_PACK } from '../patterns/modelPacks';
 import { ActivePatternObject } from './builderShared';
 import { buildFibonacci } from './coreFibonacciBuilder';
 
-export type { ActivePatternObject, PiStats } from './builderShared';
+export type {
+  ActivePatternObject,
+  DragHandleSpec,
+  DragUpdateResult,
+  PiStats,
+} from './builderShared';
 export {
   applyWireframeToGroup,
   disposeObjectTree,
@@ -18,6 +23,7 @@ type AstroOrbitalMod = typeof import('./astroOrbitalBuilders');
 type AstroCosmosMod = typeof import('./astroCosmosBuilders');
 type QuantumBioCrystalMod = typeof import('./quantumBioCrystalBuilders');
 type HydrogenOrbitalMod = typeof import('./hydrogenOrbitalBuilders');
+type Equations2DMod = typeof import('./equations2dBuilders');
 
 interface PackModuleMap {
   fibonacci: { buildFibonacci: typeof buildFibonacci };
@@ -29,6 +35,7 @@ interface PackModuleMap {
   'astro-cosmos': AstroCosmosMod;
   'quantum-bio-crystal': QuantumBioCrystalMod;
   'hydrogen-orbitals': HydrogenOrbitalMod;
+  'equations-2d': Equations2DMod;
 }
 
 const resolvedPacks: Partial<PackModuleMap> = {
@@ -86,6 +93,11 @@ function loadPack(pack: BuilderPackKey): Promise<void> {
     case 'hydrogen-orbitals':
       loader = import('./hydrogenOrbitalBuilders').then((mod) => {
         resolvedPacks['hydrogen-orbitals'] = mod;
+      });
+      break;
+    case 'equations-2d':
+      loader = import('./equations2dBuilders').then((mod) => {
+        resolvedPacks['equations-2d'] = mod;
       });
       break;
   }
@@ -313,6 +325,16 @@ function buildFromPack(
         values,
         palette
       );
+
+    case 'linear2d':
+      return resolvedPacks['equations-2d']!.buildLinear2D(values, palette);
+    case 'exponential2d':
+      return resolvedPacks['equations-2d']!.buildExponential2D(
+        values,
+        palette
+      );
+    case 'euler2d':
+      return resolvedPacks['equations-2d']!.buildEuler2D(values, palette);
   }
 }
 

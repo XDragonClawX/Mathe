@@ -167,6 +167,36 @@ input[type="range"].phi-slider::-moz-range-thumb {
     0 0 26px -6px color-mix(in srgb, var(--panel-glow, #d9a760) 42%, transparent);
 }
 
+/* Crisp high-contrast frosted glass surface for 3D callout cards */
+.phi-callout-glass {
+  background: linear-gradient(
+    155deg,
+    rgba(16, 22, 36, 0.86) 0%,
+    rgba(9, 13, 22, 0.80) 100%
+  );
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+  border-color: rgba(255, 255, 255, 0.20);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.14),
+    0 12px 28px -10px rgba(0, 0, 0, 0.75);
+}
+
+.phi-callout-glass-active {
+  background: linear-gradient(
+    155deg,
+    rgba(21, 28, 45, 0.92) 0%,
+    rgba(11, 16, 27, 0.88) 100%
+  );
+  -webkit-backdrop-filter: blur(16px) saturate(145%);
+  backdrop-filter: blur(16px) saturate(145%);
+  border-color: color-mix(in srgb, var(--panel-glow, #d9a760) 42%, rgba(255, 255, 255, 0.34));
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.20),
+    0 16px 36px -10px rgba(0, 0, 0, 0.82),
+    0 0 24px -8px color-mix(in srgb, var(--panel-glow, #d9a760) 30%, transparent);
+}
+
 /* Underdamped spring-physics entrance transitions (compositor-only) */
 @keyframes phi-spring-down {
   0% {

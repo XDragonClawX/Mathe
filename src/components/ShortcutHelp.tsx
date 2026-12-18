@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 
 const SHORTCUTS: Array<[string, string]> = [
+  ['Strg+K / /', 'Schnellsuche & Befehle'],
   ['Leertaste', 'Animation pausieren oder starten'],
   ['L', 'Modellauswahl & Themen-Touren'],
   ['H', 'Werte ein- oder ausblenden'],

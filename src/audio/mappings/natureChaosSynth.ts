@@ -1,5 +1,9 @@
 import { PatternId } from '../../patterns/types';
 import {
+  formatCompactNumber,
+  liveEquation2DStats,
+} from '../../utils/equation2dStore';
+import {
   advanceOrbit,
   advancePendulum,
   DroneTarget,
@@ -359,6 +363,43 @@ export function computeNatureChaosDrone(
         chimeCut: 2800,
         droneLevel: 0.18,
       };
+
+    case 'linear2d': {
+      const m = Math.abs(v.slope ?? 0.75);
+      const b = v.intercept ?? 1.0;
+      return {
+        f0: root * 0.5,
+        f1: fitOctave(root * (1 + m * 0.25), root * 0.75, root * 2.0),
+        f2: root * 1.5,
+        cutoff: 460 + Math.min(900, Math.abs(b) * 110 + m * 180),
+        chimeCut: 2200,
+        droneLevel: 0.18,
+      };
+    }
+
+    case 'exponential2d': {
+      const k = Math.max(0.05, Math.abs(v.rate ?? 0.32));
+      return {
+        f0: root * 0.5,
+        f1: root,
+        f2: fitOctave(root * Math.exp(k * 0.9), root * 1.1, root * 2.5),
+        cutoff: 500 + Math.min(1200, k * 900),
+        chimeCut: 2500,
+        droneLevel: 0.2,
+      };
+    }
+
+    case 'euler2d': {
+      const f = v.freq ?? 1.0;
+      return {
+        f0: root * 0.5,
+        f1: root,
+        f2: fitOctave(root * (1 + f * 0.25), root, root * 2.2),
+        cutoff: 540 + f * 220,
+        chimeCut: 2600,
+        droneLevel: 0.2,
+      };
+    }
 
     default:
       return null;
@@ -895,6 +936,58 @@ export function stepNatureChaosTone(ctx: StepContext): StepResult | null {
       return {
         nextMs: tempo(960),
         readout: `Ecke ${corner.toString(2).padStart(4, '0')} · ${Math.round(freq)} Hz`,
+      };
+    }
+
+    case 'linear2d': {
+      const y = Number.isFinite(liveEquation2DStats.y) ? liveEquation2DStats.y : 1;
+      const slope = Number.isFinite(liveEquation2DStats.slope)
+        ? liveEquation2DStats.slope
+        : v.slope ?? 0.75;
+      const idx =
+        (Math.abs(Math.round(y * 0.6)) + (i % 4) * 2) %
+        LYDIAN_PENTATONIC.length;
+      const freq = midiToHz(root, LYDIAN_PENTATONIC[idx]);
+      const sp = Math.max(0.2, v.speed ?? 0.9);
+      triggerTone(freq, 3.2, 0.09, Math.sin(i * 0.55) * 0.45, 0.22);
+      return {
+        nextMs: Math.max(480, Math.min(1400, 920 / (0.6 + sp * 0.45))),
+        readout: `m = ${formatCompactNumber(slope)} · y = ${formatCompactNumber(y)} · ${Math.round(freq)} Hz`,
+      };
+    }
+
+    case 'exponential2d': {
+      const y = Number.isFinite(liveEquation2DStats.y) ? liveEquation2DStats.y : 1;
+      const logLevel = Math.log10(Math.max(1, Math.abs(y) + 1));
+      const freq =
+        sonificationMode === 'direct'
+          ? fitOctave(root * Math.pow(2, (logLevel * 1.4) % 3), root, root * 4)
+          : midiToHz(
+              root,
+              LYDIAN_PENTATONIC[
+                Math.floor(logLevel * 4 + (i % 3) * 2) % LYDIAN_PENTATONIC.length
+              ]
+            );
+      const sp = Math.max(0.2, v.speed ?? 0.85);
+      triggerTone(freq, 3.5, 0.095, Math.cos(i * 0.7) * 0.5, 0.25);
+      return {
+        nextMs: Math.max(420, Math.min(1300, 860 / (0.6 + sp * 0.45))),
+        readout: `y = ${formatCompactNumber(y)} · ${Math.round(freq)} Hz`,
+      };
+    }
+
+    case 'euler2d': {
+      const theta = liveEquation2DStats.theta;
+      const re = Math.cos(theta);
+      const im = Math.sin(theta);
+      const pan = Math.max(-0.75, Math.min(0.75, re * 0.72));
+      const degIdx = Math.round(((im + 1) * 0.5) * (LYDIAN_PENTATONIC.length - 1));
+      const freq = midiToHz(root, LYDIAN_PENTATONIC[degIdx]);
+      setDronePan(pan * 0.55, -pan * 0.55);
+      triggerTone(freq, 3.6, 0.095, pan, 0.26);
+      return {
+        nextMs: Math.max(420, Math.min(1350, 860 / (0.5 + (v.speed ?? 0.75) * 0.45))),
+        readout: `θ = ${(theta / Math.PI).toFixed(2).replace('.', ',')}π · ${Math.round(freq)} Hz`,
       };
     }
 

@@ -47,6 +47,11 @@ interface TechCalloutsProps {
 interface BoxState {
   x: number;
   y: number;
+  settledX: number;
+  settledY: number;
+  isMoving: boolean;
+  lastBw: number;
+  lastBh: number;
   initialized: boolean;
 }
 
@@ -61,9 +66,11 @@ interface DragState {
   moved: boolean;
 }
 
-const BASE_BOX_W = 192;
-const EXPANDED_BOX_W = 246;
-const GAP = 12;
+const BASE_BOX_W = 214;
+const EXPANDED_BOX_W = 272;
+const GAP = 14;
+const DEADZONE_PX = 10;
+const SETTLE_PX = 2.4;
 
 const fmtCoord = (n: number | undefined): string => {
   if (n === undefined || !Number.isFinite(n)) return '0,00';
@@ -128,6 +135,13 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
       setPinnedIds({});
     }, [patternId]);
 
+    // Clear cached positions when callouts are hidden so re-showing snaps cleanly
+    useEffect(() => {
+      if (!visible) {
+        posRef.current = [];
+      }
+    }, [visible]);
+
     const handleResetPin = (id: string, e: React.MouseEvent | React.KeyboardEvent) => {
       e.stopPropagation();
       delete manualPosRef.current[id];
@@ -158,8 +172,8 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
         pointerId: e.pointerId,
         startX: e.clientX,
         startY: e.clientY,
-        originBoxX: boxState.x,
-        originBoxY: boxState.y,
+        originBoxX: boxState.settledX,
+        originBoxY: boxState.settledY,
         moved: false,
       };
     };
@@ -177,18 +191,27 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
         const h = svgRef.current?.clientHeight || window.innerHeight;
         const boxEl = boxRefs.current[drag.idx];
         const bw = boxEl?.offsetWidth || BASE_BOX_W;
-        const bh = boxEl?.offsetHeight || 68;
+        const bh = boxEl?.offsetHeight || 78;
         const { sidebarOpen: sb, dockHeight: dh } = layoutRef.current;
         const minX = sb ? 308 : 16;
         const maxX = Math.max(minX, w - bw - 16);
         const minY = 86;
         const maxY = Math.max(minY, h - bh - (dh + 30));
 
-        const nx = Math.max(minX, Math.min(maxX, drag.originBoxX + dx));
-        const ny = Math.max(minY, Math.min(maxY, drag.originBoxY + dy));
+        const nx = Math.round(Math.max(minX, Math.min(maxX, drag.originBoxX + dx)));
+        const ny = Math.round(Math.max(minY, Math.min(maxY, drag.originBoxY + dy)));
 
         manualPosRef.current[drag.id] = { x: nx, y: ny };
-        posRef.current[drag.idx] = { x: nx, y: ny, initialized: true };
+        posRef.current[drag.idx] = {
+          x: nx,
+          y: ny,
+          settledX: nx,
+          settledY: ny,
+          isMoving: false,
+          lastBw: bw,
+          lastBh: bh,
+          initialized: true,
+        };
       }
     };
 
@@ -260,8 +283,8 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
             box && box.offsetHeight > 0
               ? box.offsetHeight
               : expanded === spec.id
-              ? 172
-              : 66;
+              ? 198
+              : 78;
 
           const visiblePt = Boolean(pt && pt.visible);
           const ax = pt ? Math.max(minX + 12, Math.min(maxX - 12, pt.x)) : safeCenterX;
@@ -359,7 +382,7 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
           }
         }
 
-        // Step 3: Smoothly damp each box position & update SVG leader geometry
+        // Step 3: Deadzone-filtered smooth glide + strict integer pixel snapping for razor-sharp text
         specs.forEach((spec, idx) => {
           const t = targets[idx];
           const box = boxRefs.current[idx];
@@ -371,33 +394,117 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
           if (!box) return;
 
           const current = posRef.current[idx];
+          const isManual = Boolean(manualPosRef.current[spec.id]);
           const isDraggingThis = dragRef.current?.idx === idx && dragRef.current.moved;
-          let bx: number;
-          let by: number;
+          const sizeChanged = current
+            ? t.bw !== current.lastBw || t.bh !== current.lastBh
+            : false;
 
-          if (!current || !current.initialized || isDraggingThis) {
-            bx = t.tx;
-            by = t.ty;
+          let renderX: number;
+          let renderY: number;
+
+          if (!current || !current.initialized || isDraggingThis || isManual) {
+            const ix = Math.round(t.tx);
+            const iy = Math.round(t.ty);
+            renderX = ix;
+            renderY = iy;
+            posRef.current[idx] = {
+              x: ix,
+              y: iy,
+              settledX: ix,
+              settledY: iy,
+              isMoving: false,
+              lastBw: t.bw,
+              lastBh: t.bh,
+              initialized: true,
+            };
+          } else if (!current.isMoving) {
+            const drift = Math.hypot(
+              t.tx - current.settledX,
+              t.ty - current.settledY
+            );
+            if (drift <= DEADZONE_PX && !sizeChanged) {
+              // Locked cleanly on integer pixel inside deadzone
+              renderX = current.settledX;
+              renderY = current.settledY;
+            } else {
+              const nx = current.x + (t.tx - current.x) * 0.18;
+              const ny = current.y + (t.ty - current.y) * 0.18;
+              if (Math.hypot(t.tx - nx, t.ty - ny) <= SETTLE_PX) {
+                const ix = Math.round(t.tx);
+                const iy = Math.round(t.ty);
+                renderX = ix;
+                renderY = iy;
+                posRef.current[idx] = {
+                  x: ix,
+                  y: iy,
+                  settledX: ix,
+                  settledY: iy,
+                  isMoving: false,
+                  lastBw: t.bw,
+                  lastBh: t.bh,
+                  initialized: true,
+                };
+              } else {
+                const ix = Math.round(nx);
+                const iy = Math.round(ny);
+                renderX = ix;
+                renderY = iy;
+                posRef.current[idx] = {
+                  x: nx,
+                  y: ny,
+                  settledX: ix,
+                  settledY: iy,
+                  isMoving: true,
+                  lastBw: t.bw,
+                  lastBh: t.bh,
+                  initialized: true,
+                };
+              }
+            }
           } else {
-            const damping = manualPosRef.current[spec.id] ? 0.35 : 0.14;
-            bx = current.x + (t.tx - current.x) * damping;
-            by = current.y + (t.ty - current.y) * damping;
+            const nx = current.x + (t.tx - current.x) * 0.18;
+            const ny = current.y + (t.ty - current.y) * 0.18;
+            if (Math.hypot(t.tx - nx, t.ty - ny) <= SETTLE_PX) {
+              const ix = Math.round(t.tx);
+              const iy = Math.round(t.ty);
+              renderX = ix;
+              renderY = iy;
+              posRef.current[idx] = {
+                x: ix,
+                y: iy,
+                settledX: ix,
+                settledY: iy,
+                isMoving: false,
+                lastBw: t.bw,
+                lastBh: t.bh,
+                initialized: true,
+              };
+            } else {
+              const ix = Math.round(nx);
+              const iy = Math.round(ny);
+              renderX = ix;
+              renderY = iy;
+              posRef.current[idx] = {
+                x: nx,
+                y: ny,
+                settledX: ix,
+                settledY: iy,
+                isMoving: true,
+                lastBw: t.bw,
+                lastBh: t.bh,
+                initialized: true,
+              };
+            }
           }
 
-          posRef.current[idx] = { x: bx, y: by, initialized: true };
-
           const isHighlighted = hovered === spec.id || expanded === spec.id;
-          // Subtle spatial depth factor: foreground anchors feel crisper than rear ones
+          // Spatial depth cue is expressed strictly on the SVG leader/reticle, never by fading or scaling card text
           const depthT = Math.max(0, Math.min(1, (1 - t.ndcZ) * 0.5));
-          const baseOpacity = isHighlighted
-            ? 1
-            : hasFocus
-            ? 0.42
-            : 0.78 + depthT * 0.22;
-          const depthScale = isHighlighted ? 1 : 0.96 + depthT * 0.04;
 
-          box.style.transform = `translate3d(${bx.toFixed(1)}px, ${by.toFixed(1)}px, 0) scale(${depthScale.toFixed(3)})`;
-          box.style.opacity = t.visible ? baseOpacity.toFixed(3) : '0';
+          box.style.transform = `translate3d(${renderX}px, ${renderY}px, 0)`;
+          box.style.opacity = t.visible ? '1' : '0';
+          box.style.pointerEvents = t.visible ? 'auto' : 'none';
 
           if (!line || !ring || !dot || !edgeDot || !focusRing) return;
 
@@ -410,11 +517,11 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
             return;
           }
 
-          // Connect leader line to whichever horizontal edge faces the 3D anchor
-          const boxCenterX = bx + t.bw * 0.5;
+          // Connect leader line smoothly from the exact snapped box edge to the 60fps 3D anchor
+          const boxCenterX = renderX + t.bw * 0.5;
           const anchorIsRight = t.ax >= boxCenterX;
-          const edgeX = anchorIsRight ? bx + t.bw : bx;
-          const edgeY = by + Math.min(34, t.bh * 0.5);
+          const edgeX = anchorIsRight ? renderX + t.bw : renderX;
+          const edgeY = renderY + Math.min(38, t.bh * 0.5);
 
           const dx = t.ax - edgeX;
           const elbowOffset = Math.max(18, Math.min(48, Math.abs(dx) * 0.34));
@@ -540,15 +647,15 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
               onPointerMove={handlePointerMove}
               onPointerUp={(e) => handlePointerUp(spec.id, e)}
               onDoubleClick={(e) => handleResetPin(spec.id, e)}
-              className={`pointer-events-auto absolute top-0 left-0 text-left origin-top-left cursor-grab active:cursor-grabbing select-none rounded-[2px] border px-3 py-2 transition-[width,background-color,border-color] duration-200 ease-out ${
+              className={`pointer-events-auto absolute top-0 left-0 text-left origin-top-left cursor-grab active:cursor-grabbing select-none rounded-[3px] border px-3.5 py-2.5 antialiased transition-[width,border-color,box-shadow] duration-200 ease-out ${
                 isExpanded
-                  ? 'w-[246px] bg-[#0a0d14]/96 border-white/22 z-20'
+                  ? 'w-[272px] phi-callout-glass-active z-20'
                   : active
-                  ? 'w-[192px] bg-[#0a0d14]/94 border-white/20 z-10'
-                  : 'w-[192px] bg-[#0a0d14]/88 border-white/[0.12]'
+                  ? 'w-[214px] phi-callout-glass-active z-10'
+                  : 'w-[214px] phi-callout-glass'
               }`}
               style={{
-                willChange: 'transform, opacity',
+                ['--panel-glow' as string]: palette.accentHex,
                 transform: 'translate3d(-9999px, -9999px, 0)',
                 opacity: 0,
               }}
@@ -558,34 +665,34 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
                 className="pointer-events-none absolute -top-px -left-px w-2 h-2 border-t border-l transition-opacity duration-150"
                 style={{
                   borderColor: palette.accentHex,
-                  opacity: active ? 1 : 0.72,
+                  opacity: active ? 1 : 0.85,
                 }}
               />
               <span
                 className="pointer-events-none absolute -top-px -right-px w-2 h-2 border-t border-r transition-opacity duration-150"
                 style={{
                   borderColor: palette.accentHex,
-                  opacity: active ? 1 : 0.72,
+                  opacity: active ? 1 : 0.85,
                 }}
               />
               <span
                 className="pointer-events-none absolute -bottom-px -left-px w-2 h-2 border-b border-l transition-opacity duration-150"
                 style={{
                   borderColor: palette.accentHex,
-                  opacity: active ? 1 : 0.72,
+                  opacity: active ? 1 : 0.85,
                 }}
               />
               <span
                 className="pointer-events-none absolute -bottom-px -right-px w-2 h-2 border-b border-r transition-opacity duration-150"
                 style={{
                   borderColor: palette.accentHex,
-                  opacity: active ? 1 : 0.72,
+                  opacity: active ? 1 : 0.85,
                 }}
               />
 
               {/* Header row: Label + Pin / Number / Expand toggle */}
-              <div className="flex items-center justify-between gap-1.5">
-                <span className="text-[10px] font-medium tracking-wide text-neutral-400 truncate">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-medium tracking-wide text-neutral-200 truncate">
                   {spec.label}
                 </span>
                 <div className="flex items-center gap-1 shrink-0">
@@ -596,10 +703,10 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
                       onClick={(e) => handleResetPin(spec.id, e)}
                       title="Automatische Verfolgung wiederherstellen"
                       aria-label={`Position von ${spec.label} lösen`}
-                      className="inline-flex items-center justify-center p-0.5 rounded text-neutral-400 hover:text-white transition-colors cursor-pointer"
+                      className="inline-flex items-center justify-center p-0.5 rounded text-neutral-300 hover:text-white transition-colors cursor-pointer"
                     >
                       <Pin
-                        className="w-2.5 h-2.5"
+                        className="w-3 h-3"
                         style={{ color: palette.accentHex }}
                         aria-hidden="true"
                       />
@@ -614,12 +721,12 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
                     }}
                     title="Kamera auf diesen Punkt fokussieren"
                     aria-label={`${spec.label} in 3D fokussieren`}
-                    className="p-0.5 rounded text-neutral-500 hover:text-white transition-colors cursor-pointer"
+                    className="p-0.5 rounded text-neutral-300 hover:text-white transition-colors cursor-pointer"
                   >
-                    <Crosshair className="w-3 h-3" aria-hidden="true" />
+                    <Crosshair className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
                   <span
-                    className="font-mono-math text-[10px] opacity-80"
+                    className="font-mono-math text-[11px] font-medium"
                     style={{ color: palette.accentHex }}
                   >
                     0{idx + 1}
@@ -637,33 +744,33 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
                         ? `${spec.label} einklappen`
                         : `${spec.label} erweitern`
                     }
-                    className="p-0.5 -mr-1 rounded text-neutral-500 hover:text-white transition-colors cursor-pointer"
+                    className="p-0.5 -mr-1 rounded text-neutral-300 hover:text-white transition-colors cursor-pointer"
                   >
                     {isExpanded ? (
-                      <ChevronUp className="w-3 h-3" aria-hidden="true" />
+                      <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
                     ) : (
-                      <ChevronDown className="w-3 h-3" aria-hidden="true" />
+                      <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
                     )}
                   </button>
                 </div>
               </div>
 
               {/* Primary Live Value */}
-              <div className="font-mono-math mt-0.5 text-[12px] font-medium text-neutral-100 truncate">
+              <div className="font-mono-math mt-1 text-[13.5px] leading-snug font-semibold text-white truncate">
                 {spec.value(values)}
               </div>
 
               {/* Concise Live Subline */}
-              <div className="mt-0.5 text-[10px] text-neutral-500 truncate">
+              <div className="mt-0.5 text-[11.5px] leading-snug text-neutral-300 truncate">
                 {spec.detail(values)}
               </div>
 
               {/* Expandable Dynamic Detail Drawer */}
               {isExpanded && (
-                <div className="mt-2 pt-2 border-t border-white/[0.08] space-y-1.5">
+                <div className="mt-2.5 pt-2.5 border-t border-white/15 space-y-2">
                   {(spec.subFormula || formula) && (
                     <div
-                      className="font-mono-math text-[10px] leading-snug break-words"
+                      className="font-mono-math text-[11.5px] leading-snug break-words font-medium"
                       style={{ color: palette.accentHex }}
                     >
                       {spec.subFormula
@@ -674,7 +781,7 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
                     </div>
                   )}
                   {(spec.note || modelNote) && (
-                    <p className="text-[10px] leading-relaxed text-neutral-400">
+                    <p className="text-[11.5px] leading-relaxed text-neutral-200">
                       {spec.note
                         ? typeof spec.note === 'function'
                           ? spec.note(values)
@@ -682,13 +789,13 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
                         : modelNote}
                     </p>
                   )}
-                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/[0.06] text-[9.5px] font-mono-math text-neutral-500">
+                  <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-white/10 text-[10.5px] font-mono-math text-neutral-400">
                     <span>XYZ</span>
                     <span
                       ref={(el) => {
                         coordRefs.current[idx] = el;
                       }}
-                      className="text-neutral-300 tabular-nums"
+                      className="text-neutral-100 tabular-nums"
                     >
                       0,00 · 0,00 · 0,00
                     </span>
@@ -698,9 +805,9 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
                       type="button"
                       data-callout-action="reset-pos"
                       onClick={(e) => handleResetPin(spec.id, e)}
-                      className="mt-1 inline-flex items-center gap-1 text-[10px] text-neutral-400 hover:text-white transition-colors cursor-pointer"
+                      className="mt-1 inline-flex items-center gap-1.5 text-[11px] text-neutral-300 hover:text-white transition-colors cursor-pointer"
                     >
-                      <RotateCcw className="w-2.5 h-2.5" aria-hidden="true" />
+                      <RotateCcw className="w-3 h-3" aria-hidden="true" />
                       <span>Wieder automatisch verfolgen</span>
                     </button>
                   )}

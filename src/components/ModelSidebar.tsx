@@ -5,7 +5,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { ChevronDown, Compass, Keyboard, Play, Search, X } from 'lucide-react';
+import { ChevronDown, Compass, Keyboard, Play, Search, Star, X } from 'lucide-react';
 import { categoryOf, MODEL_CATEGORIES } from '../patterns/categories';
 import { GUIDED_TOURS, GuidedTour } from '../patterns/tours';
 import {
@@ -20,6 +20,8 @@ interface ModelSidebarProps {
   activePatternId: PatternId;
   activeTourId?: string | null;
   palette: PaletteConfig;
+  favorites: PatternId[];
+  onToggleFavorite: (id: PatternId) => void;
   onClose: () => void;
   onShowShortcuts: () => void;
   onSelectPattern: (id: PatternId) => void;
@@ -31,6 +33,8 @@ export const ModelSidebar: React.FC<ModelSidebarProps> = ({
   activePatternId,
   activeTourId,
   palette,
+  favorites,
+  onToggleFavorite,
   onClose,
   onShowShortcuts,
   onSelectPattern,
@@ -270,6 +274,69 @@ export const ModelSidebar: React.FC<ModelSidebarProps> = ({
           aria-label="Mathematische Modelle nach Kategorie"
           className="flex-1 overflow-y-auto px-2.5 py-2 space-y-1 no-scrollbar"
         >
+          {!normalizedQuery && favorites.length > 0 && (
+            <div className="mb-2 pb-1.5 border-b border-white/[0.07]">
+              <div className="flex items-center gap-1.5 px-2 py-1 text-[11px] font-medium text-neutral-400">
+                <Star
+                  className="w-3 h-3"
+                  style={{ color: palette.accentHex, fill: palette.accentHex }}
+                  aria-hidden="true"
+                />
+                <span className="flex-1">Favoriten</span>
+                <span className="font-mono-math text-[10px] text-neutral-500">
+                  {favorites.length}
+                </span>
+              </div>
+              <ul className="space-y-0.5">
+                {favorites.map((id) => {
+                  const pattern = PATTERN_MAP[id];
+                  if (!pattern) return null;
+                  const isActive = id === activePatternId;
+                  return (
+                    <li key={`fav-${id}`} className="flex items-center gap-0.5">
+                      <button
+                        type="button"
+                        onClick={() => handleChoose(id)}
+                        title={pattern.title}
+                        aria-current={isActive ? 'true' : undefined}
+                        className={`flex-1 min-w-0 min-h-10 sm:min-h-8 text-left pl-6 pr-2 rounded-lg text-xs font-medium truncate transition-colors cursor-pointer ${
+                          isActive
+                            ? 'bg-white/[0.1]'
+                            : 'text-neutral-300 hover:bg-white/[0.05] hover:text-white'
+                        }`}
+                        style={
+                          isActive
+                            ? {
+                                color: palette.accentHex,
+                                boxShadow: `inset 0 0 0 1px ${palette.accentHex}55`,
+                              }
+                            : undefined
+                        }
+                      >
+                        {pattern.shortLabel}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onToggleFavorite(id)}
+                        aria-label={`${pattern.shortLabel} aus Favoriten entfernen`}
+                        className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-neutral-400 hover:text-white hover:bg-white/[0.06] shrink-0 cursor-pointer"
+                      >
+                        <Star
+                          className="w-3 h-3"
+                          style={{
+                            color: palette.accentHex,
+                            fill: palette.accentHex,
+                          }}
+                          aria-hidden="true"
+                        />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+
           {filteredCategories.length === 0 ? (
             <div className="px-3 py-8 text-center">
               <p className="text-xs text-neutral-400">
@@ -325,14 +392,15 @@ export const ModelSidebar: React.FC<ModelSidebarProps> = ({
                       {category.ids.map((id) => {
                         const pattern = PATTERN_MAP[id];
                         const isActive = id === activePatternId;
+                        const isFav = favorites.includes(id);
                         return (
-                          <li key={id}>
+                          <li key={id} className="group flex items-center gap-0.5">
                             <button
                               type="button"
                               onClick={() => handleChoose(id)}
                               title={pattern.title}
                               aria-current={isActive ? 'true' : undefined}
-                              className={`w-full min-h-11 sm:min-h-8 text-left pl-7 pr-2.5 rounded-lg text-xs font-medium truncate transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-1px] focus-visible:outline-white/40 ${
+                              className={`flex-1 min-w-0 min-h-11 sm:min-h-8 text-left pl-7 pr-2 rounded-lg text-xs font-medium truncate transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-1px] focus-visible:outline-white/40 ${
                                 isActive
                                   ? 'bg-white/[0.1]'
                                   : 'text-neutral-300 hover:bg-white/[0.05] hover:text-white'
@@ -347,6 +415,34 @@ export const ModelSidebar: React.FC<ModelSidebarProps> = ({
                               }
                             >
                               {pattern.shortLabel}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onToggleFavorite(id)}
+                              aria-label={
+                                isFav
+                                  ? `${pattern.shortLabel} aus Favoriten entfernen`
+                                  : `${pattern.shortLabel} als Favorit anheften`
+                              }
+                              title={isFav ? 'Favorit entfernen' : 'Als Favorit anheften'}
+                              className={`inline-flex items-center justify-center w-8 h-8 rounded-lg transition-opacity shrink-0 cursor-pointer ${
+                                isFav
+                                  ? 'opacity-100 text-neutral-300 hover:bg-white/[0.06]'
+                                  : 'opacity-40 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 text-neutral-500 hover:text-white hover:bg-white/[0.06]'
+                              }`}
+                            >
+                              <Star
+                                className="w-3 h-3"
+                                style={
+                                  isFav
+                                    ? {
+                                        color: palette.accentHex,
+                                        fill: palette.accentHex,
+                                      }
+                                    : undefined
+                                }
+                                aria-hidden="true"
+                              />
                             </button>
                           </li>
                         );

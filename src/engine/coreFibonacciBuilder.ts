@@ -433,6 +433,31 @@ export function buildFibonacci(
     getBloomProgress() {
       return bloomProgress;
     },
+    getDragHandles() {
+      const dome = lastValues.dome ?? 0.85;
+      const apexY =
+        seedLife[0] > 0 ? seedPosY[0] : dome * 1.25;
+      return [
+        {
+          id: 'domeCenter',
+          label: 'Raumkrümmung k ziehen',
+          position: [0, apexY, 0],
+          hitRadiusPx: 28,
+          plane: 'vertical',
+        },
+      ];
+    },
+    onDragHandle(handleId, localPoint) {
+      if (handleId !== 'domeCenter') return null;
+      const nextDome = Math.max(
+        -1.0,
+        Math.min(2.2, Math.round((localPoint.y / 1.25) * 20) / 20)
+      );
+      return {
+        values: { dome: nextDome },
+        readout: `Krümmung k = ${nextDome.toFixed(2).replace('.', ',')}`,
+      };
+    },
     dispose() {
       disposeObjectTree(group);
     },

@@ -1,11 +1,32 @@
 import * as THREE from 'three';
 import { PaletteConfig } from '../patterns/types';
 
+import type { Equation2DStats } from '../utils/equation2dStore';
+
 export interface PiStats {
   estimate: number;
   total: number;
   inside: number;
   polygonN: number;
+}
+
+export interface DesiredCameraView {
+  target: [number, number, number];
+  distance: number;
+}
+
+export interface DragHandleSpec {
+  id: string;
+  label: string;
+  position: [number, number, number];
+  hitRadiusPx?: number;
+  plane?: 'xy' | 'camera' | 'vertical';
+}
+
+export interface DragUpdateResult {
+  values?: Record<string, number>;
+  customFormula?: string;
+  readout?: string;
 }
 
 export interface ActivePatternObject {
@@ -26,6 +47,17 @@ export interface ActivePatternObject {
   getBloomProgress?: () => number;
   getPiStats?: () => PiStats;
   resetPi?: () => void;
+  getDesiredCameraView?: () => DesiredCameraView | null;
+  getEquation2DStats?: () => Equation2DStats;
+  getCalloutAnchors?: () => Array<[number, number, number]>;
+  resetGrowth?: () => void;
+  getDragHandles?: () => DragHandleSpec[];
+  onDragHandle?: (
+    handleId: string,
+    localPoint: THREE.Vector3,
+    isStart: boolean
+  ) => DragUpdateResult | null;
+  onDragEnd?: (handleId: string) => void;
   setWireframe?: (enabled: boolean, palette: PaletteConfig) => void;
   dispose: () => void;
 }

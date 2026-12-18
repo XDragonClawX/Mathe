@@ -15,6 +15,10 @@ export const MODEL_CATEGORIES: ModelCategory[] = [
     ids: ['pi', 'ulam', 'growth'],
   },
   {
+    label: '2D-Gleichungen & Kreisbewegung',
+    ids: ['linear2d', 'exponential2d', 'euler2d'],
+  },
+  {
     label: 'Chaos & Fraktale',
     ids: ['lorenz', 'rossler', 'aizawa', 'pendulum', 'mandelbrot', 'cosmicfractal'],
   },
@@ -104,4 +108,18 @@ export function categoryOf(id: PatternId): string {
 /** Models for which the φ spiral guide is offered. */
 export function supportsSpiralGuide(id: PatternId): boolean {
   return id === 'fibonacci' || id === 'nautilus';
+}
+
+/** Models rendered as flat 2D planes inside the main viewport. */
+export function is2DPattern(id: PatternId): boolean {
+  return (
+    id === 'linear2d' ||
+    id === 'exponential2d' ||
+    id === 'euler2d'
+  );
+}
+
+/** Models with directly editable custom equations and endless growth. */
+export function supportsCustomFormula(id: PatternId): boolean {
+  return id === 'linear2d' || id === 'exponential2d';
 }

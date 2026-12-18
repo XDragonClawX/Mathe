@@ -11,6 +11,7 @@ export interface SharedView {
   patternId: PatternId;
   values: Record<string, number>;
   paletteId: PaletteId;
+  formula?: string;
 }
 
 export const DEFAULT_PALETTE: PaletteId = 'amber';
@@ -65,21 +66,31 @@ export function parseHash(hash: string): SharedView | null {
   }
 
   const color = search.get('farbe') ?? '';
+  const formulaParam = search.get('formel') ?? undefined;
   return {
     patternId,
     values,
     paletteId: hasOwn(PALETTES, color) ? (color as PaletteId) : DEFAULT_PALETTE,
+    ...(formulaParam ? { formula: formulaParam } : {}),
   };
 }
 
 /** Only settings that differ from the defaults end up in the link. */
-export function buildHash({ patternId, values, paletteId }: SharedView): string {
+export function buildHash({
+  patternId,
+  values,
+  paletteId,
+  formula,
+}: SharedView): string {
   const search = new URLSearchParams();
   for (const { key } of linkParams(patternId)) {
     const value = values[key];
     if (Math.abs(value - DEFAULTS[patternId][key]) > 1e-5) {
       search.set(key, String(Number(value.toFixed(4))));
     }
+  }
+  if (formula && formula.trim()) {
+    search.set('formel', formula.trim());
   }
   if (paletteId !== DEFAULT_PALETTE) search.set('farbe', paletteId);
   const query = search.toString();
