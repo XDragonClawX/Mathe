@@ -18,7 +18,7 @@ import { MeasureOverlay } from './components/MeasureOverlay';
 import { MicControls } from './components/MicControls';
 import { ModelSidebar } from './components/ModelSidebar';
 import type { PiHistoryPoint } from './components/PiConvergenceChart';
-import { Presentation, PresentationSettings } from './components/Presentation';
+import { Presentation } from './components/Presentation';
 import { ImageOptions, ShareMenu } from './components/ShareMenu';
 import { ShortcutHelp } from './components/ShortcutHelp';
 import {
@@ -47,17 +47,21 @@ import {
   MeasurementResult,
 } from './engine/MathSceneController';
 import { PiStats } from './engine/patternBuilders';
+import { useParamAnimation } from './hooks/useParamAnimation';
+import { useValueHistory } from './hooks/useValueHistory';
+import { usePresentation } from './hooks/usePresentation';
+import { useSceneStatus } from './hooks/useSceneStatus';
+import { useTours } from './hooks/useTours';
+import { SceneNotices } from './components/SceneNotices';
+import { buildCommandActions } from './commands/buildCommandActions';
 import { useAppShortcuts } from './hooks/useAppShortcuts';
 import { useMicrophone } from './hooks/useMicrophone';
 import { PATTERN_CALLOUTS } from './patterns/callouts';
 import {
   is2DPattern,
-  MODEL_CATEGORIES,
-  PATTERN_ORDER,
   supportsCustomFormula,
   supportsSpiralGuide,
 } from './patterns/categories';
-import { GuidedTour } from './patterns/tours';
 import {
   Equation2DStats,
   getStoredCustomFormula,
@@ -194,45 +198,61 @@ export default function App() {
     radiusB: null,
     angleDeg: null,
   });
-  const [activeTour, setActiveTour] = useState<{
-    tour: GuidedTour;
-    stepIndex: number;
-    autoAdvance: boolean;
-  } | null>(null);
   const [openMenu, setOpenMenu] = useState<MenuId | null>(null);
+  // Werden nach ihrer Definition weiter unten gesetzt; die Hooks brauchen sie früher
+  const selectPatternRef = useRef<
+    (id: PatternId, updateUrl?: boolean, clearTour?: boolean) => void
+  >(() => {});
+  const selectPaletteRef = useRef<(id: PaletteId) => void>(() => {});
+  const sceneStatus = useSceneStatus();
+  const {
+    contextLost,
+    webglError,
+    setContextLost,
+    setWebglError,
+    setPatternError,
+  } = sceneStatus;
+  const {
+    fullscreen,
+    presenting,
+    presentation,
+    setPresentation,
+    toggleFullscreen,
+    startPresentation,
+    endPresentation,
+    stepPresentation,
+  } = usePresentation({
+    patternIdRef,
+    selectPatternRef,
+    onStart: () => {
+      setModelMenuOpen(false);
+      setOpenMenu(null);
+    },
+  });
+  const {
+    activeTour,
+    setActiveTour,
+    handleStartTour,
+    handleStepTour,
+    handleJumpTour,
+    handleToggleTourAutoAdvance,
+    handleExitTour,
+  } = useTours({
+    allValuesRef,
+    setAllValues,
+    controllerRef,
+    selectPatternRef,
+    selectPaletteRef,
+    onStart: () => setOpenMenu(null),
+  });
   const [imageOptions, setImageOptions] = useState<ImageOptions>({
     longSide: 3840,
     transparent: false,
     labels: false,
   });
-  const [fullscreen, setFullscreen] = useState<boolean>(false);
-  const [presenting, setPresenting] = useState<boolean>(false);
-  const [presentation, setPresentation] = useState<PresentationSettings>({
-    group: '',
-    seconds: 20,
-  });
-  // Whether the presentation opened fullscreen itself and has to close it
-  const ownFullscreenRef = useRef(false);
   const [bookmarkStore, setBookmarkStore] = useState<BookmarkStore>(() =>
     loadBookmarks()
   );
-  const [contextLost, setContextLost] = useState<boolean>(false);
-  const [webglError, setWebglError] = useState<boolean>(false);
-  // Nach 5 s ohne Wiederherstellung den Knopf „Neu laden“ zeigen
-  const [contextLostLong, setContextLostLong] = useState(false);
-  useEffect(() => {
-    if (!contextLost) {
-      setContextLostLong(false);
-      return;
-    }
-    const t = window.setTimeout(() => setContextLostLong(true), 5000);
-    return () => window.clearTimeout(t);
-  }, [contextLost]);
-  const [patternError, setPatternError] = useState<{
-    id: PatternId;
-    kind: 'load' | 'runtime';
-  } | null>(null);
-
   const [soundEnabled, setSoundEnabled] = useState<boolean>(false);
   const [soundVolume, setSoundVolume] = useState<number>(0.55);
   const [soundReadout, setSoundReadout] = useState<string>('');
@@ -734,6 +754,12 @@ export default function App() {
     tweenPatternValues(patternId, defaults, 480);
   }, [patternId, tweenPatternValues]);
 
+  const undoApply = useCallback(
+    (id: PatternId, target: Record<string, number>) =>
+      tweenPatternValues(id, target, 260),
+    [tweenPatternValues]
+  );
+
   const handleResetPi = useCallback(() => {
     controllerRef.current?.resetPi();
     setPiHistory([]);
@@ -852,62 +878,8 @@ export default function App() {
     await downloadCanvas(image, imageFileName(activePattern, shownValues));
   };
 
-  const toggleFullscreen = useCallback(() => {
-    ownFullscreenRef.current = false;
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    else document.documentElement.requestFullscreen?.().catch(() => {});
-  }, []);
-
-  const endPresentation = useCallback(() => {
-    setPresenting(false);
-    if (ownFullscreenRef.current && document.fullscreenElement) {
-      document.exitFullscreen().catch(() => {});
-    }
-    ownFullscreenRef.current = false;
-  }, []);
-
-  const stepPresentation = useCallback(
-    (step: 1 | -1) => {
-      const ids =
-        MODEL_CATEGORIES.find((c) => c.label === presentation.group)?.ids ??
-        PATTERN_ORDER;
-      const index = ids.indexOf(patternIdRef.current);
-      const next = index < 0 ? 0 : (index + step + ids.length) % ids.length;
-      // No history entries, otherwise Back would replay the whole show
-      handleSelectPattern(ids[next], false);
-    },
-    [presentation.group, handleSelectPattern]
-  );
-
-  const startPresentation = useCallback(() => {
-    setModelMenuOpen(false);
-    setOpenMenu(null);
-    setPresenting(true);
-    const group = MODEL_CATEGORIES.find((c) => c.label === presentation.group);
-    if (group && !group.ids.includes(patternIdRef.current)) stepPresentation(1);
-    // iPhones have no fullscreen for web pages, the show runs anyway
-    if (!document.fullscreenElement && document.fullscreenEnabled) {
-      ownFullscreenRef.current = true;
-      document.documentElement.requestFullscreen().catch(() => {
-        ownFullscreenRef.current = false;
-      });
-    }
-  }, [presentation.group, stepPresentation]);
-
-  useEffect(() => {
-    const onFullscreenChange = () => {
-      const active = document.fullscreenElement !== null;
-      setFullscreen(active);
-      // Esc leaves fullscreen without a key event
-      if (!active && ownFullscreenRef.current) {
-        ownFullscreenRef.current = false;
-        setPresenting(false);
-      }
-    };
-    document.addEventListener('fullscreenchange', onFullscreenChange);
-    return () =>
-      document.removeEventListener('fullscreenchange', onFullscreenChange);
-  }, []);
+  selectPatternRef.current = handleSelectPattern;
+  selectPaletteRef.current = handleSelectPalette;
 
   const handleTogglePlaying = useCallback(() => {
     setPlaying((prev) => {
@@ -1022,80 +994,6 @@ export default function App() {
     controllerRef.current?.clearMeasurement();
   }, []);
 
-  const applyTourStop = useCallback(
-    (tour: GuidedTour, idx: number) => {
-      const stop = tour.stops[idx];
-      if (!stop) return;
-      if (stop.paletteId) {
-        handleSelectPalette(stop.paletteId);
-      }
-      if (stop.values) {
-        const merged = sanitizePatternValues(stop.patternId, {
-          ...allValuesRef.current[stop.patternId],
-          ...stop.values,
-        });
-        allValuesRef.current = {
-          ...allValuesRef.current,
-          [stop.patternId]: merged,
-        };
-        setAllValues(allValuesRef.current);
-      }
-      handleSelectPattern(stop.patternId, false, false);
-      if (stop.cameraPreset && stop.cameraPreset !== 'default') {
-        const preset = stop.cameraPreset;
-        requestAnimationFrame(() => {
-          controllerRef.current?.applyCameraPreset(preset);
-        });
-      }
-    },
-    [handleSelectPalette, handleSelectPattern]
-  );
-
-  const handleStartTour = useCallback(
-    (tour: GuidedTour) => {
-      setOpenMenu(null);
-      setActiveTour({ tour, stepIndex: 0, autoAdvance: false });
-      applyTourStop(tour, 0);
-    },
-    [applyTourStop]
-  );
-
-  const activeTourRef = useRef(activeTour);
-  activeTourRef.current = activeTour;
-
-  const handleStepTour = useCallback(
-    (delta: -1 | 1) => {
-      const cur = activeTourRef.current;
-      if (!cur) return;
-      const len = cur.tour.stops.length;
-      const nextIdx = (cur.stepIndex + delta + len) % len;
-      setActiveTour({ ...cur, stepIndex: nextIdx });
-      applyTourStop(cur.tour, nextIdx);
-    },
-    [applyTourStop]
-  );
-
-  const handleJumpTour = useCallback(
-    (idx: number) => {
-      const cur = activeTourRef.current;
-      if (!cur) return;
-      const clamped = Math.max(0, Math.min(cur.tour.stops.length - 1, idx));
-      setActiveTour({ ...cur, stepIndex: clamped });
-      applyTourStop(cur.tour, clamped);
-    },
-    [applyTourStop]
-  );
-
-  const handleToggleTourAutoAdvance = useCallback(() => {
-    setActiveTour((prev) =>
-      prev ? { ...prev, autoAdvance: !prev.autoAdvance } : null
-    );
-  }, []);
-
-  const handleExitTour = useCallback(() => {
-    setActiveTour(null);
-  }, []);
-
   const handleToggleCallouts = useCallback(() => {
     setCalloutsVisible((prev) => !prev);
   }, []);
@@ -1123,149 +1021,102 @@ export default function App() {
     setPaletteOpen(false);
   }, []);
 
-  const commandActions = useMemo<CommandAction[]>(() => {
-    const list: CommandAction[] = [
-      {
-        id: 'toggle-play',
-        label: playing ? 'Animation pausieren' : 'Animation starten',
-        detail: 'Zeitentwicklung der Szene umschalten',
-        shortcut: 'Leertaste',
-        keywords: 'play pause start stopp animation',
-        run: handleTogglePlaying,
-      },
-      {
-        id: 'toggle-sound',
-        label: soundEnabled ? 'Klang ausschalten' : 'Klang einschalten',
-        detail: 'Mathematische Sonifikation der Parameter',
-        shortcut: 'M',
-        keywords: 'ton musik audio sound stumm',
-        run: handleToggleSound,
-      },
-      {
-        id: 'reset-camera',
-        label: is2D ? '2D-Ansicht zentrieren' : 'Kamera zentrieren',
-        detail: 'Auf die Standardperspektive zurücksetzen',
-        shortcut: 'R',
-        keywords: 'kamera reset zentrieren fokus ansicht',
-        run: handleResetCamera,
-      },
-    ];
-    if (is2D) {
-      list.push({
-        id: 'reset-2d-growth',
-        label: 'Wachstum & Winkel zurücksetzen (t = 0)',
-        detail: '2D-Fortschritt und Kamera-Zoom neu starten',
-        keywords: 'reset 2d wachstum t=0 neu starten',
-        run: handleResetGrowth,
-      });
-    } else {
-      list.push(
+  const commandActions = useMemo<CommandAction[]>(
+    () =>
+      buildCommandActions(
         {
-          id: 'toggle-wireframe',
-          label: wireframe ? 'Drahtgitter ausschalten' : 'Drahtgitter einschalten',
-          detail: 'Geometrie-Netz sichtbar machen',
-          shortcut: 'W',
-          keywords: 'wireframe gitter netz 3d',
-          run: handleToggleWireframe,
+          playing,
+          soundEnabled,
+          is2D,
+          wireframe,
+          clippingEnabled: clippingConfig.enabled,
+          autoOrbit,
+          measuring: measurement.active,
+          glowEnabled: bloomConfig.enabled,
+          calloutsVisible,
+          valuesOpen,
         },
         {
-          id: 'toggle-clipping',
-          label: clippingConfig.enabled
-            ? 'Schnitt-Ebene ausblenden'
-            : 'Schnitt-Ebene einblenden',
-          detail: '3D-Querschnitt durch das Modell',
-          shortcut: 'S',
-          keywords: 'querschnitt schnitt clipping',
-          run: handleToggleClipping,
-        },
-        {
-          id: 'toggle-orbit',
-          label: autoOrbit ? 'Auto-Orbit anhalten' : 'Auto-Orbit starten',
-          detail: 'Automatische Kameradrehung umschalten',
-          shortcut: 'O',
-          keywords: 'drehen orbit rotation kamera',
-          run: handleToggleAutoOrbit,
+          handleTogglePlaying,
+          handleToggleSound,
+          handleResetCamera,
+          handleResetGrowth,
+          handleToggleWireframe,
+          handleToggleClipping,
+          handleToggleAutoOrbit,
+          handleToggleMeasure,
+          handleToggleGlow,
+          handleToggleCallouts,
+          toggleValues,
+          toggleModelMenu,
+          showShortcuts,
         }
-      );
-    }
-    list.push(
-      {
-        id: 'toggle-measure',
-        label: measurement.active ? 'Messwerkzeug beenden' : 'Abstände messen',
-        detail: 'Zwei Punkte auf dem Modell anklicken',
-        shortcut: 'D',
-        keywords: 'messen abstand winkel distanz lineal',
-        run: handleToggleMeasure,
-      },
-      {
-        id: 'toggle-glow',
-        label: bloomConfig.enabled ? 'Glow ausschalten' : 'Glow einschalten',
-        detail: 'Lichtschein und Bloom-Effekt umschalten',
-        shortcut: 'B',
-        keywords: 'glow bloom licht leuchten',
-        run: handleToggleGlow,
-      },
-      {
-        id: 'toggle-callouts',
-        label: calloutsVisible ? 'Callouts ausblenden' : 'Callouts einblenden',
-        detail: 'Formel-Beschriftungen im Sichtfeld',
-        shortcut: 'C',
-        keywords: 'callouts beschriftung labels hinweise',
-        run: handleToggleCallouts,
-      },
-      {
-        id: 'toggle-values',
-        label: valuesOpen ? 'Werte-Leiste einklappen' : 'Werte-Leiste öffnen',
-        detail: 'Parameter und Regler links anzeigen',
-        shortcut: 'H',
-        keywords: 'werte regler parameter schieberegler',
-        run: toggleValues,
-      },
-      {
-        id: 'toggle-models',
-        label: 'Modellauswahl & Touren öffnen',
-        detail: 'Alle Kategorien und Themen-Touren',
-        shortcut: 'L',
-        keywords: 'modelle kategorien touren katalog',
-        run: toggleModelMenu,
-      },
-      {
-        id: 'show-shortcuts',
-        label: 'Tastenkürzel anzeigen',
-        detail: 'Alle verfügbaren Kürzel im Überblick',
-        shortcut: '?',
-        keywords: 'hilfe tasten shortcuts',
-        run: showShortcuts,
-      }
-    );
-    return list;
-  }, [
-    autoOrbit,
-    bloomConfig.enabled,
-    calloutsVisible,
-    clippingConfig.enabled,
-    handleResetCamera,
-    handleResetGrowth,
-    handleToggleAutoOrbit,
-    handleToggleCallouts,
-    handleToggleClipping,
-    handleToggleGlow,
-    handleToggleMeasure,
-    handleTogglePlaying,
-    handleToggleSound,
-    handleToggleWireframe,
-    is2D,
-    measurement.active,
-    playing,
-    showShortcuts,
-    soundEnabled,
-    toggleModelMenu,
-    toggleValues,
-    valuesOpen,
-    wireframe,
-  ]);
+      ),
+    [
+      autoOrbit,
+      bloomConfig.enabled,
+      calloutsVisible,
+      clippingConfig.enabled,
+      handleResetCamera,
+      handleResetGrowth,
+      handleToggleAutoOrbit,
+      handleToggleCallouts,
+      handleToggleClipping,
+      handleToggleGlow,
+      handleToggleMeasure,
+      handleTogglePlaying,
+      handleToggleSound,
+      handleToggleWireframe,
+      is2D,
+      measurement.active,
+      playing,
+      showShortcuts,
+      soundEnabled,
+      toggleModelMenu,
+      toggleValues,
+      valuesOpen,
+      wireframe,
+    ]
+  );
+
+  const activeValuesRef = useRef(activeValues);
+  activeValuesRef.current = activeValues;
+  const paramAnimation = useParamAnimation(
+    patternId,
+    activePattern.params,
+    activeValuesRef,
+    handleChangeValue
+  );
+  const valueHistory = useValueHistory(
+    patternId,
+    activeValues,
+    undoApply,
+    paramAnimation.animated.size > 0
+  );
+
+  // Wer einen Regler selbst bewegt, hält dessen Pendeln an
+  const handleUserChangeValue = useCallback(
+    (key: string, value: number) => {
+      paramAnimation.stop(key);
+      handleChangeValue(key, value);
+    },
+    [paramAnimation, handleChangeValue]
+  );
+  // Wertsprünge (Rückgängig, Zurücksetzen, Lesezeichen) beenden das Pendeln,
+  // sonst überschreibt es den neuen Wert sofort wieder
+  const { stopAll: stopParamAnimation } = paramAnimation;
+  const undoValues = useCallback(() => {
+    stopParamAnimation();
+    valueHistory.undo();
+  }, [stopParamAnimation, valueHistory]);
+  const redoValues = useCallback(() => {
+    stopParamAnimation();
+    valueHistory.redo();
+  }, [stopParamAnimation, valueHistory]);
 
   useAppShortcuts({
+    undoValues,
+    redoValues,
     helpOpen,
     paletteOpen,
     patternId,
@@ -1406,78 +1257,11 @@ export default function App() {
         </Suspense>
       )}
 
-      {/* Hinweis, wenn ein einzelnes Modell nicht lädt oder abstürzt */}
-      {patternError && patternError.id === patternId && !webglError && !contextLost && (
-        <div
-          role="alert"
-          className="absolute left-1/2 top-20 z-30 w-[min(92vw,26rem)] -translate-x-1/2 rounded-xl border border-white/10 bg-[#0d1119]/95 p-4 text-sm text-neutral-300 shadow-xl backdrop-blur"
-        >
-          <p className="font-medium text-white">
-            {patternError.kind === 'load'
-              ? `„${PATTERN_MAP[patternError.id]?.shortLabel ?? patternError.id}“ konnte nicht geladen werden.`
-              : `„${PATTERN_MAP[patternError.id]?.shortLabel ?? patternError.id}“ ist auf einen Fehler gestoßen.`}
-          </p>
-          <p className="mt-1 text-xs text-neutral-400">
-            {patternError.kind === 'load'
-              ? 'Prüfe die Internetverbindung und versuche es erneut.'
-              : 'Die übrige App läuft weiter. Du kannst es erneut versuchen oder ein anderes Modell wählen.'}
-          </p>
-          <div className="mt-3 flex gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setPatternError(null);
-                controllerRef.current?.retryPattern();
-              }}
-              className="rounded-lg bg-white/15 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/25"
-            >
-              Erneut versuchen
-            </button>
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="rounded-lg px-3 py-1.5 text-xs text-neutral-300 hover:bg-white/10"
-            >
-              Seite neu laden
-            </button>
-            <button
-              type="button"
-              onClick={() => setPatternError(null)}
-              aria-label="Hinweis schließen"
-              className="ml-auto rounded-lg px-2 py-1.5 text-xs text-neutral-400 hover:bg-white/10"
-            >
-              Schließen
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* WebGL Fallback / Context Lost Notice */}
-      {(webglError || contextLost) && (
-        <div className="absolute inset-0 z-30 flex items-center justify-center bg-[#07090e]/95 px-6 text-center">
-          <div className="max-w-md space-y-2">
-            <h2 className="font-display text-xl font-medium text-white">
-              3D-Ansicht derzeit nicht verfügbar
-            </h2>
-            <p className="text-sm text-neutral-400">
-              {contextLost
-                ? contextLostLong
-                  ? 'Die Grafikkarte hat die 3D-Ansicht nicht zurückgegeben. Lade die Seite neu, um weiterzumachen.'
-                  : 'Der Grafik-Kontext wurde unterbrochen. Einen Moment, die Ansicht wird wiederhergestellt …'
-                : 'Dein Browser unterstützt die benötigte WebGL-Darstellung nicht.'}
-            </p>
-            {contextLostLong && (
-              <button
-                type="button"
-                onClick={() => window.location.reload()}
-                className="mt-2 rounded-lg border border-white/15 bg-white/10 px-4 py-2 text-sm font-medium text-white hover:bg-white/20"
-              >
-                Seite neu laden
-              </button>
-            )}
-          </div>
-        </div>
-      )}
+      <SceneNotices
+        patternId={patternId}
+        status={sceneStatus}
+        onRetry={() => controllerRef.current?.retryPattern()}
+      />
 
       {presenting ? (
         <Presentation
@@ -1617,6 +1401,7 @@ export default function App() {
               palette={activePalette}
               onShowShortcuts={showShortcuts}
               onClose={closeMenu}
+              onSelectPattern={(id) => handleSelectPattern(id)}
             />
           )}
 
@@ -1660,6 +1445,12 @@ export default function App() {
           />
 
           <ValuesPanel
+            canUndo={valueHistory.canUndo}
+            canRedo={valueHistory.canRedo}
+            onUndo={undoValues}
+            onRedo={redoValues}
+            animatedKeys={paramAnimation.animated}
+            onToggleAnimate={paramAnimation.toggle}
             activePattern={activePattern}
             values={shownValues}
             lockedKeys={micStatus === 'on' ? micInfo?.keys : undefined}
@@ -1689,15 +1480,21 @@ export default function App() {
             bloomSpeed={bloomSpeed}
             bookmarks={bookmarkStore[patternId] ?? []}
             onSaveBookmark={handleSaveBookmark}
-            onLoadBookmark={handleLoadBookmark}
+            onLoadBookmark={(bm) => {
+              stopParamAnimation();
+              handleLoadBookmark(bm);
+            }}
             onDeleteBookmark={handleDeleteBookmark}
             spiralVisible={spiralGuideVisible}
             spiralSettings={spiralSettings}
             onToggleSpiral={handleToggleSpiral}
             onChangeSpiralSettings={setSpiralSettings}
-            onChangeValue={handleChangeValue}
+            onChangeValue={handleUserChangeValue}
             onApplyFourierPreset={handleApplyFourierPreset}
-            onResetValues={handleResetValues}
+            onResetValues={() => {
+              stopParamAnimation();
+              handleResetValues();
+            }}
             onResetPi={handleResetPi}
             onToggleOpen={toggleValues}
             onChangeVolume={handleChangeVolume}

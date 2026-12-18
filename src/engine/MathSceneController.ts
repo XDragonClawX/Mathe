@@ -195,6 +195,8 @@ export class MathSceneController {
     typeof document !== 'undefined' && document.visibilityState === 'hidden';
   private mountToken = 0;
   private tickErrorStreak = 0;
+  /** Kamera-Faktor für schmale Bildschirme (Hochformat), siehe computeFramingScale */
+  private framingScale = 1;
   private fpsAccumTime = 0;
   private fpsFrameCount = 0;
   private adaptiveDowngraded = false;
@@ -270,7 +272,13 @@ export class MathSceneController {
 
     this.camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 120);
     const pDef = PATTERN_MAP[initialPattern];
-    this.camera.position.set(...pDef.cameraPosition);
+    this.framingScale = MathSceneController.computeFramingScale(width, height);
+    this.defaultFog.density = 0.022 / this.framingScale;
+    this.camera.position
+      .set(...pDef.cameraPosition)
+      .sub(new THREE.Vector3(...pDef.cameraTarget))
+      .multiplyScalar(this.framingScale)
+      .add(new THREE.Vector3(...pDef.cameraTarget));
 
     const targetDpr = Math.min(window.devicePixelRatio || 1, this.quality.maxDpr);
     this.renderer = new THREE.WebGLRenderer({
@@ -306,8 +314,8 @@ export class MathSceneController {
 
       this.bloomPass = new UnrealBloomPass(
         new THREE.Vector2(width, height),
-        this.bloomConfig.strength,
-        this.bloomConfig.radius,
+        this.effectiveBloomStrength(width, height),
+        this.effectiveBloomRadius(width, height),
         this.bloomConfig.threshold
       );
       this.bloomPass.enabled =
@@ -423,7 +431,7 @@ export class MathSceneController {
     this.controls.dampingFactor = 0.06;
     this.controls.enablePan = false;
     this.controls.minDistance = 2.4;
-    this.controls.maxDistance = 28;
+    this.controls.maxDistance = 28 * this.framingScale;
     this.controls.maxPolarAngle = Math.PI * 0.86;
     this.controls.target.set(...pDef.cameraTarget);
     this.controls.update();
@@ -849,7 +857,7 @@ export class MathSceneController {
     this.scene.fog = is2DPattern(id) ? null : this.defaultFog;
     this.stage.group.visible = this.gridVisibleFlag && !is2DPattern(id);
     if (!is2DPattern(id)) {
-      this.controls.maxDistance = 28;
+      this.controls.maxDistance = 28 * this.framingScale;
       if (this.camera.far !== 120) {
         this.camera.far = 120;
         this.camera.updateProjectionMatrix();
@@ -1174,8 +1182,8 @@ export class MathSceneController {
     if (this.bloomPass) {
       this.bloomPass.enabled =
         this.bloomConfig.enabled && this.bloomConfig.strength > 0.001;
-      this.bloomPass.strength = this.bloomConfig.strength;
-      this.bloomPass.radius = this.bloomConfig.radius;
+      this.bloomPass.strength = this.effectiveBloomStrength();
+      this.bloomPass.radius = this.effectiveBloomRadius();
       this.bloomPass.threshold = this.bloomConfig.threshold;
     }
     this.requestRender();
@@ -1343,8 +1351,9 @@ export class MathSceneController {
       .set(goalPos[0], goalPos[1], goalPos[2])
       .sub(this._goalTarget);
     this._goalSph.setFromVector3(this._goalOffset);
+    // Kamerapositionen sind für Querformat gedacht: im Hochformat weiter weg
     this._goalSph.radius = THREE.MathUtils.clamp(
-      this._goalSph.radius,
+      this._goalSph.radius * this.framingScale,
       this.controls.minDistance,
       this.controls.maxDistance
     );
@@ -1524,8 +1533,74 @@ export class MathSceneController {
     }
     if (this.bloomPass) {
       this.bloomPass.resolution.set(width, height);
+      this.bloomPass.strength = this.effectiveBloomStrength(width, height);
+      this.bloomPass.radius = this.effectiveBloomRadius(width, height);
     }
+    this.updateFraming(width, height);
     this.requestRender();
+  }
+
+  /**
+   * Faktor für den Kameraabstand. Die Modelle sind für Querformat (≈ 1,25 : 1
+   * und breiter) eingerichtet. Bei schmaleren Bildschirmen wird der seitliche
+   * Blickwinkel enger und das Modell abgeschnitten, also rückt die Kamera
+   * zurück (gedämpft, damit das Modell im Hochformat nicht winzig wird).
+   */
+  private static computeFramingScale(width: number, height: number): number {
+    const aspect = width / Math.max(1, height);
+    if (aspect >= 1.25) return 1;
+    return Math.min(2.4, Math.pow(1.25 / aspect, 0.8));
+  }
+
+  /**
+   * Wie stark der Glow auf diesem Bildschirm wirkt (0.45 bis 1).
+   * Der Bloom streut in Pixeln: Auf schmalen Bildschirmen deckt er einen
+   * viel größeren Teil des Modells ab und überstrahlt es.
+   */
+  private bloomScreenFactor(
+    width = this.container.clientWidth,
+    height = this.container.clientHeight
+  ): number {
+    return Math.max(0.45, Math.min(1, Math.min(width, height) / 820));
+  }
+
+  private effectiveBloomStrength(
+    width = this.container.clientWidth,
+    height = this.container.clientHeight
+  ): number {
+    return this.bloomConfig.strength * this.bloomScreenFactor(width, height);
+  }
+
+  private effectiveBloomRadius(
+    width = this.container.clientWidth,
+    height = this.container.clientHeight
+  ): number {
+    const f = this.bloomScreenFactor(width, height);
+    return this.bloomConfig.radius * (0.5 + 0.5 * f);
+  }
+
+  /** Passt Kameraabstand und Nebel an, wenn sich das Seitenverhältnis ändert. */
+  private updateFraming(width: number, height: number): void {
+    const next = MathSceneController.computeFramingScale(width, height);
+    if (Math.abs(next - this.framingScale) < 0.02) return;
+    const ratio = next / this.framingScale;
+    this.framingScale = next;
+    this.defaultFog.density = 0.022 / next;
+    if (!is2DPattern(this.currentPatternId)) {
+      this.controls.maxDistance = 28 * next;
+    }
+    if (this.camTransitionActive) {
+      this._goalSph.radius = THREE.MathUtils.clamp(
+        this._goalSph.radius * ratio,
+        this.controls.minDistance,
+        this.controls.maxDistance
+      );
+    } else {
+      this._orbitOffset.copy(this.camera.position).sub(this.controls.target);
+      this._orbitOffset.multiplyScalar(ratio);
+      this.camera.position.copy(this.controls.target).add(this._orbitOffset);
+      this.controls.update();
+    }
   }
 
   private stopLoop(): void {
@@ -1867,7 +1942,11 @@ export class MathSceneController {
         Number.isFinite(rawView.distance) &&
         rawView.target.every((v) => Number.isFinite(v))
           ? {
-              distance: THREE.MathUtils.clamp(rawView.distance, 2.5, 400),
+              distance: THREE.MathUtils.clamp(
+                rawView.distance * this.framingScale,
+                2.5,
+                400
+              ),
               target: rawView.target.map((v) =>
                 THREE.MathUtils.clamp(v, -1000, 1000)
               ) as [number, number, number],

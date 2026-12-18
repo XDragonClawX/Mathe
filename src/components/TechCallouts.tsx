@@ -392,6 +392,22 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
           const focusRing = focusRingRefs.current[idx];
           const dot = dotRefs.current[idx];
           if (!box) return;
+          // Ungültige Messwerte (z. B. beim schnellen Modellwechsel) nicht
+          // übernehmen: NaN bliebe sonst dauerhaft in der Position stecken
+          if (
+            !t ||
+            ![t.tx, t.ty, t.ax, t.ay, t.bw, t.bh].every(Number.isFinite)
+          ) {
+            box.style.opacity = '0';
+            for (const el of [line, edgeDot, ring, focusRing, dot]) {
+              if (el) el.style.opacity = '0';
+            }
+            return;
+          }
+          const stored = posRef.current[idx];
+          if (stored && !(Number.isFinite(stored.x) && Number.isFinite(stored.y))) {
+            delete posRef.current[idx];
+          }
 
           const current = posRef.current[idx];
           const isManual = Boolean(manualPosRef.current[spec.id]);

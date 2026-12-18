@@ -135,7 +135,7 @@ export function captionPainter(
   const bottom = window.innerHeight;
   return (ctx) => {
     ctx.textBaseline = 'alphabetic';
-    ctx.font = '500 18px Outfit, sans-serif';
+    ctx.font = '500 18px "Outfit Variable", Outfit, sans-serif';
     ctx.fillStyle = '#ffffff';
     ctx.fillText(title, 24, bottom - 44);
     ctx.font = '400 13px "IBM Plex Mono", monospace';
@@ -151,6 +151,12 @@ export async function paintOverlays(
   offsetX = 0
 ): Promise<void> {
   const ctx = canvas.getContext('2d')!;
+  // Die Schriften sind lokal eingebunden und laden erst bei Bedarf: vor dem
+  // Malen sicherstellen, dass sie bereit sind, sonst greift die Ersatzschrift.
+  await Promise.all([
+    document.fonts.load('500 18px "Outfit Variable"'),
+    document.fonts.load('400 13px "IBM Plex Mono"'),
+  ]).catch(() => undefined);
   const scale = canvas.width / window.innerWidth;
   ctx.setTransform(scale, 0, 0, scale, offsetX * scale, 0);
   for (const paint of painters) await paint(ctx);

@@ -45,12 +45,17 @@ export const TourOverlay: React.FC<TourOverlayProps> = ({
   if (!stop) return null;
 
   return (
-    <aside
-      aria-label={`Themen-Tour: ${tour.title}`}
-      className="pointer-events-auto fixed z-20 top-[82px] sm:top-[84px] left-1/2 w-[calc(100vw-24px)] max-w-lg phi-glass-surface phi-spring-menu-header rounded-2xl px-4 py-3 text-left"
+    // Außen zentrieren, innen animieren: Die Einblend-Animation setzt selbst
+    // `transform` und würde sonst die Zentrierung überschreiben
+    <div
+      className="pointer-events-none fixed z-20 top-[82px] sm:top-[84px] left-1/2 w-[calc(100vw-24px)] max-w-lg"
       style={{
         transform: `translateX(calc(-50% + ${shiftX}px))`,
       }}
+    >
+    <aside
+      aria-label={`Themen-Tour: ${tour.title}`}
+      className="pointer-events-auto w-full phi-glass-surface phi-spring-menu-header rounded-2xl px-4 py-3 text-left"
     >
       {/* Tour header & exit */}
       <div className="flex items-center justify-between gap-2">
@@ -167,5 +172,6 @@ export const TourOverlay: React.FC<TourOverlayProps> = ({
         </button>
       </div>
     </aside>
+    </div>
   );
 };

@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { BookOpen, FunctionSquare, Keyboard, X } from 'lucide-react';
+import { ArrowRight, BookOpen, FunctionSquare, Keyboard, X } from 'lucide-react';
 import { PATTERN_DERIVATIONS } from '../patterns/derivations';
-import { PaletteConfig, PatternDef } from '../patterns/types';
+import { RELATED_PATTERNS } from '../patterns/related';
+import { PaletteConfig, PATTERN_MAP, PatternDef, PatternId } from '../patterns/types';
 
 interface InfoDrawerProps {
   pattern: PatternDef;
@@ -9,6 +10,8 @@ interface InfoDrawerProps {
   palette: PaletteConfig;
   onShowShortcuts: () => void;
   onClose: () => void;
+  /** Wechselt zu einem verwandten Modell */
+  onSelectPattern: (id: PatternId) => void;
 }
 
 export const InfoDrawer: React.FC<InfoDrawerProps> = ({
@@ -17,9 +20,13 @@ export const InfoDrawer: React.FC<InfoDrawerProps> = ({
   palette,
   onShowShortcuts,
   onClose,
+  onSelectPattern,
 }) => {
   const [tab, setTab] = useState<'overview' | 'derivation'>('derivation');
   const deriv = PATTERN_DERIVATIONS[pattern.id];
+  const related = (RELATED_PATTERNS[pattern.id] ?? []).filter(
+    (r) => PATTERN_MAP[r.id]
+  );
 
   return (
     <aside
@@ -181,6 +188,41 @@ export const InfoDrawer: React.FC<InfoDrawerProps> = ({
               </p>
             </div>
           </>
+        )}
+
+        {related.length > 0 && (
+          <nav
+            aria-label="Verwandte Modelle"
+            className="pt-2.5 border-t border-white/[0.08]"
+          >
+            <h3 className="text-[11px] font-medium uppercase tracking-wider text-neutral-400 mb-1.5">
+              Gleiche Mathematik in …
+            </h3>
+            <ul className="space-y-1">
+              {related.map((r) => (
+                <li key={r.id}>
+                  <button
+                    type="button"
+                    onClick={() => onSelectPattern(r.id)}
+                    className="group w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-left bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.06] transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-xs font-medium text-white">
+                        {PATTERN_MAP[r.id].shortLabel}
+                      </span>
+                      <span className="block text-[11px] leading-snug text-neutral-400">
+                        {r.reason}
+                      </span>
+                    </span>
+                    <ArrowRight
+                      className="w-3.5 h-3.5 shrink-0 text-neutral-500 group-hover:text-white transition-colors"
+                      aria-hidden="true"
+                    />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </nav>
         )}
       </div>
 

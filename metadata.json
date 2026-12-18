@@ -2,5 +2,5 @@
   "name": "PhiRaum",
   "description": "Interaktive 3D-Visualisierung von mathematischen Funktionen, Fibonacci-Mustern und Naturstrukturen im dunklen Raumdesign.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": []
 }

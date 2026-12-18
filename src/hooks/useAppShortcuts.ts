@@ -29,6 +29,8 @@ interface UseAppShortcutsOptions {
   toggleModelMenu: () => void;
   toggleValues: () => void;
   closeMenus: () => void;
+  undoValues: () => void;
+  redoValues: () => void;
 }
 
 export function useAppShortcuts(opts: UseAppShortcutsOptions): void {
@@ -58,6 +60,8 @@ export function useAppShortcuts(opts: UseAppShortcutsOptions): void {
     toggleModelMenu,
     toggleValues,
     closeMenus,
+    undoValues,
+    redoValues,
   } = opts;
 
   useEffect(() => {
@@ -66,6 +70,20 @@ export function useAppShortcuts(opts: UseAppShortcutsOptions): void {
         e.preventDefault();
         if (!helpOpen) toggleCommandPalette();
         return;
+      }
+      if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+        const key = e.key.toLowerCase();
+        const t = e.target as HTMLElement | null;
+        const typing =
+          !!t &&
+          (['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName) || t.isContentEditable) &&
+          (t as HTMLInputElement).type !== 'range';
+        if (!typing && !helpOpen && !paletteOpen && (key === 'z' || key === 'y')) {
+          e.preventDefault();
+          if (key === 'y' || e.shiftKey) redoValues();
+          else undoValues();
+          return;
+        }
       }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (helpOpen || paletteOpen) return;
@@ -147,5 +165,7 @@ export function useAppShortcuts(opts: UseAppShortcutsOptions): void {
     toggleModelMenu,
     toggleValues,
     closeMenus,
+    undoValues,
+    redoValues,
   ]);
 }

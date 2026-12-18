@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Repeat } from 'lucide-react';
 
 export interface NumericParamControlProps {
   id: string;
@@ -22,6 +23,10 @@ export interface NumericParamControlProps {
   layout?: 'stacked' | 'inline';
   labelClassName?: string;
   disabled?: boolean;
+  /** Regler pendelt gerade automatisch */
+  animating?: boolean;
+  /** Schaltet das automatische Pendeln; ohne Angabe kein Knopf */
+  onToggleAnimate?: () => void;
 }
 
 function formatDisplayValue(
@@ -77,6 +82,8 @@ export const NumericParamControl: React.FC<NumericParamControlProps> = ({
   layout = 'stacked',
   labelClassName,
   disabled = false,
+  animating = false,
+  onToggleAnimate,
 }) => {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
@@ -314,7 +321,29 @@ export const NumericParamControl: React.FC<NumericParamControlProps> = ({
         >
           {label}
         </label>
-        {numericBox}
+        <span className="flex items-center gap-1 shrink-0">
+          {onToggleAnimate && !disabled && (
+            <button
+              type="button"
+              onClick={onToggleAnimate}
+              aria-pressed={animating}
+              aria-label={`${label} automatisch hin und her bewegen`}
+              title={animating ? 'Pendeln anhalten' : 'Regler automatisch pendeln lassen'}
+              className={`inline-flex h-6 w-6 items-center justify-center rounded-md transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40 ${
+                animating
+                  ? 'bg-white/[0.12]'
+                  : 'text-neutral-500 hover:text-white hover:bg-white/[0.08]'
+              }`}
+              style={animating ? { color: accentHex } : undefined}
+            >
+              <Repeat
+                className={`w-3 h-3${animating ? ' motion-safe:animate-pulse' : ''}`}
+                aria-hidden="true"
+              />
+            </button>
+          )}
+          {numericBox}
+        </span>
       </div>
       <input
         id={id}

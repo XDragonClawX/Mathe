@@ -5,8 +5,10 @@ import {
   ChevronLeft,
   Plus,
   Repeat,
+  Redo2,
   RotateCcw,
   SlidersHorizontal,
+  Undo2,
   Sprout,
   Trash2,
 } from 'lucide-react';
@@ -63,6 +65,12 @@ interface ValuesPanelProps {
   onChangeValue: (key: string, value: number) => void;
   onApplyFourierPreset: (preset: FourierPreset) => void;
   onResetValues: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
+  onUndo: () => void;
+  onRedo: () => void;
+  animatedKeys: ReadonlySet<string>;
+  onToggleAnimate: (key: string) => void;
   onResetPi: () => void;
   onToggleOpen: () => void;
   onChangeVolume: (volume: number) => void;
@@ -100,6 +108,12 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
   onChangeValue,
   onApplyFourierPreset,
   onResetValues,
+  canUndo,
+  canRedo,
+  onUndo,
+  onRedo,
+  animatedKeys,
+  onToggleAnimate,
   onResetPi,
   onToggleOpen,
   onChangeVolume,
@@ -186,6 +200,26 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
           {bookmarks.length > 0 && (
             <span className="font-mono-math text-[10px]">{bookmarks.length}</span>
           )}
+        </button>
+        <button
+          type="button"
+          onClick={onUndo}
+          disabled={!canUndo}
+          aria-label="Letzte Wertänderung rückgängig machen"
+          title="Rückgängig (Strg+Z)"
+          className={`${iconButtonClass} text-neutral-400 disabled:opacity-35 disabled:pointer-events-none`}
+        >
+          <Undo2 className="w-3.5 h-3.5" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          onClick={onRedo}
+          disabled={!canRedo}
+          aria-label="Wertänderung wiederholen"
+          title="Wiederholen (Strg+Y)"
+          className={`${iconButtonClass} text-neutral-400 disabled:opacity-35 disabled:pointer-events-none`}
+        >
+          <Redo2 className="w-3.5 h-3.5" aria-hidden="true" />
         </button>
         <button
           type="button"
@@ -321,6 +355,8 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
                 unit={param.unit ?? ''}
                 accentHex={palette.accentHex}
                 disabled={lockedKeys.includes(param.key)}
+                animating={animatedKeys.has(param.key)}
+                onToggleAnimate={() => onToggleAnimate(param.key)}
                 onChange={(next) => onChangeValue(param.key, next)}
               />
             );
