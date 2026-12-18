@@ -43,7 +43,10 @@ function createParticleTexture(): THREE.CanvasTexture {
  * 1) Primary reactive stream (460 glowing particles) shaped by the active pattern.
  * 2) Soft deep ambient field (240 atmospheric particles) for rich 3D parallax.
  */
-export function createParticleField(initialPalette: PaletteConfig): ParticleField {
+export function createParticleField(
+  initialPalette: PaletteConfig,
+  densityScale = 1
+): ParticleField {
   const group = new THREE.Group();
   const glowTex = createParticleTexture();
 
@@ -52,8 +55,8 @@ export function createParticleField(initialPalette: PaletteConfig): ParticleFiel
   const _cC = new THREE.Color();
   const _cOut = new THREE.Color();
 
-  // --- Layer 1: Reactive mathematical particle swarm (460 particles) ---
-  const SWARM_COUNT = 460;
+  // --- Layer 1: Reactive mathematical particle swarm ---
+  const SWARM_COUNT = Math.max(120, Math.round(460 * densityScale));
   const swarmPos = new Float32Array(SWARM_COUNT * 3);
   const swarmCol = new Float32Array(SWARM_COUNT * 3);
   const swarmSeed = new Float32Array(SWARM_COUNT);
@@ -91,8 +94,8 @@ export function createParticleField(initialPalette: PaletteConfig): ParticleFiel
   swarmPoints.frustumCulled = false;
   group.add(swarmPoints);
 
-  // --- Layer 2: Soft deep parallax motes (240 particles) ---
-  const DEEP_COUNT = 240;
+  // --- Layer 2: Soft deep parallax motes ---
+  const DEEP_COUNT = Math.max(60, Math.round(240 * densityScale));
   const deepPos = new Float32Array(DEEP_COUNT * 3);
   const deepCol = new Float32Array(DEEP_COUNT * 3);
   const deepBaseY = new Float32Array(DEEP_COUNT);

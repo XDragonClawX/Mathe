@@ -1,0 +1,135 @@
+import { useEffect } from 'react';
+import { CameraPreset } from '../engine/MathSceneController';
+import { supportsSpiralGuide } from '../patterns/categories';
+import { PatternId } from '../patterns/types';
+
+interface UseAppShortcutsOptions {
+  helpOpen: boolean;
+  patternId: PatternId;
+  presenting: boolean;
+  endPresentation: () => void;
+  startPresentation: () => void;
+  stepPresentation: (step: 1 | -1) => void;
+  toggleFullscreen: () => void;
+  handleResetCamera: () => void;
+  handleApplyCameraPreset: (preset: CameraPreset) => void;
+  handleToggleAutoOrbit: () => void;
+  handleToggleCallouts: () => void;
+  handleToggleClipping: () => void;
+  handleToggleMeasure: () => void;
+  handleToggleGlow: () => void;
+  handleToggleParticles: () => void;
+  handleTogglePlaying: () => void;
+  handleToggleSound: () => void;
+  handleToggleSpiral: () => void;
+  handleToggleWireframe: () => void;
+  showShortcuts: () => void;
+  toggleModelMenu: () => void;
+  toggleValues: () => void;
+  closeMenus: () => void;
+}
+
+export function useAppShortcuts(opts: UseAppShortcutsOptions): void {
+  const {
+    helpOpen,
+    patternId,
+    presenting,
+    endPresentation,
+    startPresentation,
+    stepPresentation,
+    toggleFullscreen,
+    handleResetCamera,
+    handleApplyCameraPreset,
+    handleToggleAutoOrbit,
+    handleToggleCallouts,
+    handleToggleClipping,
+    handleToggleMeasure,
+    handleToggleGlow,
+    handleToggleParticles,
+    handleTogglePlaying,
+    handleToggleSound,
+    handleToggleSpiral,
+    handleToggleWireframe,
+    showShortcuts,
+    toggleModelMenu,
+    toggleValues,
+    closeMenus,
+  } = opts;
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (helpOpen) return;
+      const target = e.target as HTMLElement | null;
+      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) {
+        return;
+      }
+      if (e.code === 'Space') {
+        if (target?.closest('button')?.matches(':focus-visible')) return;
+        e.preventDefault();
+        handleTogglePlaying();
+      } else if (e.key === 'Escape') {
+        closeMenus();
+        if (presenting) endPresentation();
+      } else if (presenting && e.key === 'ArrowRight') {
+        stepPresentation(1);
+      } else if (presenting && e.key === 'ArrowLeft') {
+        stepPresentation(-1);
+      } else if (presenting && ['?', 'l', 'h'].includes(e.key.toLowerCase())) {
+        return;
+      } else if (e.key === '?') {
+        showShortcuts();
+      } else {
+        const actions: Record<string, () => void> = {
+          l: toggleModelMenu,
+          h: toggleValues,
+          c: handleToggleCallouts,
+          g: () => {
+            if (supportsSpiralGuide(patternId)) handleToggleSpiral();
+          },
+          w: handleToggleWireframe,
+          s: handleToggleClipping,
+          d: handleToggleMeasure,
+          b: handleToggleGlow,
+          p: handleToggleParticles,
+          o: handleToggleAutoOrbit,
+          r: handleResetCamera,
+          '1': () => handleApplyCameraPreset('top'),
+          '2': () => handleApplyCameraPreset('front'),
+          '3': () => handleApplyCameraPreset('side'),
+          '4': () => handleApplyCameraPreset('close'),
+          m: handleToggleSound,
+          f: toggleFullscreen,
+          v: presenting ? endPresentation : startPresentation,
+        };
+        actions[e.key.toLowerCase()]?.();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    helpOpen,
+    patternId,
+    presenting,
+    endPresentation,
+    startPresentation,
+    stepPresentation,
+    toggleFullscreen,
+    handleResetCamera,
+    handleApplyCameraPreset,
+    handleToggleAutoOrbit,
+    handleToggleCallouts,
+    handleToggleClipping,
+    handleToggleMeasure,
+    handleToggleGlow,
+    handleToggleParticles,
+    handleTogglePlaying,
+    handleToggleSound,
+    handleToggleSpiral,
+    handleToggleWireframe,
+    showShortcuts,
+    toggleModelMenu,
+    toggleValues,
+    closeMenus,
+  ]);
+}

@@ -5,7 +5,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { ChevronDown, ChevronUp, Pin, RotateCcw } from 'lucide-react';
+import { ChevronDown, ChevronUp, Crosshair, Pin, RotateCcw } from 'lucide-react';
 import { CalloutSpec } from '../patterns/callouts';
 import { PaletteConfig } from '../patterns/types';
 
@@ -40,6 +40,8 @@ interface TechCalloutsProps {
   modelNote?: string;
   /** Model identifier to reset transient UI state on model change */
   patternId?: string;
+  /** Smoothly flies the 3D camera onto the chosen callout anchor */
+  onFocusAnchor?: (anchor: [number, number, number]) => void;
 }
 
 interface BoxState {
@@ -81,6 +83,7 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
       formula,
       modelNote,
       patternId,
+      onFocusAnchor,
     },
     ref
   ) => {
@@ -602,6 +605,19 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
                       />
                     </button>
                   )}
+                  <button
+                    type="button"
+                    data-callout-action="focus"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onFocusAnchor?.(spec.anchor(values));
+                    }}
+                    title="Kamera auf diesen Punkt fokussieren"
+                    aria-label={`${spec.label} in 3D fokussieren`}
+                    className="p-0.5 rounded text-neutral-500 hover:text-white transition-colors cursor-pointer"
+                  >
+                    <Crosshair className="w-3 h-3" aria-hidden="true" />
+                  </button>
                   <span
                     className="font-mono-math text-[10px] opacity-80"
                     style={{ color: palette.accentHex }}
@@ -645,17 +661,25 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
               {/* Expandable Dynamic Detail Drawer */}
               {isExpanded && (
                 <div className="mt-2 pt-2 border-t border-white/[0.08] space-y-1.5">
-                  {formula && (
+                  {(spec.subFormula || formula) && (
                     <div
                       className="font-mono-math text-[10px] leading-snug break-words"
                       style={{ color: palette.accentHex }}
                     >
-                      {formula}
+                      {spec.subFormula
+                        ? typeof spec.subFormula === 'function'
+                          ? spec.subFormula(values)
+                          : spec.subFormula
+                        : formula}
                     </div>
                   )}
-                  {modelNote && (
+                  {(spec.note || modelNote) && (
                     <p className="text-[10px] leading-relaxed text-neutral-400">
-                      {modelNote}
+                      {spec.note
+                        ? typeof spec.note === 'function'
+                          ? spec.note(values)
+                          : spec.note
+                        : modelNote}
                     </p>
                   )}
                   <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/[0.06] text-[9.5px] font-mono-math text-neutral-500">

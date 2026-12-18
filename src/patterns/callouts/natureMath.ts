@@ -1,0 +1,335 @@
+import type { CalloutSpec } from './types';
+import { fmt } from './types';
+
+export const NATURE_MATH_CALLOUTS = {
+  fibonacci: [
+    {
+      id: 'fib-angle',
+      anchor: (v) => [3.4, Math.max(-0.6, v.dome * 0.15), 1.4],
+      side: 'right',
+      slotY: 28,
+      label: 'Goldener Winkel',
+      value: (v) => `${fmt(v.angle, 2)}°`,
+      detail: (v) => {
+        const diff = Math.abs(v.angle - 137.508);
+        return diff < 0.08
+          ? 'Optimum · φ ≈ 1,618'
+          : `Δ ${fmt(diff, 2)}° zum Optimum`;
+      },
+      subFormula: 'α = 360° · (1 − 1/φ) ≈ 137,508°',
+      note: 'Dieser irrationale Drehwinkel verhindert radiale Speichen und nutzt Licht sowie Platz zwischen benachbarten Samen maximal aus.',
+    },
+    {
+      id: 'fib-core',
+      anchor: (v) => [-0.4, Math.max(-0.2, v.dome * 1.15), 0.2],
+      side: 'left',
+      slotY: 32,
+      label: 'Spiral-Kern',
+      value: (v) => `${Math.round(v.count)} Elemente`,
+      detail: (v) => {
+        const bp = v._bloom ?? 1;
+        const pct = Math.round(bp * 100);
+        if (bp < 0.25) return `Knospe · Wachstum ${pct} %`;
+        if (bp < 0.96) return `Aufblühen · Wachstum ${pct} %`;
+        return 'Volle Blüte · rₙ = c · √n';
+      },
+      subFormula: 'rₙ = c · √n · A_Zelle ≈ konst.',
+      note: 'Weil der Radius mit √n wächst, beansprucht jeder neue Keimling im Zentrum bis zum Rand dieselbe Fläche – es entstehen Fibonacci-Parastichen.',
+    },
+    {
+      id: 'fib-dome',
+      anchor: (v) => [2.2, Math.max(-1.6, v.dome * -0.55), -2.4],
+      side: 'right',
+      slotY: 56,
+      label: 'Raumkrümmung',
+      value: (v) => `k = ${fmt(v.dome, 2)}`,
+      detail: (v) =>
+        v.dome > 0.2
+          ? 'Konvexe Kuppel'
+          : v.dome < -0.2
+          ? 'Konkaver Kelch'
+          : 'Ebene Scheibe',
+      subFormula: (v) => `y(r) = ${fmt(v.dome, 2)} · (1 − r²/R²)`,
+      note: 'Die Wölbung überträgt die planare Vogel-Phyllotaxis in den dreidimensionalen Raum – von flachen Blütenböden bis zu kegelförmigen Kiefernzapfen.',
+    },
+  ],
+  nautilus: [
+    {
+      id: 'naut-growth',
+      anchor: () => [3.4, 0.7, 0.8],
+      side: 'right',
+      slotY: 29,
+      label: 'Wachstumsfaktor',
+      value: (v) => `b = ${fmt(v.growth, 3)}`,
+      detail: () => 'r(θ) = a · e^(b·θ)',
+      subFormula: (v) => `r(θ+2π)/r(θ) = e^(2π·${fmt(v.growth, 3)})`,
+      note: 'Pro voller Umdrehung vergrößert sich der Windungsabstand um einen festen Faktor – die Schale vergrößert sich, ohne ihre Form je zu ändern.',
+    },
+    {
+      id: 'naut-chambers',
+      anchor: () => [-2.2, 0.2, 1.4],
+      side: 'left',
+      slotY: 34,
+      label: 'Kammer-Septen',
+      value: (v) => `${Math.round(v.chambers)} Segmente`,
+      detail: (v) => `${fmt(v.turns, 1)} Windungen`,
+      subFormula: 'V_k / V_(k−1) = konst. (Gnomon)',
+      note: 'Gewölbte Trennwände teilen das Gehäuse in gasgefüllte Auftriebskammern, während der Sipho-Kanal durch alle Septen hindurch den Druck ausgleicht.',
+    },
+    {
+      id: 'naut-pitch',
+      anchor: (v) => [1.4, Math.min(1.6, v.pitch * 0.9), -1.8],
+      side: 'right',
+      slotY: 56,
+      label: 'Raumhöhe',
+      value: (v) => `h = ${fmt(v.pitch, 2)}`,
+      detail: () => 'Selbstähnliche Helix',
+      subFormula: 'dr / dθ = b · r · tan(ψ) = konst.',
+      note: 'Mit steigender Ganghöhe hebt sich die Spira aus der Ebene in eine konische Schneckenschale, deren Tangentenwinkel stets konstant bleibt.',
+    },
+  ],
+  rose: [
+    {
+      id: 'rose-petals',
+      anchor: (v) => [2.4 * v.openness, 0.25, 1.3],
+      side: 'right',
+      slotY: 28,
+      label: 'Blatt-Symmetrie',
+      value: (v) => `n = ${Math.round(v.petals)}`,
+      detail: () => 'r(θ) = |cos(nθ / 2)|',
+      subFormula: (v) => `k = ${Math.round(v.petals)}/2 · Symmetrieachsen`,
+      note: 'Gerade und ungerade Frequenzen erzeugen gezackte oder überlappende Blütenblätter mit organischen Adern entlang der Krümmungslinien.',
+    },
+    {
+      id: 'rose-layers',
+      anchor: () => [-1.9, 0.6, 0.8],
+      side: 'left',
+      slotY: 33,
+      label: 'Schicht-Staffelung',
+      value: (v) => `${Math.round(v.layers)} Ebenen`,
+      detail: (v) => `Δφ = ${fmt(v.twist, 2)} rad`,
+      subFormula: (v) => `φ_L = L · ${fmt(v.twist, 2)} rad`,
+      note: 'Jede innere Blütenschicht dreht sich um einen festen Versatz gegen die äußere, sodass ein dichter, dreidimensionaler Kelch entsteht.',
+    },
+    {
+      id: 'rose-open',
+      anchor: (v) => [2.1, -0.85, -1.8 * Math.min(1.3, v.openness)],
+      side: 'right',
+      slotY: 56,
+      label: 'Kelch-Öffnung',
+      value: (v) => `s = ${fmt(v.openness, 2)}`,
+      detail: () => 'Organische Krümmung',
+      subFormula: 'z(r) ∝ r² · (1 − s/2) + Pollenzentrum',
+      note: 'Steuert, wie weit sich die äußeren Blütenblätter vom zentralen Staubfaden-Bett nach außen biegen und in den Raum entfalten.',
+    },
+  ],
+  lsystem: [
+    {
+      id: 'ls-gen',
+      anchor: () => [0, 1.9, 0.4],
+      side: 'right',
+      slotY: 27,
+      label: 'Verzweigung',
+      value: (v) => `${Math.round(v.generations)} Generationen`,
+      detail: (v) => `Astwinkel ${Math.round(v.angle)}°`,
+      subFormula: 'F → F[+F][−F] (Axiom → Krone)',
+      note: 'Mit jeder Rekursionsstufe ersetzt dieselbe Schreibregel jeden Zweig durch zwei neue Triebe und verdoppelt so die feine Kronenstruktur.',
+    },
+    {
+      id: 'ls-ratio',
+      anchor: () => [-1.6, 0.4, 0.6],
+      side: 'left',
+      slotY: 34,
+      label: 'Skalierung',
+      value: (v) => `r = ${fmt(v.ratio, 2)}`,
+      detail: () => 'Selbstähnliche Krone',
+      subFormula: (v) => `Lₙ = L₀ · ${fmt(v.ratio, 2)}ⁿ · D_M ≈ r³`,
+      note: 'Das Längenverhältnis zwischen Mutterstamm und Tochterast folgt Da Vincis Querschnittsregel und hält die Saftleitfläche konstant.',
+    },
+    {
+      id: 'ls-growth',
+      anchor: () => [1.3, -1.6, 0.4],
+      side: 'right',
+      slotY: 56,
+      label: 'Wachstumsphase',
+      value: (v) => `${Math.round((v.growth ?? 1) * 100)} %`,
+      detail: () => 'Rekursive L-System-Regel',
+      subFormula: 't_Wuchs ∈ [0, 1] → Knospen & Blattspitzen',
+      note: 'Zeitliches Entfalten von den ersten Hauptästen bis zu den zarten Triebspitzen und Blättern an den Enden des Fraktalbaums.',
+    },
+  ],
+  barnsley: [
+    {
+      id: 'ba-ifs',
+      anchor: () => [1.3, 2.1, 0.2],
+      side: 'right',
+      slotY: 28,
+      label: 'IFS-Punkte',
+      value: (v) => `${Math.round(v.density)} Punkte`,
+      detail: () => '4 affine Wahrscheinlichkeitsregeln',
+      subFormula: 'xₙ₊₁ = Aᵢxₙ + bᵢ (p = 1 %, 85 %, 7 %, 7 %)',
+      note: 'Das Chaos-Spiel springt per Zufall zwischen Stiel- und Fiederabbildungen – über tausende Punkte konvergiert der Attraktor zum perfekten Farnblatt.',
+    },
+    {
+      id: 'ba-curl',
+      anchor: () => [-1.2, 0.4, 0.4],
+      side: 'left',
+      slotY: 44,
+      label: 'Wölbung',
+      value: (v) => `${fmt(v.curl, 2)}`,
+      detail: () => 'Selbstähnliche Fiederstruktur',
+      subFormula: 'z(y) = κ · y² + Wind-Biegung',
+      note: 'Jedes kleine Teilblättchen wiederholt exakt die Krümmung des ganzen Farnwedels in verkleinertem Maßstab.',
+    },
+  ],
+  helix: [
+    {
+      id: 'hx-turns',
+      anchor: () => [1.55, 1.6, 0.5],
+      side: 'right',
+      slotY: 28,
+      label: 'Ganghöhe',
+      value: (v) => `${fmt(v.turns, 1)} Windungen`,
+      detail: () => 'Rechtsgängige Doppelhelix',
+      subFormula: 'P ≈ 3,4 nm / 10,5 Basenpaare',
+      note: 'Das Zucker-Phosphat-Rückgrat windet sich als B-DNA rechtsgängig entlang der Achse und schützt die innen liegenden Basen chemisch.',
+    },
+    {
+      id: 'hx-rungs',
+      anchor: () => [-1.4, 0.1, 0.8],
+      side: 'left',
+      slotY: 34,
+      label: 'Basenpaare',
+      value: (v) => `${Math.round(v.rungs)} Sprossen`,
+      detail: (v) => `Radius R = ${fmt(v.radius, 2)}`,
+      subFormula: 'A=T (2 H-Brücken) · G≡C (3 H-Brücken)',
+      note: 'Komplementäre Purin- und Pyrimidin-Ringe verbinden beide Stränge über spezifische Wasserstoffbrücken auf exakt konstantem Strangabstand.',
+    },
+    {
+      id: 'hx-anti',
+      anchor: () => [1.2, -1.6, -0.7],
+      side: 'right',
+      slotY: 56,
+      label: 'Furchen & Polarität',
+      value: () => '138° · 5′↔3′',
+      detail: () => 'Große & kleine Furche · A=T / G≡C',
+      subFormula: 'Δθ = 138° ≠ 180° → asymmetrische Furchen',
+      note: 'Weil beide Stränge nicht genau gegenüberliegen, entstehen eine breite große und eine schmale kleine Furche für das Ablesen durch Enzyme.',
+    },
+  ],
+  pi: [
+    {
+      id: 'pi-mc',
+      anchor: () => [2.1, 0.55, 0.8],
+      side: 'right',
+      slotY: 28,
+      label: 'Monte-Carlo-Wert',
+      value: (v) =>
+        (v._piTotal ?? 0) > 0
+          ? `π ≈ ${(v._piEst ?? Math.PI).toFixed(5).replace('.', ',')}`
+          : 'Starte …',
+      detail: (v) => {
+        const diff = Math.abs((v._piEst ?? Math.PI) - Math.PI);
+        return (v._piTotal ?? 0) > 0
+          ? `Δ ${diff.toFixed(5).replace('.', ',')} · ${Math.round(v._piTotal ?? 0)} Pkt.`
+          : '4 · Treffer / Gesamt';
+      },
+      subFormula: 'π ≈ 4 · N_Kreis / N_Gesamt (Fehler ∝ 1/√N)',
+      note: 'Zufällig im Quadrat platzierte Punkte schätzen das Flächenverhältnis zum eingeschriebenen Kreis und nähern sich statistisch der Zahl π an.',
+    },
+    {
+      id: 'pi-arch',
+      anchor: () => [-2.85, 0.1, 1.3],
+      side: 'left',
+      slotY: 32,
+      label: 'Archimedes-Grenzen',
+      value: (v) => {
+        const n = Math.max(3, Math.round(v.polygon ?? 10));
+        const low = n * Math.sin(Math.PI / n);
+        const high = n * Math.tan(Math.PI / n);
+        return `${fmt(low, 3)} < π < ${fmt(high, 3)}`;
+      },
+      detail: (v) => `${Math.round(v.polygon ?? 10)}-Eck innen & außen`,
+      subFormula: 'n·sin(π/n) < π < n·tan(π/n)',
+      note: 'Ein einbeschriebenes und ein umbeschriebenes regelmäßiges Vieleck schnüren den wahren Kreisumfang von unten und oben deterministisch ein.',
+    },
+    {
+      id: 'pi-ratio',
+      anchor: () => [2.5, -0.25, -2.1],
+      side: 'right',
+      slotY: 56,
+      label: 'Trefferquote',
+      value: (v) => {
+        const total = v._piTotal ?? 0;
+        const inside = v._piInside ?? 0;
+        const pct = total > 0 ? (inside / total) * 100 : 78.5;
+        return `${fmt(pct, 1)} % im Kreis`;
+      },
+      detail: () => 'Sollwert: π/4 ≈ 78,5 %',
+      subFormula: 'A_Kreis / A_Quadrat = π·r² / (2r)² = π/4',
+      note: 'Jeder Punkt mit x² + y² ≤ r² zählt als Treffer; mit steigender Stichprobe stabilisiert sich die Quote präzise bei 78,5398 %.',
+    },
+  ],
+  ulam: [
+    {
+      id: 'ul-n',
+      anchor: () => [2.2, 1.1, 0.9],
+      side: 'right',
+      slotY: 30,
+      label: 'Gitterumfang',
+      value: (v) => {
+        const s = Math.round(v.size);
+        return `${s * s} Zahlen`;
+      },
+      detail: (v) => `${Math.round(v.size)} × ${Math.round(v.size)} Spirale`,
+      subFormula: 'ℕ auf ℤ² in Quadratspirale um 1',
+      note: 'Die natürlichen Zahlen wickeln sich gegen den Uhrzeigersinn um den Ursprung; nur Primzahlen werden räumlich nach oben herausgehoben.',
+    },
+    {
+      id: 'ul-diag',
+      anchor: () => [-2.0, 0.6, -1.2],
+      side: 'left',
+      slotY: 36,
+      label: 'Primzahl-Diagonalen',
+      value: () => 'n² + n + 41',
+      detail: () => 'Eulers Primzahlpolynom',
+      subFormula: 'f(n) = 4n² + b·n + c entlang der 45°-Achsen',
+      note: 'Statt zufällig verstreut zu wirken, ballen sich Primzahlen auffällig entlang bestimmter quadratischer Diagonalen wie Eulers berühmtem Polynom.',
+    },
+  ],
+  growth: [
+    {
+      id: 'gr-exp',
+      anchor: () => [2.4, 2.2, -1.2],
+      side: 'right',
+      slotY: 26,
+      label: 'Exponentiell',
+      value: (v) => `k = ${fmt(v.rate, 2)}`,
+      detail: () => 'f(t) = a · e^(k·t)',
+      subFormula: 'df/dt = k · f(t) (unbegrenzte Zinseszins-Steigung)',
+      note: 'Die rote Außenbahn verdoppelt ihren Wert in festen Zeitabständen und übersteigt bei ungebremstem Wachstum rasch alle Ressourcen.',
+    },
+    {
+      id: 'gr-logi',
+      anchor: () => [1.8, 0.9, 0.0],
+      side: 'right',
+      slotY: 52,
+      label: 'Logistische Grenze',
+      value: (v) => `L = ${fmt(v.limit, 1)}`,
+      detail: () => 'Asymptotische Sättigung',
+      subFormula: 'df/dt = k · f · (1 − f / L)',
+      note: 'Die S-Kurve bremst sich ab dem Wendepunkt bei L/2 selbst ab und schmiegt sich stabil an die ökologische Kapazitätsgrenze an.',
+    },
+    {
+      id: 'gr-lin',
+      anchor: () => [-2.2, -0.4, 1.3],
+      side: 'left',
+      slotY: 42,
+      label: 'Startwert',
+      value: (v) => `a = ${fmt(v.start, 1)}`,
+      detail: () => 'Linear · Log · Gompertz',
+      subFormula: 'f(0) = a · Vergleich von 4 Wachstumsklassen',
+      note: 'Am gemeinsamen Ursprung starten alle Kurven identisch, bevor sich lineares, logarithmisches und Gompertz-Wachstum charakteristisch auffächern.',
+    },
+  ],
+} satisfies Record<string, CalloutSpec[]>;

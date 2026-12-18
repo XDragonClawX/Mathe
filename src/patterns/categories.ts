@@ -76,6 +76,10 @@ export const MODEL_CATEGORIES: ModelCategory[] = [
     ids: ['orbitals', 'doubleslit', 'bloch', 'tunneling'],
   },
   {
+    label: 'Wasserstoff-Orbitale (s, p, d, f)',
+    ids: ['orbital_s', 'orbital_p', 'orbital_d', 'orbital_f'],
+  },
+  {
     label: 'Biologie & Biophysik',
     ids: ['protein', 'mitosis', 'axon'],
   },

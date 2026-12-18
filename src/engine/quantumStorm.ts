@@ -5,6 +5,7 @@ export interface QuantumStormLayer {
   group: THREE.Group;
   setEnabled: (enabled: boolean) => void;
   isEnabled: () => boolean;
+  isActive: () => boolean;
   setPixelRatio: (ratio: number) => void;
   onPointerMove: (ndcX: number, ndcY: number, camera: THREE.Camera, target: THREE.Vector3) => void;
   onPointerImpulse: (ndcX: number, ndcY: number, camera: THREE.Camera, target: THREE.Vector3) => void;
@@ -120,14 +121,15 @@ const WEB_FRAG = /* glsl */ `
 
 export function createQuantumStorm(
   initialPalette: PaletteConfig,
-  pixelRatio = 1
+  pixelRatio = 1,
+  densityScale = 1
 ): QuantumStormLayer {
   const group = new THREE.Group();
   let enabled = true;
 
-  const NODE_COUNT = 260;
-  const WEB_NODE_COUNT = 120; // Subset evaluated for pairwise entanglement links
-  const MAX_LINKS = 320;
+  const NODE_COUNT = Math.max(80, Math.round(260 * densityScale));
+  const WEB_NODE_COUNT = Math.max(40, Math.round(120 * densityScale)); // Subset evaluated for pairwise entanglement links
+  const MAX_LINKS = Math.max(96, Math.round(320 * densityScale));
   const SUB_SEGS = 1;
 
   // Particle simulation buffers
@@ -251,6 +253,7 @@ export function createQuantumStorm(
   const _colOuter = new THREE.Color();
 
   let hasPointer = false;
+  let hasKineticMotion = false;
   let lastPointerTime = 0;
   let pointerSpeedNorm = 0;
   let impulseStrength = 0;
@@ -284,6 +287,15 @@ export function createQuantumStorm(
     },
     isEnabled() {
       return enabled;
+    },
+    isActive() {
+      return (
+        enabled &&
+        (pointerSpeedNorm > 0.015 ||
+          impulseStrength > 0.015 ||
+          _pointerVel.lengthSq() > 0.02 ||
+          hasKineticMotion)
+      );
     },
     setPixelRatio(ratio: number) {
       stormMat.uniforms.uPixelRatio.value = ratio;
@@ -380,6 +392,7 @@ export function createQuantumStorm(
       const simTime = orbitTime;
       const stiffness = 2.4;
       const damping = Math.exp(-2.85 * dt);
+      let maxVelSq = 0;
 
       for (let i = 0; i < NODE_COUNT; i++) {
         const ix = i * 3;
@@ -456,11 +469,14 @@ export function createQuantumStorm(
           pos[iz] = eqZ;
         }
 
-        const speedExc = Math.min(1, Math.hypot(vel[ix], vel[iy], vel[iz]) * 0.16);
+        const velSq = vel[ix] * vel[ix] + vel[iy] * vel[iy] + vel[iz] * vel[iz];
+        if (velSq > maxVelSq) maxVelSq = velSq;
+        const speedExc = Math.min(1, Math.sqrt(velSq) * 0.16);
         const nextE = Math.max(targetEnergy, speedExc);
         energy[i] = THREE.MathUtils.damp(energy[i], nextE, nextE > energy[i] ? 14 : 3.2, dt);
       }
 
+      hasKineticMotion = !reducedMotion && maxVelSq > 0.0025;
       posAttr.needsUpdate = true;
       energyAttr.needsUpdate = true;
 

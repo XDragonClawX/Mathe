@@ -15,7 +15,8 @@ import {
 import {
   ActivePatternObject,
   applyWireframeToGroup,
-  createPatternObject,
+  createPatternObjectSyncIfReady,
+  loadPatternObject,
   PiStats,
   updateWireframeGlow,
 } from './patternBuilders';
@@ -23,9 +24,14 @@ import {
   CelestialRadianceRig,
   createCelestialRadianceRig,
 } from './celestialRadiance';
+import { detectDeviceQuality, DeviceQualityProfile } from './deviceTier';
+import { MeasurementResult, MeasureTool } from './measureTool';
 import { createParticleField, ParticleField } from './particleField';
 import { createQuantumStorm, QuantumStormLayer } from './quantumStorm';
 import { createSpatialStage, SpatialStage } from './spatialStage';
+
+export type CameraPreset = 'default' | 'top' | 'front' | 'side' | 'close';
+export type { MeasurementResult };
 
 export interface BloomConfig {
   enabled: boolean;
@@ -76,6 +82,7 @@ export interface SceneCallbacks {
   ) => void;
   onBloomChange?: (progress: number) => void;
   onPiUpdate?: (stats: PiStats) => void;
+  onMeasurementChange?: (result: MeasurementResult) => void;
 }
 
 function detectSoftwareGl(): boolean {
@@ -120,11 +127,15 @@ export class MathSceneController {
   private clipGuideGroup: THREE.Group;
   private clipGuideFillMat: THREE.MeshBasicMaterial;
   private clipGuideLineMat: THREE.LineBasicMaterial;
+  private measureTool: MeasureTool;
+  private pointerDownPos: { x: number; y: number } | null = null;
   private autoOrbit = true;
   private isUserDragging = false;
   private orbitResumeDelay = 0;
   private isSoftwareGl: boolean;
+  private quality: DeviceQualityProfile;
   private prefersReducedMotion: boolean;
+  private reducedMotionMq: MediaQueryList | null = null;
   private bloomLoop = false;
   private bloomSpeed = 1.0;
   private lastBloomEmit = -1;
@@ -155,6 +166,15 @@ export class MathSceneController {
   private disposed = false;
   private lastTime = 0;
   private elapsed = 0;
+  private renderRequested = true;
+  private frameScheduled = false;
+  private isTicking = false;
+  private tabHidden =
+    typeof document !== 'undefined' && document.visibilityState === 'hidden';
+  private mountToken = 0;
+  private fpsAccumTime = 0;
+  private fpsFrameCount = 0;
+  private adaptiveDowngraded = false;
 
   // Pixels the scene sits right of center, to stay clear of the left column
   private viewShift = 0;
@@ -166,8 +186,12 @@ export class MathSceneController {
   private handleContextRestored: () => void;
   private handleControlsStart: () => void;
   private handleControlsEnd: () => void;
+  private handleControlsChange: () => void;
+  private handleVisibilityChange: () => void;
+  private handleReducedMotionChange: (e: MediaQueryListEvent) => void;
   private handlePointerMove: (e: PointerEvent) => void;
   private handlePointerDown: (e: PointerEvent) => void;
+  private handlePointerUp: (e: PointerEvent) => void;
   private handlePointerLeave: () => void;
 
   constructor(
@@ -185,9 +209,18 @@ export class MathSceneController {
     this.playing = initialPlaying;
     this.callbacks = callbacks;
     this.isSoftwareGl = detectSoftwareGl();
-    this.prefersReducedMotion = window.matchMedia(
-      '(prefers-reduced-motion: reduce)'
-    ).matches;
+    this.quality = detectDeviceQuality(this.isSoftwareGl);
+    this.reducedMotionMq = window.matchMedia
+      ? window.matchMedia('(prefers-reduced-motion: reduce)')
+      : null;
+    this.prefersReducedMotion = Boolean(this.reducedMotionMq?.matches);
+
+    if (this.quality.disableBloomByDefault) {
+      this.bloomConfig.enabled = false;
+    }
+    this.bloomConfig.strength = Number(
+      (DEFAULT_BLOOM_CONFIG.strength * this.quality.bloomScale).toFixed(2)
+    );
 
     const width = Math.max(1, container.clientWidth);
     const height = Math.max(1, container.clientHeight);
@@ -200,17 +233,17 @@ export class MathSceneController {
     const pDef = PATTERN_MAP[initialPattern];
     this.camera.position.set(...pDef.cameraPosition);
 
+    const targetDpr = Math.min(window.devicePixelRatio || 1, this.quality.maxDpr);
     this.renderer = new THREE.WebGLRenderer({
-      antialias: !this.isSoftwareGl,
-      powerPreference: 'high-performance',
+      antialias: !this.isSoftwareGl && this.quality.tier !== 'eco',
+      powerPreference:
+        this.quality.tier === 'eco' ? 'low-power' : 'high-performance',
     });
     this.renderer.localClippingEnabled = true;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = this.bloomConfig.exposure;
-    this.renderer.setPixelRatio(
-      this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2)
-    );
+    this.renderer.setPixelRatio(targetDpr);
     this.renderer.setSize(width, height);
     container.appendChild(this.renderer.domElement);
 
@@ -222,7 +255,9 @@ export class MathSceneController {
         Math.max(1, Math.floor(height * pixelRatio)),
         {
           type: THREE.HalfFloatType,
-          samples: this.renderer.capabilities.isWebGL2 ? 4 : 0,
+          samples: this.renderer.capabilities.isWebGL2
+            ? this.quality.msaaSamples
+            : 0,
         }
       );
       this.composer = new EffectComposer(this.renderer, rt);
@@ -266,13 +301,16 @@ export class MathSceneController {
     this.scene.add(fillLight);
 
     // Architectural spatial reference stage
-    this.stage = createSpatialStage();
+    this.stage = createSpatialStage(this.quality.dustScale);
     this.stage.updatePalette(this.currentPalette.wire);
     this.scene.add(this.stage.group);
     this.scene.add(this.stage.ambientDust);
 
     // Reactive two-layer mathematical particle field
-    this.particles = createParticleField(this.currentPalette);
+    this.particles = createParticleField(
+      this.currentPalette,
+      this.quality.particleScale
+    );
     this.scene.add(this.particles.group);
 
     // Dynamic center point lights & volumetric god-rays for celestial models
@@ -284,7 +322,8 @@ export class MathSceneController {
     // Interactive quantum entanglement web & particle storm reactive to 3D pointer velocity
     this.quantumStorm = createQuantumStorm(
       this.currentPalette,
-      this.renderer.getPixelRatio()
+      this.renderer.getPixelRatio(),
+      this.quality.quantumScale
     );
     this.scene.add(this.quantumStorm.group);
 
@@ -311,12 +350,16 @@ export class MathSceneController {
     this.scene.add(this.clipGuideGroup);
     this.updateClipPlaneAndGuide();
 
+    // Interactive 3D point-to-point distance & angle measurement tool
+    this.measureTool = new MeasureTool(this.currentPalette);
+    this.scene.add(this.measureTool.group);
+
     // Smooth OrbitControls
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = !this.isSoftwareGl;
     this.controls.dampingFactor = 0.06;
     this.controls.enablePan = false;
-    this.controls.minDistance = 4.5;
+    this.controls.minDistance = 2.4;
     this.controls.maxDistance = 28;
     this.controls.maxPolarAngle = Math.PI * 0.86;
     this.controls.target.set(...pDef.cameraTarget);
@@ -328,13 +371,46 @@ export class MathSceneController {
       this.currentAutoOrbitRate = 0;
       this.isUserDragging = true;
       this.orbitResumeDelay = 1.6;
+      this.requestRender();
     };
     this.handleControlsEnd = () => {
       this.isUserDragging = false;
       this.orbitResumeDelay = 1.6;
+      this.requestRender();
+    };
+    this.handleControlsChange = () => {
+      if (!this.isTicking) {
+        this.requestRender();
+      }
     };
     this.controls.addEventListener('start', this.handleControlsStart);
     this.controls.addEventListener('end', this.handleControlsEnd);
+    this.controls.addEventListener('change', this.handleControlsChange);
+
+    // Pause loop cleanly when browser tab is hidden & adapt when reduced-motion changes
+    this.handleVisibilityChange = () => {
+      this.tabHidden = document.visibilityState === 'hidden';
+      if (this.tabHidden) {
+        this.stopLoop();
+      } else {
+        this.lastTime = performance.now();
+        this.requestRender();
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', this.handleVisibilityChange);
+    }
+    this.handleReducedMotionChange = (e: MediaQueryListEvent) => {
+      this.prefersReducedMotion = e.matches;
+      if (this.prefersReducedMotion) {
+        this.cancelCameraTransition();
+      }
+      this.requestRender();
+    };
+    this.reducedMotionMq?.addEventListener(
+      'change',
+      this.handleReducedMotionChange
+    );
 
     // Pointer velocity tracking across the 3D viewport for the quantum storm layer
     const toNdc = (e: PointerEvent): [number, number] | null => {
@@ -349,19 +425,53 @@ export class MathSceneController {
       const ndc = toNdc(e);
       if (ndc) {
         this.quantumStorm.onPointerMove(ndc[0], ndc[1], this.camera, this.controls.target);
+        if (this.quantumStorm.isEnabled() && !this.prefersReducedMotion) {
+          this.requestRender();
+        }
       }
     };
     this.handlePointerDown = (e: PointerEvent) => {
+      if (e.button === 0) {
+        this.pointerDownPos = { x: e.clientX, y: e.clientY };
+      }
       const ndc = toNdc(e);
       if (ndc) {
         this.quantumStorm.onPointerImpulse(ndc[0], ndc[1], this.camera, this.controls.target);
+        if (this.quantumStorm.isEnabled() && !this.prefersReducedMotion) {
+          this.requestRender();
+        }
+      }
+    };
+    this.handlePointerUp = (e: PointerEvent) => {
+      if (e.button !== 0 || !this.pointerDownPos) return;
+      const moved = Math.hypot(
+        e.clientX - this.pointerDownPos.x,
+        e.clientY - this.pointerDownPos.y
+      );
+      this.pointerDownPos = null;
+      if (moved < 5 && this.measureTool.isEnabled()) {
+        const ndc = toNdc(e);
+        if (
+          ndc &&
+          this.measureTool.pickPoint(
+            ndc[0],
+            ndc[1],
+            this.camera,
+            this.activePattern?.group ?? null
+          )
+        ) {
+          this.callbacks.onMeasurementChange?.(this.measureTool.getResult());
+          this.requestRender();
+        }
       }
     };
     this.handlePointerLeave = () => {
+      this.pointerDownPos = null;
       this.quantumStorm.onPointerLeave();
     };
     this.renderer.domElement.addEventListener('pointermove', this.handlePointerMove);
     this.renderer.domElement.addEventListener('pointerdown', this.handlePointerDown);
+    this.renderer.domElement.addEventListener('pointerup', this.handlePointerUp);
     this.renderer.domElement.addEventListener('pointerleave', this.handlePointerLeave);
 
     // WebGL context safety handlers
@@ -373,7 +483,7 @@ export class MathSceneController {
     this.handleContextRestored = () => {
       this.callbacks.onContextRestored?.();
       this.lastTime = performance.now();
-      this.scheduleNextFrame();
+      this.requestRender();
     };
     this.renderer.domElement.addEventListener(
       'webglcontextlost',
@@ -405,24 +515,18 @@ export class MathSceneController {
     this.resizeObserver = new ResizeObserver(() => this.handleResize());
     this.resizeObserver.observe(container);
 
-    // Begin animation loop
+    // Render initial frame (and continue only when needed)
     this.lastTime = performance.now();
     this.tick();
   }
 
-  private mountPattern(id: PatternId, values: Record<string, number>): void {
+  private installMountedPattern(pattern: ActivePatternObject): void {
     if (this.activePattern) {
       this.scene.remove(this.activePattern.group);
       this.activePattern.dispose();
       this.activePattern = null;
     }
-    this.currentPatternId = id;
-    this.currentValues = { ...values };
-    this.activePattern = createPatternObject(
-      id,
-      this.currentValues,
-      this.currentPalette
-    );
+    this.activePattern = pattern;
     this.activePattern.setBloomLoop?.(this.bloomLoop);
     this.activePattern.setBloomSpeed?.(this.bloomSpeed);
     this.lastBloomEmit = -1;
@@ -438,10 +542,68 @@ export class MathSceneController {
     this.scene.add(this.activePattern.group);
   }
 
+  private mountPattern(id: PatternId, values: Record<string, number>): void {
+    const token = ++this.mountToken;
+    this.currentPatternId = id;
+    this.currentValues = { ...values };
+
+    const syncPattern = createPatternObjectSyncIfReady(
+      id,
+      this.currentValues,
+      this.currentPalette
+    );
+    if (syncPattern) {
+      this.installMountedPattern(syncPattern);
+      this.requestRender();
+      return;
+    }
+
+    loadPatternObject(id, this.currentValues, this.currentPalette)
+      .then((loaded) => {
+        if (
+          this.disposed ||
+          token !== this.mountToken ||
+          id !== this.currentPatternId
+        ) {
+          loaded.dispose();
+          return;
+        }
+        loaded.updatePalette(this.currentPalette, this.currentValues);
+        loaded.updateGeometry(this.currentValues, this.currentPalette);
+        this.installMountedPattern(loaded);
+        this.requestRender();
+      })
+      .catch(() => {
+        // Transient chunk cancellation
+      });
+  }
+
+  public getBloomConfig(): BloomConfig {
+    return { ...this.bloomConfig };
+  }
+
+  public requestRender(): void {
+    this.renderRequested = true;
+    if (
+      this.disposed ||
+      this.tabHidden ||
+      this.frameScheduled ||
+      this.isTicking
+    ) {
+      return;
+    }
+    this.lastTime = performance.now();
+    this.scheduleNextFrame();
+  }
+
   public setPattern(id: PatternId, values: Record<string, number>): void {
     if (id === this.currentPatternId) {
       this.updateValues(values);
       return;
+    }
+    if (this.measureTool.isEnabled()) {
+      this.measureTool.clear();
+      this.callbacks.onMeasurementChange?.(this.measureTool.getResult());
     }
     this.mountPattern(id, values);
     const pDef = PATTERN_MAP[id];
@@ -460,6 +622,7 @@ export class MathSceneController {
       );
     }
     this.applyClippingToActivePattern();
+    this.requestRender();
   }
 
   /**
@@ -475,6 +638,7 @@ export class MathSceneController {
       this.updateValues(values);
     } else {
       this.currentValues = { ...values };
+      this.requestRender();
     }
   }
 
@@ -488,6 +652,7 @@ export class MathSceneController {
     this.quantumStorm.updatePalette(this.currentPalette);
     this.clipGuideFillMat.color.set(this.currentPalette.accentHex);
     this.clipGuideLineMat.color.set(this.currentPalette.accentHex);
+    this.measureTool.updatePalette(this.currentPalette);
     this.activePattern?.updatePalette(this.currentPalette, this.currentValues);
     if (this.wireframe && this.activePattern) {
       applyWireframeToGroup(
@@ -498,6 +663,7 @@ export class MathSceneController {
       );
     }
     this.applyClippingToActivePattern();
+    this.requestRender();
   }
 
   public setWireframe(enabled: boolean): void {
@@ -511,6 +677,7 @@ export class MathSceneController {
       );
       this.applyClippingToActivePattern();
     }
+    this.requestRender();
   }
 
   public setClippingConfig(config: ClippingConfig): void {
@@ -522,6 +689,7 @@ export class MathSceneController {
     };
     this.updateClipPlaneAndGuide();
     this.applyClippingToActivePattern();
+    this.requestRender();
   }
 
   private updateClipPlaneAndGuide(): void {
@@ -586,26 +754,34 @@ export class MathSceneController {
 
   public setPlaying(playing: boolean): void {
     this.playing = playing;
+    this.fpsAccumTime = 0;
+    this.fpsFrameCount = 0;
+    this.requestRender();
   }
 
   public setGridVisible(visible: boolean): void {
     this.stage.group.visible = visible;
+    this.requestRender();
   }
 
   public setParticlesVisible(visible: boolean): void {
     this.particles.setVisible(visible);
+    this.requestRender();
   }
 
   public setGodRaysEnabled(enabled: boolean): void {
     this.celestialRadiance.setEnabled(enabled);
+    this.requestRender();
   }
 
   public setGodRayColorShift(enabled: boolean): void {
     this.celestialRadiance.setColorShiftEnabled(enabled);
+    this.requestRender();
   }
 
   public setQuantumWebEnabled(enabled: boolean): void {
     this.quantumStorm.setEnabled(enabled);
+    this.requestRender();
   }
 
   public setAutoOrbit(enabled: boolean): void {
@@ -613,6 +789,7 @@ export class MathSceneController {
     if (enabled) {
       this.orbitResumeDelay = 0;
     }
+    this.requestRender();
   }
 
   public setBloomConfig(config: BloomConfig): void {
@@ -631,22 +808,26 @@ export class MathSceneController {
       this.bloomPass.radius = this.bloomConfig.radius;
       this.bloomPass.threshold = this.bloomConfig.threshold;
     }
+    this.requestRender();
   }
 
   public setCalloutAnchors(anchors: Array<[number, number, number]>): void {
     this.calloutAnchors = anchors.map(([x, y, z]) => new THREE.Vector3(x, y, z));
+    this.requestRender();
   }
 
   public setBloomProgress(progress: number): void {
     this.activePattern?.setBloomProgress?.(progress);
     this.lastBloomEmit = progress;
     this.callbacks.onBloomChange?.(progress);
+    this.requestRender();
   }
 
   public replayBloom(): void {
     this.activePattern?.replayBloom?.();
     this.lastBloomEmit = 0;
     this.callbacks.onBloomChange?.(0);
+    this.requestRender();
   }
 
   public setBloomLoop(loop: boolean): void {
@@ -669,11 +850,107 @@ export class MathSceneController {
       inside: 0,
       polygonN: Math.max(3, Math.round(this.currentValues.polygon ?? 10)),
     });
+    this.requestRender();
   }
 
   public resetCamera(): void {
     const pDef = PATTERN_MAP[this.currentPatternId];
     this.beginCameraTransition(pDef.cameraPosition, pDef.cameraTarget, false);
+    this.requestRender();
+  }
+
+  public applyCameraPreset(preset: CameraPreset): void {
+    const pDef = PATTERN_MAP[this.currentPatternId];
+    const [tx, ty, tz] = pDef.cameraTarget;
+    const baseDist = Math.max(
+      4.0,
+      Math.hypot(
+        pDef.cameraPosition[0] - tx,
+        pDef.cameraPosition[1] - ty,
+        pDef.cameraPosition[2] - tz
+      )
+    );
+    switch (preset) {
+      case 'default':
+        this.beginCameraTransition(pDef.cameraPosition, pDef.cameraTarget, false);
+        break;
+      case 'top':
+        this.beginCameraTransition(
+          [tx, ty + baseDist * 1.05, tz + 0.04],
+          [tx, ty, tz],
+          false
+        );
+        break;
+      case 'front':
+        this.beginCameraTransition(
+          [tx, ty + baseDist * 0.08, tz + baseDist],
+          [tx, ty, tz],
+          false
+        );
+        break;
+      case 'side':
+        this.beginCameraTransition(
+          [tx + baseDist, ty + baseDist * 0.08, tz],
+          [tx, ty, tz],
+          false
+        );
+        break;
+      case 'close': {
+        const curT = this.controls.target;
+        const dir = this.camera.position.clone().sub(curT);
+        if (dir.lengthSq() < 1e-4) {
+          dir.set(
+            pDef.cameraPosition[0] - tx,
+            pDef.cameraPosition[1] - ty,
+            pDef.cameraPosition[2] - tz
+          );
+        }
+        dir.normalize().multiplyScalar(Math.max(2.7, baseDist * 0.52));
+        this.beginCameraTransition(
+          [curT.x + dir.x, curT.y + dir.y, curT.z + dir.z],
+          [curT.x, curT.y, curT.z],
+          false
+        );
+        break;
+      }
+    }
+    this.requestRender();
+  }
+
+  public focusLocalPoint(
+    localPt: [number, number, number],
+    distance = 3.8
+  ): void {
+    const worldTarget = new THREE.Vector3(localPt[0], localPt[1], localPt[2]);
+    if (this.activePattern?.group) {
+      this.activePattern.group.updateMatrixWorld(true);
+      worldTarget.applyMatrix4(this.activePattern.group.matrixWorld);
+    }
+    const dir = this.camera.position.clone().sub(this.controls.target);
+    if (dir.lengthSq() < 1e-4) dir.set(0.6, 0.45, 1);
+    dir.normalize();
+    // Slight upward lift so focused landmarks read cleanly above the dock
+    dir.y = Math.max(0.18, dir.y);
+    dir.normalize().multiplyScalar(Math.max(2.6, distance));
+
+    this.beginCameraTransition(
+      [worldTarget.x + dir.x, worldTarget.y + dir.y, worldTarget.z + dir.z],
+      [worldTarget.x, worldTarget.y, worldTarget.z],
+      false
+    );
+    this.requestRender();
+  }
+
+  public setMeasureEnabled(enabled: boolean): void {
+    this.measureTool.setEnabled(enabled);
+    this.callbacks.onMeasurementChange?.(this.measureTool.getResult());
+    this.requestRender();
+  }
+
+  public clearMeasurement(): void {
+    this.measureTool.clear();
+    this.callbacks.onMeasurementChange?.(this.measureTool.getResult());
+    this.requestRender();
   }
 
   private cancelCameraTransition(): void {
@@ -849,6 +1126,7 @@ export class MathSceneController {
   /** Glides the scene sideways by this many pixels. */
   public setViewShift(pixels: number): void {
     this.viewShiftGoal = pixels;
+    this.requestRender();
   }
 
   public getViewShift(): number {
@@ -875,11 +1153,13 @@ export class MathSceneController {
     if (this.bloomPass) {
       this.bloomPass.resolution.set(width, height);
     }
+    this.requestRender();
   }
 
   private stopLoop(): void {
     cancelAnimationFrame(this.frameId);
     window.clearTimeout(this.frameId);
+    this.frameScheduled = false;
   }
 
   private afterDraw(cb: () => void): void {
@@ -907,7 +1187,8 @@ export class MathSceneController {
   }
 
   private scheduleNextFrame(): void {
-    if (this.disposed) return;
+    if (this.disposed || this.tabHidden || this.frameScheduled) return;
+    this.frameScheduled = true;
     if (this.isSoftwareGl) {
       this.afterDraw(this.tick);
     } else {
@@ -1065,136 +1346,198 @@ export class MathSceneController {
 
   private tick = (): void => {
     if (this.disposed) return;
-    const now = performance.now();
-    const delta = Math.min(0.05, Math.max(0.001, (now - this.lastTime) / 1000));
-    this.lastTime = now;
+    this.frameScheduled = false;
+    if (this.tabHidden) return;
 
-    const activePlay = this.playing && !this.prefersReducedMotion;
-    if (activePlay) {
-      this.elapsed += delta;
-    }
+    this.isTicking = true;
+    this.renderRequested = false;
 
-    // Second-order spherical spring transitions when switching patterns / resetting
-    if (this.camTransitionActive) {
-      this.stepCameraSpring(delta);
-    } else if (this.autoOrbit && !this.prefersReducedMotion && !this.isUserDragging) {
-      if (this.orbitResumeDelay > 0) {
-        this.orbitResumeDelay = Math.max(0, this.orbitResumeDelay - delta);
-        this.currentAutoOrbitRate = 0;
-      } else {
-        // Smoothly ramp into serene orbital revolution around the mathematical center
-        this.currentAutoOrbitRate = THREE.MathUtils.damp(
-          this.currentAutoOrbitRate,
-          0.13,
-          2.8,
-          delta
-        );
-        this._orbitOffset.copy(this.camera.position).sub(this.controls.target);
-        this._orbitSpherical.setFromVector3(this._orbitOffset);
-        this._orbitSpherical.theta += delta * this.currentAutoOrbitRate;
-        // Subtle vertical horizon breathing clamped safely above/below poles
-        this._orbitSpherical.phi = THREE.MathUtils.clamp(
-          this._orbitSpherical.phi + Math.sin(this.elapsed * 0.22) * delta * 0.018,
-          0.22,
-          Math.PI * 0.82
-        );
-        this._orbitOffset.setFromSpherical(this._orbitSpherical);
-        this.camera.position.copy(this.controls.target).add(this._orbitOffset);
+    try {
+      const now = performance.now();
+      const delta = Math.min(0.05, Math.max(0.001, (now - this.lastTime) / 1000));
+      this.lastTime = now;
+
+      const activePlay = this.playing && !this.prefersReducedMotion;
+      if (activePlay) {
+        this.elapsed += delta;
+
+        // Lightweight adaptive quality downscale if sustained frame rate drops below 24 fps
+        if (!this.adaptiveDowngraded && !this.isSoftwareGl && delta < 0.049) {
+          this.fpsAccumTime += delta;
+          this.fpsFrameCount++;
+          if (this.fpsAccumTime >= 1.8 && this.fpsFrameCount >= 18) {
+            const fps = this.fpsFrameCount / this.fpsAccumTime;
+            if (fps < 24 && this.renderer.getPixelRatio() > 1) {
+              this.adaptiveDowngraded = true;
+              this.setRenderScale(1);
+              const w = Math.max(1, this.container.clientWidth);
+              const h = Math.max(1, this.container.clientHeight);
+              this.bloomPass?.setSize(w, h);
+            } else {
+              this.fpsAccumTime = 0;
+              this.fpsFrameCount = 0;
+            }
+          }
+        }
       }
-    } else {
-      this.currentAutoOrbitRate = 0;
-    }
 
-    if (this.viewShift !== this.viewShiftGoal) {
-      const next = THREE.MathUtils.damp(this.viewShift, this.viewShiftGoal, 9, delta);
-      this.viewShift =
-        this.prefersReducedMotion || Math.abs(next - this.viewShiftGoal) < 0.5
-          ? this.viewShiftGoal
-          : next;
-      this.applyViewShift(this.viewShift);
-    }
-
-    if (!this.camTransitionActive) {
-      this.controls.update();
-    }
-    this.stage.update(this.elapsed);
-    this.particles.update(
-      this.elapsed,
-      delta,
-      this.currentPatternId,
-      this.currentValues,
-      activePlay
-    );
-    this.activePattern?.updateFrame(
-      this.elapsed,
-      delta,
-      this.currentValues,
-      this.currentPalette,
-      activePlay
-    );
-    this.celestialRadiance.update(
-      this.currentPatternId,
-      this.currentValues,
-      this.currentPalette,
-      this.activePattern?.group ?? null,
-      this.camera,
-      this.elapsed,
-      delta,
-      activePlay
-    );
-    this.quantumStorm.update(
-      this.elapsed,
-      delta,
-      this.camera,
-      this.controls.target,
-      activePlay,
-      this.prefersReducedMotion
-    );
-
-    if (this.wireframe && this.activePattern) {
-      updateWireframeGlow(
-        this.activePattern.group,
-        this.elapsed,
-        this.currentPalette
-      );
-    }
-
-    this.drawFrame();
-    this.projectCalloutAnchors();
-
-    if (this.activePattern?.getBloomProgress && this.callbacks.onBloomChange) {
-      const bp = this.activePattern.getBloomProgress();
-      if (
-        Math.abs(bp - this.lastBloomEmit) > 0.004 &&
-        (now - this.lastBloomEmitTime > 75 || bp === 0 || bp === 1)
+      // Second-order spherical spring transitions when switching patterns / resetting
+      if (this.camTransitionActive) {
+        this.stepCameraSpring(delta);
+      } else if (
+        activePlay &&
+        this.autoOrbit &&
+        !this.isUserDragging
       ) {
-        this.lastBloomEmit = bp;
-        this.lastBloomEmitTime = now;
-        this.callbacks.onBloomChange(bp);
+        if (this.orbitResumeDelay > 0) {
+          this.orbitResumeDelay = Math.max(0, this.orbitResumeDelay - delta);
+          this.currentAutoOrbitRate = 0;
+        } else {
+          // Smoothly ramp into serene orbital revolution around the mathematical center
+          this.currentAutoOrbitRate = THREE.MathUtils.damp(
+            this.currentAutoOrbitRate,
+            0.13,
+            2.8,
+            delta
+          );
+          this._orbitOffset.copy(this.camera.position).sub(this.controls.target);
+          this._orbitSpherical.setFromVector3(this._orbitOffset);
+          this._orbitSpherical.theta += delta * this.currentAutoOrbitRate;
+          // Subtle vertical horizon breathing clamped safely above/below poles
+          this._orbitSpherical.phi = THREE.MathUtils.clamp(
+            this._orbitSpherical.phi + Math.sin(this.elapsed * 0.22) * delta * 0.018,
+            0.22,
+            Math.PI * 0.82
+          );
+          this._orbitOffset.setFromSpherical(this._orbitSpherical);
+          this.camera.position.copy(this.controls.target).add(this._orbitOffset);
+        }
+      } else {
+        this.currentAutoOrbitRate = 0;
       }
-    }
 
-    if (this.activePattern?.getPiStats && this.callbacks.onPiUpdate) {
-      const stats = this.activePattern.getPiStats();
-      if (stats.total !== this.lastPiEmitTotal && now - this.lastPiEmitTime > 120) {
-        this.lastPiEmitTotal = stats.total;
-        this.lastPiEmitTime = now;
-        this.callbacks.onPiUpdate(stats);
+      const wasViewShifting = this.viewShift !== this.viewShiftGoal;
+      if (wasViewShifting) {
+        const next = THREE.MathUtils.damp(this.viewShift, this.viewShiftGoal, 9, delta);
+        this.viewShift =
+          this.prefersReducedMotion || Math.abs(next - this.viewShiftGoal) < 0.5
+            ? this.viewShiftGoal
+            : next;
+        this.applyViewShift(this.viewShift);
       }
-    }
 
-    this.scheduleNextFrame();
+      let controlsChanged = false;
+      if (!this.camTransitionActive) {
+        controlsChanged = this.controls.update();
+      }
+      this.stage.update(this.elapsed);
+      this.particles.update(
+        this.elapsed,
+        delta,
+        this.currentPatternId,
+        this.currentValues,
+        activePlay
+      );
+      this.activePattern?.updateFrame(
+        this.elapsed,
+        delta,
+        this.currentValues,
+        this.currentPalette,
+        activePlay
+      );
+      this.celestialRadiance.update(
+        this.currentPatternId,
+        this.currentValues,
+        this.currentPalette,
+        this.activePattern?.group ?? null,
+        this.camera,
+        this.elapsed,
+        delta,
+        activePlay
+      );
+      this.quantumStorm.update(
+        this.elapsed,
+        delta,
+        this.camera,
+        this.controls.target,
+        activePlay,
+        this.prefersReducedMotion
+      );
+
+      if (this.wireframe && this.activePattern) {
+        updateWireframeGlow(
+          this.activePattern.group,
+          this.elapsed,
+          this.currentPalette
+        );
+      }
+
+      this.measureTool.update(this.camera, this.activePattern?.group ?? null);
+
+      this.drawFrame();
+      this.projectCalloutAnchors();
+
+      if (this.activePattern?.getBloomProgress && this.callbacks.onBloomChange) {
+        const bp = this.activePattern.getBloomProgress();
+        if (
+          Math.abs(bp - this.lastBloomEmit) > 0.004 &&
+          (now - this.lastBloomEmitTime > 75 || bp === 0 || bp === 1)
+        ) {
+          this.lastBloomEmit = bp;
+          this.lastBloomEmitTime = now;
+          this.callbacks.onBloomChange(bp);
+        }
+      }
+
+      if (this.activePattern?.getPiStats && this.callbacks.onPiUpdate) {
+        const stats = this.activePattern.getPiStats();
+        if (stats.total !== this.lastPiEmitTotal && now - this.lastPiEmitTime > 120) {
+          this.lastPiEmitTotal = stats.total;
+          this.lastPiEmitTime = now;
+          this.callbacks.onPiUpdate(stats);
+        }
+      }
+
+      const needsAnotherFrame =
+        !this.tabHidden &&
+        (activePlay ||
+          this.camTransitionActive ||
+          this.isUserDragging ||
+          wasViewShifting ||
+          this.viewShift !== this.viewShiftGoal ||
+          controlsChanged ||
+          this.quantumStorm.isActive() ||
+          this.renderRequested);
+
+      if (needsAnotherFrame) {
+        this.scheduleNextFrame();
+      }
+    } finally {
+      this.isTicking = false;
+    }
   };
 
   public dispose(): void {
     this.disposed = true;
     this.stopLoop();
     this.resizeObserver.disconnect();
+    if (typeof document !== 'undefined') {
+      document.removeEventListener(
+        'visibilitychange',
+        this.handleVisibilityChange
+      );
+    }
+    this.reducedMotionMq?.removeEventListener(
+      'change',
+      this.handleReducedMotionChange
+    );
     this.controls.removeEventListener('start', this.handleControlsStart);
     this.controls.removeEventListener('end', this.handleControlsEnd);
+    this.controls.removeEventListener('change', this.handleControlsChange);
     this.controls.dispose();
     this.renderer.domElement.removeEventListener('pointermove', this.handlePointerMove);
     this.renderer.domElement.removeEventListener('pointerdown', this.handlePointerDown);
+    this.renderer.domElement.removeEventListener('pointerup', this.handlePointerUp);
     this.renderer.domElement.removeEventListener('pointerleave', this.handlePointerLeave);
     this.renderer.domElement.removeEventListener(
       'webglcontextlost',
@@ -1212,6 +1555,7 @@ export class MathSceneController {
     this.celestialRadiance.dispose();
     this.quantumStorm.dispose();
     this.stage.dispose();
+    this.measureTool.dispose();
     this.clipGuideGroup.traverse((obj) => {
       const geo = (obj as THREE.Mesh).geometry;
       if (geo) geo.dispose();

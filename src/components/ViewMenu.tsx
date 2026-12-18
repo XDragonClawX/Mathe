@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { ChevronDown, Compass, MonitorPlay } from 'lucide-react';
+import { ChevronDown, MonitorPlay } from 'lucide-react';
 import {
+  BloomConfig,
+  CameraPreset,
   ClipAxis,
   ClippingConfig,
-  BloomConfig,
 } from '../engine/MathSceneController';
 import { MODEL_CATEGORIES } from '../patterns/categories';
 import { PALETTE_LIST, PALETTES, PaletteConfig, PaletteId } from '../patterns/types';
@@ -18,6 +19,7 @@ import {
 import { NumericParamControl } from './NumericParamControl';
 import { PRESENTATION_SECONDS, PresentationSettings } from './Presentation';
 import {
+  CAMERA_MENU_TRIGGER_ID,
   CLIP_MENU_TRIGGER_ID,
   LOOK_MENU_TRIGGER_ID,
   SHOW_MENU_TRIGGER_ID,
@@ -36,7 +38,9 @@ interface ViewMenuProps {
   godRayColorShift: boolean;
   quantumWebEnabled: boolean;
   clippingConfig: ClippingConfig;
+  measureEnabled: boolean;
   onChangeClippingConfig: (next: ClippingConfig) => void;
+  onToggleMeasure: () => void;
   onSelectPalette: (id: PaletteId) => void;
   onToggleWireframe: () => void;
   onToggleParticles: () => void;
@@ -47,7 +51,7 @@ interface ViewMenuProps {
   onToggleGodRays: () => void;
   onToggleGodRayColorShift: () => void;
   onToggleQuantumWeb: () => void;
-  onResetCamera: () => void;
+  onApplyCameraPreset: (preset: CameraPreset) => void;
   fullscreen: boolean;
   presentation: PresentationSettings;
   onToggleFullscreen: () => void;
@@ -341,6 +345,79 @@ export const ClipMenu: React.FC<{
   );
 };
 
+const CAMERA_PRESETS: Array<{ id: CameraPreset; label: string; key?: string }> = [
+  { id: 'default', label: 'Standard', key: 'R' },
+  { id: 'top', label: 'Draufsicht', key: '1' },
+  { id: 'front', label: 'Frontal', key: '2' },
+  { id: 'side', label: 'Seite', key: '3' },
+  { id: 'close', label: 'Nahaufnahme', key: '4' },
+];
+
+const CameraPresetGrid: React.FC<{
+  palette: PaletteConfig;
+  onSelect: (preset: CameraPreset) => void;
+}> = ({ palette, onSelect }) => (
+  <div className="grid grid-cols-2 gap-1.5 px-1">
+    {CAMERA_PRESETS.map((preset, idx) => (
+      <button
+        key={preset.id}
+        type="button"
+        onClick={() => onSelect(preset.id)}
+        className={`flex items-center justify-between gap-2 px-2.5 h-9 rounded-lg text-xs text-neutral-200 bg-white/[0.04] hover:bg-white/[0.09] hover:text-white transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40 ${
+          idx === 0 ? 'col-span-2' : ''
+        }`}
+        style={
+          idx === 0
+            ? { boxShadow: `inset 0 0 0 1px ${palette.accentHex}44` }
+            : undefined
+        }
+      >
+        <span>{preset.label}</span>
+        {preset.key && <ShortcutHint>{preset.key}</ShortcutHint>}
+      </button>
+    ))}
+  </div>
+);
+
+/** Camera view presets & quick orbit controls, opened from the bottom bar. */
+export const CameraMenu: React.FC<{
+  paletteId: PaletteId;
+  autoOrbit: boolean;
+  onToggleAutoOrbit: () => void;
+  onSelectPreset: (preset: CameraPreset) => void;
+  onClose: () => void;
+}> = ({ paletteId, autoOrbit, onToggleAutoOrbit, onSelectPreset, onClose }) => {
+  const palette = PALETTES[paletteId];
+  return (
+    <MenuPanel
+      id="phi-camera-menu"
+      title="Kamera & Perspektive"
+      triggerId={CAMERA_MENU_TRIGGER_ID}
+      placement="toolbar"
+      onClose={onClose}
+    >
+      <div className="mt-2.5 space-y-2.5">
+        <CameraPresetGrid
+          palette={palette}
+          onSelect={(preset) => {
+            onSelectPreset(preset);
+            onClose();
+          }}
+        />
+        <div className="pt-2 border-t border-white/[0.08]">
+          <SwitchRow
+            label="Auto-Orbit"
+            shortcut="O"
+            checked={autoOrbit}
+            palette={palette}
+            onToggle={onToggleAutoOrbit}
+          />
+        </div>
+      </div>
+    </MenuPanel>
+  );
+};
+
 /** All view options in one sheet for phones, where the bar has no room. */
 export const ViewMenu: React.FC<ViewMenuProps> = ({
   paletteId,
@@ -354,7 +431,9 @@ export const ViewMenu: React.FC<ViewMenuProps> = ({
   godRayColorShift,
   quantumWebEnabled,
   clippingConfig,
+  measureEnabled,
   onChangeClippingConfig,
+  onToggleMeasure,
   onSelectPalette,
   onToggleWireframe,
   onToggleParticles,
@@ -365,7 +444,7 @@ export const ViewMenu: React.FC<ViewMenuProps> = ({
   onToggleGodRays,
   onToggleGodRayColorShift,
   onToggleQuantumWeb,
-  onResetCamera,
+  onApplyCameraPreset,
   fullscreen,
   presentation,
   onToggleFullscreen,
@@ -448,7 +527,14 @@ export const ViewMenu: React.FC<ViewMenuProps> = ({
       </section>
 
       <section className="mt-3 pt-2.5 border-t border-white/[0.08]">
-        <GroupTitle>Schnitt-Ebene</GroupTitle>
+        <GroupTitle>Analyse &amp; Schnitt-Ebene</GroupTitle>
+        <SwitchRow
+          label="3D-Abstand messen"
+          shortcut="D"
+          checked={measureEnabled}
+          palette={palette}
+          onToggle={onToggleMeasure}
+        />
         <ClipControls
           config={clippingConfig}
           palette={palette}
@@ -458,16 +544,10 @@ export const ViewMenu: React.FC<ViewMenuProps> = ({
 
       <section className="mt-3 pt-2.5 border-t border-white/[0.08]">
         <GroupTitle>Kamera</GroupTitle>
-        <SwitchRow label="Drehen" shortcut="O" checked={autoOrbit} palette={palette} onToggle={onToggleAutoOrbit} />
-        <button
-          type="button"
-          onClick={onResetCamera}
-          className={menuRowClass}
-        >
-          <span className="flex-1 text-left">Zentrieren</span>
-          <ShortcutHint>R</ShortcutHint>
-          <Compass className="w-3.5 h-3.5 text-neutral-400" aria-hidden="true" />
-        </button>
+        <CameraPresetGrid palette={palette} onSelect={onApplyCameraPreset} />
+        <div className="mt-1.5">
+          <SwitchRow label="Drehen" shortcut="O" checked={autoOrbit} palette={palette} onToggle={onToggleAutoOrbit} />
+        </div>
       </section>
 
       <section className="mt-3 pt-2.5 border-t border-white/[0.08]">

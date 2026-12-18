@@ -1,60 +1,69 @@
 import {
   CSSProperties,
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useRef,
   useState,
 } from 'react';
-import {
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Info,
-  Keyboard,
-  Share2,
-  X,
-} from 'lucide-react';
 import { AmbientSynth, SonificationMode } from './audio/AmbientSynth';
 import { micModel } from './audio/micMapping';
-import { FibonacciGrowthChart } from './components/FibonacciGrowthChart';
+import { AppHeader, HeaderMenuId } from './components/AppHeader';
 import { GoldenSpiralOverlay } from './components/GoldenSpiralOverlay';
+import { InfoDrawer } from './components/InfoDrawer';
+import { MeasureOverlay } from './components/MeasureOverlay';
 import { MicControls } from './components/MicControls';
 import { ModelSidebar } from './components/ModelSidebar';
-import {
-  PiConvergenceChart,
-  PiHistoryPoint,
-} from './components/PiConvergenceChart';
+import type { PiHistoryPoint } from './components/PiConvergenceChart';
 import { Presentation, PresentationSettings } from './components/Presentation';
-import {
-  ImageOptions,
-  SHARE_MENU_TRIGGER_ID,
-  ShareMenu,
-} from './components/ShareMenu';
+import { ImageOptions, ShareMenu } from './components/ShareMenu';
 import { ShortcutHelp } from './components/ShortcutHelp';
 import {
   DEFAULT_SPIRAL_SETTINGS,
   SpiralSettings,
 } from './components/SpiralControls';
 import { TechCallouts, TechCalloutsHandle } from './components/TechCallouts';
+import { TourOverlay } from './components/TourOverlay';
 import { ValuesPanel } from './components/ValuesPanel';
 import { ViewBar } from './components/ViewBar';
-import { ClipMenu, LookMenu, ShowMenu, ViewMenu } from './components/ViewMenu';
+import {
+  CameraMenu,
+  ClipMenu,
+  LookMenu,
+  ShowMenu,
+  ViewMenu,
+} from './components/ViewMenu';
 import {
   BloomConfig,
+  CameraPreset,
   ClippingConfig,
   DEFAULT_BLOOM_CONFIG,
   DEFAULT_CLIPPING_CONFIG,
   MathSceneController,
+  MeasurementResult,
 } from './engine/MathSceneController';
 import { PiStats } from './engine/patternBuilders';
+import { useAppShortcuts } from './hooks/useAppShortcuts';
 import { useMicrophone } from './hooks/useMicrophone';
 import { PATTERN_CALLOUTS } from './patterns/callouts';
 import {
-  adjacentPattern,
   MODEL_CATEGORIES,
   PATTERN_ORDER,
   supportsSpiralGuide,
 } from './patterns/categories';
+import { GuidedTour } from './patterns/tours';
+
+const FibonacciGrowthChart = lazy(() =>
+  import('./components/FibonacciGrowthChart').then((m) => ({
+    default: m.FibonacciGrowthChart,
+  }))
+);
+const PiConvergenceChart = lazy(() =>
+  import('./components/PiConvergenceChart').then((m) => ({
+    default: m.PiConvergenceChart,
+  }))
+);
 import {
   AllPatternValues,
   createDefaultValues,
@@ -92,7 +101,7 @@ const PHONE_MAX = 640;
 /** From this width on the values sit in a left column */
 const COLUMN_MIN = 480;
 
-type MenuId = 'share' | 'info' | 'view' | 'look' | 'show' | 'clip';
+type MenuId = HeaderMenuId;
 
 /** Model, slider values and color from the URL, or the start model. */
 function readSharedView(): SharedView {
@@ -104,14 +113,6 @@ function readSharedView(): SharedView {
     }
   );
 }
-
-const headerButtonClass =
-  'inline-flex items-center justify-center gap-1.5 h-11 min-w-11 sm:h-8 sm:min-w-8 px-2.5 text-xs font-medium rounded-lg whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/40';
-const headerIdleClass =
-  'phi-glass-control text-neutral-300 hover:text-white';
-const headerActiveClass = 'phi-glass-control phi-glass-control-active text-white';
-const stepButtonClass =
-  'inline-flex items-center justify-center w-11 h-11 sm:w-7 sm:h-8 shrink-0 text-neutral-400 hover:text-white cursor-pointer rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40';
 
 export default function App() {
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -160,6 +161,22 @@ export default function App() {
   const [clippingConfig, setClippingConfig] = useState<ClippingConfig>({
     ...DEFAULT_CLIPPING_CONFIG,
   });
+  const [measurement, setMeasurement] = useState<MeasurementResult>({
+    active: false,
+    pointCount: 0,
+    distance: null,
+    dx: null,
+    dy: null,
+    dz: null,
+    radiusA: null,
+    radiusB: null,
+    angleDeg: null,
+  });
+  const [activeTour, setActiveTour] = useState<{
+    tour: GuidedTour;
+    stepIndex: number;
+    autoAdvance: boolean;
+  } | null>(null);
   const [openMenu, setOpenMenu] = useState<MenuId | null>(null);
   const [imageOptions, setImageOptions] = useState<ImageOptions>({
     longSide: 3840,
@@ -248,6 +265,9 @@ export default function App() {
             onBloomChange: (progress) => {
               setBloomProgress(progress);
             },
+            onMeasurementChange: (result) => {
+              setMeasurement(result);
+            },
             onPiUpdate: (stats) => {
               setPiStats(stats);
               if (stats.total === 0) {
@@ -267,6 +287,7 @@ export default function App() {
         ctrl.setCalloutAnchors(
           PATTERN_CALLOUTS[initialPattern].map((c) => c.anchor(values))
         );
+        setBloomConfig(ctrl.getBloomConfig());
         controllerRef.current = ctrl;
       } catch {
         setWebglError(true);
@@ -452,8 +473,9 @@ export default function App() {
   );
 
   const handleSelectPattern = useCallback(
-    (id: PatternId, updateUrl = true) => {
+    (id: PatternId, updateUrl = true, clearTour = true) => {
       cancelTween();
+      if (clearTour) setActiveTour(null);
       if (updateUrl && id !== patternIdRef.current) {
         const entry = (target: PatternId) =>
           buildHash({
@@ -764,6 +786,100 @@ export default function App() {
     controllerRef.current?.resetCamera();
   }, []);
 
+  const handleApplyCameraPreset = useCallback((preset: CameraPreset) => {
+    controllerRef.current?.applyCameraPreset(preset);
+  }, []);
+
+  const handleFocusAnchor = useCallback((anchor: [number, number, number]) => {
+    controllerRef.current?.focusLocalPoint(anchor);
+  }, []);
+
+  const handleToggleMeasure = useCallback(() => {
+    setMeasurement((prev) => {
+      const nextActive = !prev.active;
+      controllerRef.current?.setMeasureEnabled(nextActive);
+      return { ...prev, active: nextActive };
+    });
+  }, []);
+
+  const handleClearMeasurement = useCallback(() => {
+    controllerRef.current?.clearMeasurement();
+  }, []);
+
+  const applyTourStop = useCallback(
+    (tour: GuidedTour, idx: number) => {
+      const stop = tour.stops[idx];
+      if (!stop) return;
+      if (stop.paletteId) {
+        handleSelectPalette(stop.paletteId);
+      }
+      if (stop.values) {
+        const merged = {
+          ...allValuesRef.current[stop.patternId],
+          ...stop.values,
+        };
+        allValuesRef.current = {
+          ...allValuesRef.current,
+          [stop.patternId]: merged,
+        };
+        setAllValues(allValuesRef.current);
+      }
+      handleSelectPattern(stop.patternId, false, false);
+      if (stop.cameraPreset && stop.cameraPreset !== 'default') {
+        const preset = stop.cameraPreset;
+        requestAnimationFrame(() => {
+          controllerRef.current?.applyCameraPreset(preset);
+        });
+      }
+    },
+    [handleSelectPalette, handleSelectPattern]
+  );
+
+  const handleStartTour = useCallback(
+    (tour: GuidedTour) => {
+      setOpenMenu(null);
+      setActiveTour({ tour, stepIndex: 0, autoAdvance: false });
+      applyTourStop(tour, 0);
+    },
+    [applyTourStop]
+  );
+
+  const activeTourRef = useRef(activeTour);
+  activeTourRef.current = activeTour;
+
+  const handleStepTour = useCallback(
+    (delta: -1 | 1) => {
+      const cur = activeTourRef.current;
+      if (!cur) return;
+      const len = cur.tour.stops.length;
+      const nextIdx = (cur.stepIndex + delta + len) % len;
+      setActiveTour({ ...cur, stepIndex: nextIdx });
+      applyTourStop(cur.tour, nextIdx);
+    },
+    [applyTourStop]
+  );
+
+  const handleJumpTour = useCallback(
+    (idx: number) => {
+      const cur = activeTourRef.current;
+      if (!cur) return;
+      const clamped = Math.max(0, Math.min(cur.tour.stops.length - 1, idx));
+      setActiveTour({ ...cur, stepIndex: clamped });
+      applyTourStop(cur.tour, clamped);
+    },
+    [applyTourStop]
+  );
+
+  const handleToggleTourAutoAdvance = useCallback(() => {
+    setActiveTour((prev) =>
+      prev ? { ...prev, autoAdvance: !prev.autoAdvance } : null
+    );
+  }, []);
+
+  const handleExitTour = useCallback(() => {
+    setActiveTour(null);
+  }, []);
+
   const handleToggleCallouts = useCallback(() => {
     setCalloutsVisible((prev) => !prev);
   }, []);
@@ -772,58 +888,12 @@ export default function App() {
     setSpiralGuideVisible((prev) => !prev);
   }, []);
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      // Leave browser shortcuts such as Ctrl+P or Ctrl+R alone
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      // The shortcut dialog handles its own keys
-      if (helpOpen) return;
-      const target = e.target as HTMLElement | null;
-      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) {
-        return;
-      }
-      if (e.code === 'Space') {
-        // Keyboard users activate the focused button with Space
-        if (target?.closest('button')?.matches(':focus-visible')) return;
-        e.preventDefault();
-        handleTogglePlaying();
-      } else if (e.key === 'Escape') {
-        setOpenMenu(null);
-        setModelMenuOpen(false);
-        if (presenting) endPresentation();
-      } else if (presenting && e.key === 'ArrowRight') {
-        stepPresentation(1);
-      } else if (presenting && e.key === 'ArrowLeft') {
-        stepPresentation(-1);
-      } else if (presenting && ['?', 'l', 'h'].includes(e.key.toLowerCase())) {
-        // These open menus that are hidden right now
-        return;
-      } else if (e.key === '?') {
-        showShortcuts();
-      } else {
-        const actions: Record<string, () => void> = {
-          l: toggleModelMenu,
-          h: toggleValues,
-          c: handleToggleCallouts,
-          g: () => {
-            if (supportsSpiralGuide(patternId)) handleToggleSpiral();
-          },
-          w: handleToggleWireframe,
-          s: handleToggleClipping,
-          b: handleToggleGlow,
-          p: handleToggleParticles,
-          o: handleToggleAutoOrbit,
-          r: handleResetCamera,
-          m: handleToggleSound,
-          f: toggleFullscreen,
-          v: presenting ? endPresentation : startPresentation,
-        };
-        actions[e.key.toLowerCase()]?.();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [
+  const closeAllMenus = useCallback(() => {
+    setOpenMenu(null);
+    setModelMenuOpen(false);
+  }, []);
+
+  useAppShortcuts({
     helpOpen,
     patternId,
     presenting,
@@ -832,9 +902,11 @@ export default function App() {
     stepPresentation,
     toggleFullscreen,
     handleResetCamera,
+    handleApplyCameraPreset,
     handleToggleAutoOrbit,
     handleToggleCallouts,
     handleToggleClipping,
+    handleToggleMeasure,
     handleToggleGlow,
     handleToggleParticles,
     handleTogglePlaying,
@@ -844,7 +916,8 @@ export default function App() {
     showShortcuts,
     toggleModelMenu,
     toggleValues,
-  ]);
+    closeMenus: closeAllMenus,
+  });
 
   const handleChangeBloomProgress = useCallback((progress: number) => {
     setBloomProgress(progress);
@@ -887,7 +960,11 @@ export default function App() {
       {/* Full-viewport 3D Canvas Container */}
       <div
         ref={mountRef}
-        className="absolute inset-0 w-full h-full cursor-grab active:cursor-grabbing"
+        className={`absolute inset-0 w-full h-full ${
+          measurement.active
+            ? 'cursor-crosshair'
+            : 'cursor-grab active:cursor-grabbing'
+        }`}
         aria-label={`Interaktive 3D-Ansicht: ${activePattern.title}`}
       />
 
@@ -912,6 +989,7 @@ export default function App() {
         formula={formula}
         modelNote={activePattern.natureNote}
         patternId={patternId}
+        onFocusAnchor={handleFocusAnchor}
       />
 
       {/* Optional 2D Golden Ratio Logarithmic Spiral Overlay */}
@@ -925,24 +1003,28 @@ export default function App() {
 
       {/* Real-Time Recharts Exponential Growth & Golden Ratio Divergence Graph (Fibonacci only) */}
       {patternId === 'fibonacci' && !presenting && !webglError && !contextLost && (
-        <FibonacciGrowthChart
-          bloomProgress={bloomProgress}
-          angle={activeValues.angle ?? 137.5}
-          count={activeValues.count ?? 520}
-          dome={activeValues.dome ?? 0.85}
-          palette={activePalette}
-        />
+        <Suspense fallback={null}>
+          <FibonacciGrowthChart
+            bloomProgress={bloomProgress}
+            angle={activeValues.angle ?? 137.5}
+            count={activeValues.count ?? 520}
+            dome={activeValues.dome ?? 0.85}
+            palette={activePalette}
+          />
+        </Suspense>
       )}
 
       {/* Real-Time Recharts Continuous Pi Convergence Graph (Pi only) */}
       {patternId === 'pi' && !presenting && !webglError && !contextLost && (
-        <PiConvergenceChart
-          stats={piStats}
-          history={piHistory}
-          polygonN={Math.max(3, Math.round(activeValues.polygon ?? 10))}
-          palette={activePalette}
-          onReset={handleResetPi}
-        />
+        <Suspense fallback={null}>
+          <PiConvergenceChart
+            stats={piStats}
+            history={piHistory}
+            polygonN={Math.max(3, Math.round(activeValues.polygon ?? 10))}
+            palette={activePalette}
+            onReset={handleResetPi}
+          />
+        </Suspense>
       )}
 
       {/* WebGL Fallback / Context Lost Notice */}
@@ -972,96 +1054,17 @@ export default function App() {
         />
       ) : (
         <>
-          {/* Top bar: which model (left), share and explanation (right) */}
-          <header className="phi-spring-header pointer-events-none fixed top-3 left-3 right-3 sm:top-5 sm:left-5 sm:right-5 z-20 flex items-start justify-between gap-3">
-            <div className="min-w-0 max-w-2xl">
-              <div className="flex items-center gap-3 min-w-0">
-                <h1 className="sr-only sm:not-sr-only font-display text-lg font-medium tracking-tight text-white whitespace-nowrap shrink-0">
-                  PhiRaum
-                </h1>
-                <span className="hidden sm:inline text-neutral-600" aria-hidden="true">
-                  /
-                </span>
-                <nav
-                  aria-label="Modell wechseln"
-                  className={`pointer-events-auto flex items-center min-w-0 rounded-lg phi-glass-control ${
-                    modelMenuOpen ? 'phi-glass-control-active' : ''
-                  }`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => handleSelectPattern(adjacentPattern(patternId, -1))}
-                    aria-label="Vorheriges Modell"
-                    title="Vorheriges Modell"
-                    className={stepButtonClass}
-                  >
-                    <ChevronLeft className="w-4 h-4" aria-hidden="true" />
-                  </button>
-                  <button
-                    id="phi-model-switcher"
-                    type="button"
-                    onClick={toggleModelMenu}
-                    aria-expanded={modelMenuOpen}
-                    aria-controls="phi-model-drawer"
-                    title="Modellauswahl (L)"
-                    className="inline-flex items-center gap-1.5 min-w-0 h-11 sm:h-8 px-1 text-sm font-medium text-white cursor-pointer rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40"
-                  >
-                    <span className="truncate">{activePattern.shortLabel}</span>
-                    <ChevronDown
-                      className="w-3.5 h-3.5 shrink-0"
-                      style={{ color: activePalette.accentHex }}
-                      aria-hidden="true"
-                    />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleSelectPattern(adjacentPattern(patternId, 1))}
-                    aria-label="Nächstes Modell"
-                    title="Nächstes Modell"
-                    className={stepButtonClass}
-                  >
-                    <ChevronRight className="w-4 h-4" aria-hidden="true" />
-                  </button>
-                </nav>
-                <p className="hidden lg:block text-sm text-neutral-400 truncate">
-                  {activePattern.title}
-                </p>
-              </div>
-              <p
-                className="font-mono-math mt-1 text-[11px] sm:text-xs truncate"
-                style={{ color: activePalette.accentHex }}
-              >
-                {formula}
-              </p>
-            </div>
-
-            <div className="pointer-events-auto flex items-center gap-1 shrink-0">
-              <button
-                id={SHARE_MENU_TRIGGER_ID}
-                type="button"
-                onClick={() => toggleMenu('share')}
-                aria-expanded={openMenu === 'share'}
-                aria-controls="phi-share-menu"
-                aria-label="Teilen"
-                title="Link kopieren oder Bild speichern"
-                className={`${headerButtonClass} ${openMenu === 'share' ? headerActiveClass : headerIdleClass}`}
-              >
-                <Share2 className="w-4 h-4" aria-hidden="true" />
-                <span className="hidden sm:inline">Teilen</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => toggleMenu('info')}
-                aria-expanded={openMenu === 'info'}
-                aria-label="Über dieses Muster"
-                title="Über dieses Muster"
-                className={`${headerButtonClass} ${openMenu === 'info' ? headerActiveClass : headerIdleClass}`}
-              >
-                <Info className="w-4 h-4" aria-hidden="true" />
-                <span className="hidden sm:inline">Info</span>
-              </button>
-            </div>
-          </header>
+          <AppHeader
+            patternId={patternId}
+            activePattern={activePattern}
+            activePalette={activePalette}
+            formula={formula}
+            modelMenuOpen={modelMenuOpen}
+            openMenu={openMenu}
+            onSelectPattern={handleSelectPattern}
+            onToggleModelMenu={toggleModelMenu}
+            onToggleMenu={toggleMenu}
+          />
 
           {openMenu === 'view' && (
             <ViewMenu
@@ -1076,7 +1079,9 @@ export default function App() {
               godRayColorShift={godRayColorShift}
               quantumWebEnabled={quantumWebEnabled}
               clippingConfig={clippingConfig}
+              measureEnabled={measurement.active}
               onChangeClippingConfig={handleChangeClippingConfig}
+              onToggleMeasure={handleToggleMeasure}
               onSelectPalette={handleSelectPalette}
               onToggleWireframe={handleToggleWireframe}
               onToggleParticles={handleToggleParticles}
@@ -1087,7 +1092,7 @@ export default function App() {
               onToggleGodRays={handleToggleGodRays}
               onToggleGodRayColorShift={handleToggleGodRayColorShift}
               onToggleQuantumWeb={handleToggleQuantumWeb}
-              onResetCamera={handleResetCamera}
+              onApplyCameraPreset={handleApplyCameraPreset}
               fullscreen={fullscreen}
               presentation={presentation}
               onToggleFullscreen={toggleFullscreen}
@@ -1122,6 +1127,16 @@ export default function App() {
             />
           )}
 
+          {openMenu === 'camera' && (
+            <CameraMenu
+              paletteId={paletteId}
+              autoOrbit={autoOrbit}
+              onToggleAutoOrbit={handleToggleAutoOrbit}
+              onSelectPreset={handleApplyCameraPreset}
+              onClose={closeMenu}
+            />
+          )}
+
           {openMenu === 'show' && (
             <ShowMenu
               presentation={presentation}
@@ -1144,52 +1159,51 @@ export default function App() {
 
           {helpOpen && <ShortcutHelp onClose={() => setHelpOpen(false)} />}
 
-          {/* Optional Compact Context Drawer (Closed by Default for Minimal Viewport) */}
           {openMenu === 'info' && (
-            <aside
-              aria-label="Erläuterung zum Muster"
-              className="fixed top-[68px] right-3 sm:top-16 sm:right-5 z-30 w-[calc(100vw-24px)] max-w-xs rounded-2xl phi-glass-surface phi-spring-menu-header p-4 text-left"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <h2 className="font-display text-sm font-medium text-white">
-                  {activePattern.title}
-                </h2>
-                <button
-                  type="button"
-                  onClick={closeMenu}
-                  aria-label="Schließen"
-                  className="p-0.5 text-neutral-400 hover:text-white transition-colors cursor-pointer"
-                >
-                  <X className="w-4 h-4" aria-hidden="true" />
-                </button>
-              </div>
-              <p className="mt-1.5 text-xs leading-relaxed text-neutral-300">
-                {activePattern.natureNote}
-              </p>
-              <div className="mt-3 pt-2.5 border-t border-white/[0.08]">
-                <p className="text-[11px] text-neutral-400">
-                  {activePattern.natureExamples}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={showShortcuts}
-                className="mt-2.5 inline-flex items-center gap-1.5 min-h-8 text-[11px] text-neutral-400 hover:text-white cursor-pointer rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40"
-              >
-                <Keyboard className="w-3.5 h-3.5" aria-hidden="true" />
-                Tastenkürzel (?)
-              </button>
-            </aside>
+            <InfoDrawer
+              pattern={activePattern}
+              formula={formula}
+              palette={activePalette}
+              onShowShortcuts={showShortcuts}
+              onClose={closeMenu}
+            />
+          )}
+
+          {activeTour && !webglError && !contextLost && (
+            <TourOverlay
+              tour={activeTour.tour}
+              stepIndex={activeTour.stepIndex}
+              autoAdvance={activeTour.autoAdvance}
+              palette={activePalette}
+              shiftX={viewShift}
+              onStep={handleStepTour}
+              onJumpTo={handleJumpTour}
+              onToggleAutoAdvance={handleToggleTourAutoAdvance}
+              onExit={handleExitTour}
+            />
+          )}
+
+          {measurement.active && !webglError && !contextLost && (
+            <MeasureOverlay
+              measurement={measurement}
+              palette={activePalette}
+              shiftX={viewShift}
+              dockHeight={dockHeight}
+              onClear={handleClearMeasurement}
+              onClose={handleToggleMeasure}
+            />
           )}
 
           {/* Left column: model list, otherwise the values of the model */}
           <ModelSidebar
             open={modelMenuOpen}
             activePatternId={patternId}
+            activeTourId={activeTour?.tour.id ?? null}
             palette={activePalette}
             onClose={() => setModelMenuOpen(false)}
             onShowShortcuts={showShortcuts}
             onSelectPattern={handleSelectPattern}
+            onStartTour={handleStartTour}
           />
 
           <ValuesPanel
@@ -1258,6 +1272,8 @@ export default function App() {
             showMenuOpen={openMenu === 'show'}
             clipEnabled={clippingConfig.enabled}
             clipMenuOpen={openMenu === 'clip'}
+            measureEnabled={measurement.active}
+            cameraMenuOpen={openMenu === 'camera'}
             onTogglePlaying={handleTogglePlaying}
             onToggleSound={handleToggleSound}
             onToggleGlow={handleToggleGlow}
@@ -1266,7 +1282,8 @@ export default function App() {
             onToggleGrid={handleToggleGrid}
             onToggleCallouts={handleToggleCallouts}
             onToggleAutoOrbit={handleToggleAutoOrbit}
-            onResetCamera={handleResetCamera}
+            onToggleMeasure={handleToggleMeasure}
+            onToggleCameraMenu={() => toggleMenu('camera')}
             onToggleFullscreen={toggleFullscreen}
             onToggleValues={toggleValues}
             onToggleViewMenu={() => toggleMenu('view')}

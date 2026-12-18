@@ -40,7 +40,7 @@ function createRadialGlowTexture(): THREE.CanvasTexture {
  * Builds an architectural dark spatial reference plane: concentric polar rings,
  * faint hairline axes, elevated tick marks, and sparse ambient dust particles.
  */
-export function createSpatialStage(): SpatialStage {
+export function createSpatialStage(dustScale = 1): SpatialStage {
   const group = new THREE.Group();
   const baseY = -3.35;
 
@@ -167,7 +167,7 @@ export function createSpatialStage(): SpatialStage {
   disposables.push(axisGeo, axisMat);
 
   // Ambient spatial dust (spherical shell)
-  const dustCount = 340;
+  const dustCount = Math.max(80, Math.round(340 * dustScale));
   const dustPos = new Float32Array(dustCount * 3);
   for (let i = 0; i < dustCount; i++) {
     // Deterministic pseudo-random distribution using golden ratio hash

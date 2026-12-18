@@ -3,12 +3,14 @@ import { X } from 'lucide-react';
 
 const SHORTCUTS: Array<[string, string]> = [
   ['Leertaste', 'Animation pausieren oder starten'],
-  ['L', 'Modellauswahl'],
+  ['L', 'Modellauswahl & Themen-Touren'],
   ['H', 'Werte ein- oder ausblenden'],
   ['R', 'Kamera zentrieren'],
+  ['1 – 4', 'Kamera: Draufsicht, Frontal, Seite, Nah'],
   ['O', 'Modell drehen'],
   ['W', 'Drahtgitter'],
   ['S', 'Schnitt-Ebene umschalten'],
+  ['D', '3D-Messwerkzeug umschalten'],
   ['P', 'Partikel'],
   ['C', 'Callouts'],
   ['B', 'Glow'],

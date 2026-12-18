@@ -1,0 +1,904 @@
+import { PatternId } from '../../patterns/types';
+import {
+  advanceOrbit,
+  advancePendulum,
+  DroneTarget,
+  FIBONACCI_SEQ,
+  fitOctave,
+  gcd,
+  GOLDEN_ANGLE,
+  isPrime,
+  LYDIAN_PENTATONIC,
+  midiToHz,
+  plateTone,
+  SonificationMode,
+  StepContext,
+  StepResult,
+} from '../synthUtils';
+
+export function computeNatureChaosDrone(
+  patternId: PatternId,
+  v: Record<string, number>,
+  root: number,
+  sonificationMode: SonificationMode
+): DroneTarget | null {
+  switch (patternId) {
+    case 'fibonacci': {
+      const angleDist = Math.abs((v.angle ?? GOLDEN_ANGLE) - GOLDEN_ANGLE);
+      const detuneHz = angleDist * 0.85;
+      const domeNorm = ((v.dome ?? 0.85) + 1.0) / 3.2;
+      if (sonificationMode === 'direct') {
+        const phi = 1.61803398875;
+        return {
+          f0: root * 0.5,
+          f1: root + detuneHz,
+          f2: root * phi + detuneHz * 0.5,
+          cutoff: 920 + domeNorm * 950,
+          chimeCut: 2600,
+          droneLevel: 0.22,
+        };
+      }
+      return {
+        f0: root * 0.5,
+        f1: root + detuneHz,
+        f2: root * 1.61803398875 * 0.75 + detuneHz * 0.5,
+        cutoff: 420 + domeNorm * 720,
+        chimeCut: 1500 + domeNorm * 1400 - Math.min(400, angleDist * 55),
+        droneLevel: 0.19,
+      };
+    }
+
+    case 'nautilus': {
+      const growth = v.growth ?? 0.176;
+      const pitch = v.pitch ?? 0.45;
+      const ratio = Math.exp(growth * 2.2);
+      return {
+        f0: root * 0.5,
+        f1: root * Math.min(2.0, Math.max(1.0, ratio * 0.85)),
+        f2: root * 1.5,
+        cutoff: 480 + ((pitch + 1.4) / 3.4) * 900,
+        chimeCut: 1800 + ((pitch + 1.4) / 3.4) * 1400,
+        droneLevel: 0.22,
+      };
+    }
+
+    case 'wave': {
+      const amp = v.amplitude ?? 1.35;
+      const freq = v.frequency ?? 1.75;
+      const sym = Math.max(0, Math.round(v.symmetry ?? 3));
+      const symRatio = 1 + (sym % 5) * 0.25;
+      return {
+        f0: root * 0.5,
+        f1: root * (0.85 + freq * 0.15),
+        f2: root * symRatio,
+        cutoff: 380 + amp * 340,
+        chimeCut: 1600 + amp * 420,
+        droneLevel: 0.24 + Math.min(0.1, amp * 0.03),
+      };
+    }
+
+    case 'lissajous': {
+      const a = Math.max(1, Math.round(v.freqA ?? 3));
+      const b = Math.max(1, Math.round(v.freqB ?? 4));
+      const c = Math.max(1, Math.round(v.freqC ?? 5));
+      const phaseDeg = v.phase ?? 52;
+      const base = root * 0.34;
+      const beat = (phaseDeg / 180) * 1.8;
+      return {
+        f0: fitOctave(base * a, root * 0.5, root * 1.1),
+        f1: fitOctave(base * b, root * 0.85, root * 2.2) + beat * 0.5,
+        f2: fitOctave(base * c, root * 1.1, root * 2.8) - beat * 0.4,
+        cutoff: 720 + (phaseDeg / 180) * 620,
+        chimeCut: 2200,
+        droneLevel: 0.3,
+      };
+    }
+
+    case 'lorenz': {
+      const sigma = v.sigma ?? 10;
+      const rho = v.rho ?? 28;
+      const beta = v.beta ?? 2.67;
+      return {
+        f0: root * 0.5,
+        f1: root * (0.9 + (sigma / 20) * 0.35),
+        f2: root * (1.2 + (beta / 5) * 0.55),
+        cutoff: 360 + ((rho - 14) / 26) * 840,
+        chimeCut: 1500 + ((rho - 14) / 26) * 1400,
+        droneLevel: 0.25,
+      };
+    }
+
+    case 'rose': {
+      const petals = Math.round(v.petals ?? 6);
+      const layers = Math.round(v.layers ?? 8);
+      const open = v.openness ?? 0.95;
+      return {
+        f0: root * 0.5,
+        f1: root * (petals % 2 === 0 ? 1.25 : 1.333),
+        f2: root * (1.5 + layers * 0.025),
+        cutoff: 450 + open * 680,
+        chimeCut: 1700 + open * 1100,
+        droneLevel: 0.18,
+      };
+    }
+
+    case 'fourier': {
+      const freqMul = v.frequency ?? 1.0;
+      const amp = v.amplitude ?? 1.25;
+      const helix = v.helix ?? 0.45;
+      return {
+        f0: root * 0.5 * freqMul,
+        f1: root * freqMul,
+        f2: root * freqMul,
+        cutoff: 950 + helix * 1450,
+        chimeCut: 2600,
+        droneLevel: 0.22 + Math.min(0.12, amp * 0.06),
+      };
+    }
+
+    case 'torusknot': {
+      const p = Math.max(1, Math.round(v.p ?? 3));
+      const q = Math.max(1, Math.round(v.q ?? 5));
+      return {
+        f0: root * 0.5,
+        f1: fitOctave(root * (p / Math.max(1, q)) * 2, root * 0.75, root * 2),
+        f2: fitOctave(root * (q / Math.max(1, p)), root, root * 2.5),
+        cutoff: 520 + (v.tube ?? 0.17) * 1800,
+        chimeCut: 2100,
+        droneLevel: 0.22,
+      };
+    }
+
+    case 'mobius': {
+      const twists = Math.max(1, Math.round(v.twists ?? 1));
+      const width = v.width ?? 1.2;
+      return {
+        f0: root * 0.5,
+        f1: root * (twists % 2 === 1 ? 1.189 : 1.25),
+        f2: root * (1.5 + twists * 0.04),
+        cutoff: 420 + width * 380,
+        chimeCut: 1850,
+        droneLevel: 0.2,
+      };
+    }
+
+    case 'superformula': {
+      const m = Math.max(2, Math.round(v.symmetry ?? 6));
+      const n1 = v.n1 ?? 0.85;
+      return {
+        f0: root * 0.5,
+        f1: fitOctave(root * (1 + (m % 5) * 0.125), root, root * 2),
+        f2: root * (1.5 + Math.min(0.5, 0.25 / Math.max(0.35, n1))),
+        cutoff: 500 + Math.min(1100, (v.n2 ?? 1.85) * 320),
+        chimeCut: 2300,
+        droneLevel: 0.21,
+      };
+    }
+
+    case 'lsystem': {
+      const gens = Math.round(v.generations ?? 5);
+      const growth = v.growth ?? 1.0;
+      return {
+        f0: root * 0.5,
+        f1: root * (1.2 + gens * 0.04),
+        f2: root * 1.5,
+        cutoff: 380 + growth * 920,
+        chimeCut: 1500 + growth * 1200,
+        droneLevel: 0.19,
+      };
+    }
+
+    case 'helix': {
+      const turns = v.turns ?? 2.6;
+      const rad = v.radius ?? 1.55;
+      return {
+        f0: root * 0.5,
+        f1: root * 1.25,
+        f2: root * (1.5 + (turns - 1.2) * 0.08),
+        cutoff: 480 + rad * 380,
+        chimeCut: 2250,
+        droneLevel: 0.22,
+      };
+    }
+
+    case 'hyperboloid': {
+      const twist = v.twist ?? 112;
+      return {
+        f0: root * 0.5,
+        f1: root * (1.0 + (twist / 180) * 0.5),
+        f2: root * 1.5,
+        cutoff: 460 + (v.waist ?? 2.35) * 280,
+        chimeCut: 2150,
+        droneLevel: 0.2,
+      };
+    }
+
+    case 'platonic': {
+      const order = Math.max(0, Math.min(3, Math.round(v.order ?? 2)));
+      const ratios = [1.333, 1.5, 1.618, 1.75];
+      return {
+        f0: root * 0.5,
+        f1: root,
+        f2: root * ratios[order],
+        cutoff: 620 + (v.detail ?? 1) * 380,
+        chimeCut: 2400,
+        droneLevel: 0.23,
+      };
+    }
+
+    case 'pi': {
+      const n = Math.max(3, Math.round(v.polygon ?? 10));
+      return {
+        f0: root * 0.5,
+        f1: root * (Math.PI / 2),
+        f2: root * 1.5,
+        cutoff: 460 + Math.min(1100, n * 18),
+        chimeCut: 2200,
+        droneLevel: 0.2,
+      };
+    }
+
+    case 'chladni': {
+      const tone = plateTone(root, v.modeN ?? 2, v.modeM ?? 5);
+      const f1 = fitOctave(tone, root, root * 2);
+      return {
+        f0: root * 0.5,
+        f1,
+        f2: f1 + 1.2 + (v.amp ?? 0.55) * 3,
+        cutoff: 460 + (v.amp ?? 0.55) * 620,
+        chimeCut: 2900,
+        droneLevel: v.modeN === v.modeM ? 0.06 : 0.2,
+      };
+    }
+
+    case 'growth': {
+      const rate = v.rate ?? 0.32;
+      return {
+        f0: root * 0.5,
+        f1: root,
+        f2: root * (1 + rate),
+        cutoff: 440 + rate * 1100,
+        chimeCut: 2300,
+        droneLevel: 0.18,
+      };
+    }
+
+    case 'ulam':
+      return {
+        f0: root * 0.5,
+        f1: root * 0.75,
+        f2: root,
+        cutoff: 380 + (v.height ?? 1.15) * 180,
+        chimeCut: 3000,
+        droneLevel: 0.12,
+      };
+
+    case 'rossler': {
+      const c = v.c ?? 5.7;
+      return {
+        f0: root * 0.5,
+        f1: root,
+        f2: root * (1.2 + (c - 3.5) * 0.06),
+        cutoff: 420 + c * 65,
+        chimeCut: 2100,
+        droneLevel: 0.2,
+      };
+    }
+
+    case 'aizawa':
+      return {
+        f0: root * 0.5,
+        f1: root * (1 + (v.e ?? 0.25) * 0.5),
+        f2: root * 1.5,
+        cutoff: 380 + (v.a ?? 0.95) * 420,
+        chimeCut: 2500,
+        droneLevel: 0.19,
+      };
+
+    case 'pendulum': {
+      const omega = Math.sqrt((v.gravity ?? 9.8) / (v.length2 ?? 1.25));
+      return {
+        f0: root * 0.5,
+        f1: fitOctave(root * (omega / 2.8), root * 0.75, root * 1.5),
+        f2: root * 1.5,
+        cutoff: 400 + (v.mass2 ?? 1.1) * 160,
+        chimeCut: 2000,
+        droneLevel: 0.17,
+      };
+    }
+
+    case 'barnsley':
+      return {
+        f0: root * 0.5,
+        f1: root,
+        f2: root * 1.5,
+        cutoff: 480 + (v.wind ?? 0.65) * 520,
+        chimeCut: 2400,
+        droneLevel: 0.18,
+      };
+
+    case 'mandelbrot':
+      return {
+        f0: root * 0.5,
+        f1: root * 0.75,
+        f2: root * (1.5 - (v.juliaMode ?? 0) * 0.3),
+        cutoff: 360 + (v.iterations ?? 32) * 14,
+        chimeCut: 2600,
+        droneLevel: 0.2,
+      };
+
+    case 'spirograph': {
+      const outer = Math.round(v.outerR ?? 9);
+      const inner = Math.min(outer - 1, Math.round(v.innerR ?? 4));
+      return {
+        f0: root * 0.5,
+        f1: root,
+        f2: fitOctave((root * outer) / inner, root, root * 2),
+        cutoff: 460 + (v.pen ?? 2.3) * 210,
+        chimeCut: 2500,
+        droneLevel: 0.18,
+      };
+    }
+
+    case 'klein':
+      return {
+        f0: root * 0.5,
+        f1: root * 1.189,
+        f2: root * (1.414 + (v.twist ?? 1) * 0.04),
+        cutoff: 400 + (v.ripple ?? 0.12) * 1400,
+        chimeCut: 1900,
+        droneLevel: 0.18,
+      };
+
+    case 'tesseract':
+      return {
+        f0: root * 0.5,
+        f1: root,
+        f2: root * (1.5 + ((v.rotXW ?? 0.85) - (v.rotYZ ?? 0.45)) * 0.02),
+        cutoff: 420 + (5.5 - (v.distance ?? 3.4)) * 230,
+        chimeCut: 2800,
+        droneLevel: 0.18,
+      };
+
+    default:
+      return null;
+  }
+}
+
+export function stepNatureChaosTone(ctx: StepContext): StepResult | null {
+  const {
+    patternId,
+    v,
+    root,
+    stepIndex: i,
+    sonificationMode,
+    motion,
+    tempo,
+    triggerTone,
+    setDronePan,
+  } = ctx;
+
+  switch (patternId) {
+    case 'fibonacci': {
+      const fib = FIBONACCI_SEQ[i % FIBONACCI_SEQ.length];
+      const angleDist = Math.abs((v.angle ?? GOLDEN_ANGLE) - GOLDEN_ANGLE);
+      const speed = Math.max(0.25, v.speed ?? 0.7);
+      const pan =
+        Math.sin(i * ((v.angle ?? GOLDEN_ANGLE) * Math.PI) / 180) * 0.65;
+      if (sonificationMode === 'direct') {
+        const phi = 1.61803398875;
+        const prevFib =
+          FIBONACCI_SEQ[Math.max(0, (i % FIBONACCI_SEQ.length) - 1)];
+        const ratio = fib / prevFib;
+        const freq = fitOctave(
+          root * ratio * (angleDist < 0.8 ? 1 : 1 + angleDist * 0.015),
+          root * 0.75,
+          root * 3.2
+        );
+        triggerTone(freq, 2.2, 0.12, pan, 0.18);
+        return {
+          nextMs: Math.max(360, Math.round(960 / (0.6 + speed * 0.55))),
+          readout: `F/F₋₁ = ${ratio.toFixed(4)} (φ≈${phi.toFixed(3)}) · ${Math.round(freq)} Hz`,
+        };
+      }
+      const scaleIdx = fib % LYDIAN_PENTATONIC.length;
+      const detuneCents = angleDist * 2.4 * (i % 2 === 0 ? 1 : -1);
+      const freq =
+        midiToHz(root, LYDIAN_PENTATONIC[scaleIdx]) *
+        Math.pow(2, detuneCents / 1200);
+      triggerTone(freq, 3.6, 0.11, pan, 0.22);
+      return {
+        nextMs: Math.max(520, Math.min(2200, 1280 / (0.6 + speed * 0.55))),
+        readout: `F = ${fib} · ${Math.round(freq)} Hz`,
+      };
+    }
+
+    case 'nautilus': {
+      const growth = v.growth ?? 0.176;
+      const chambers = Math.round(v.chambers ?? 36);
+      const stepCount = Math.max(5, Math.min(12, Math.round(chambers / 4)));
+      const n = i % stepCount;
+      const logSemis = Math.round(n * (growth * 14));
+      const freq = fitOctave(
+        midiToHz(root, LYDIAN_PENTATONIC[logSemis % LYDIAN_PENTATONIC.length]),
+        root,
+        root * 4.2
+      );
+      triggerTone(freq, 3.8, 0.1, Math.cos(n * 0.9) * 0.58, 0.28);
+      return {
+        nextMs: 980,
+        readout: `e^(${growth.toFixed(3)}θ) · ${Math.round(freq)} Hz`,
+      };
+    }
+
+    case 'wave': {
+      const sym = Math.max(1, Math.round(v.symmetry ?? 3));
+      const freqParam = v.frequency ?? 1.75;
+      const idx = (i * sym) % LYDIAN_PENTATONIC.length;
+      const freq = midiToHz(root, LYDIAN_PENTATONIC[idx]);
+      const speed = Math.max(0.25, v.speed ?? 0.85);
+      triggerTone(freq, 4.1, 0.085, Math.sin(i * 0.85) * 0.52, 0.18);
+      return {
+        nextMs: Math.max(680, 1550 / (0.55 + freqParam * 0.25 + speed * 0.2)),
+        readout: `m = ${sym} · ${Math.round(freq)} Hz`,
+      };
+    }
+
+    case 'lissajous': {
+      const a = Math.max(1, Math.round(v.freqA ?? 3));
+      const b = Math.max(1, Math.round(v.freqB ?? 4));
+      const c = Math.max(1, Math.round(v.freqC ?? 5));
+      const chosen = [a, b, c][i % 3];
+      const freq = fitOctave(root * 0.5 * chosen, root, root * 3.5);
+      triggerTone(freq, 3.9, 0.085, ((i % 3) - 1) * 0.45, 0.2);
+      return {
+        nextMs: 1320,
+        readout: `${a} : ${b} : ${c} · ${Math.round(freq)} Hz`,
+      };
+    }
+
+    case 'lorenz': {
+      const sigma = v.sigma ?? 10;
+      const rho = v.rho ?? 28;
+      const beta = v.beta ?? 2.67;
+      const dt = 0.025;
+      for (let k = 0; k < 4; k++) {
+        const dx = sigma * (motion.lorenzY - motion.lorenzX);
+        const dy = motion.lorenzX * (rho - motion.lorenzZ) - motion.lorenzY;
+        const dz = motion.lorenzX * motion.lorenzY - beta * motion.lorenzZ;
+        motion.lorenzX += dx * dt;
+        motion.lorenzY += dy * dt;
+        motion.lorenzZ += dz * dt;
+        if (
+          !Number.isFinite(motion.lorenzX) ||
+          Math.abs(motion.lorenzX) > 60
+        ) {
+          motion.lorenzX = 0.1;
+          motion.lorenzY = 0;
+          motion.lorenzZ = 0;
+        }
+      }
+      const idx =
+        Math.abs(Math.round(motion.lorenzZ * 0.45)) % LYDIAN_PENTATONIC.length;
+      const freq = midiToHz(root, LYDIAN_PENTATONIC[idx]);
+      const pan = Math.max(-0.75, Math.min(0.75, motion.lorenzX / 20));
+      setDronePan(pan * 0.6, -pan * 0.6);
+      const speed = Math.max(0.25, v.speed ?? 1.0);
+      triggerTone(freq, 3.3, 0.095, pan, 0.24);
+      return {
+        nextMs: Math.max(540, Math.min(1800, 1080 / (0.6 + speed * 0.45))),
+        readout: `z = ${motion.lorenzZ.toFixed(1)} · ${Math.round(freq)} Hz`,
+      };
+    }
+
+    case 'rose': {
+      const petals = Math.max(2, Math.round(v.petals ?? 6));
+      const layers = Math.max(3, Math.round(v.layers ?? 8));
+      const petalIdx = (i * 2) % petals;
+      const layerOffset = Math.floor(i / petals) % Math.min(4, layers);
+      const scaleIdx =
+        (petalIdx + layerOffset * 2) % LYDIAN_PENTATONIC.length;
+      const freq = midiToHz(root, LYDIAN_PENTATONIC[scaleIdx]);
+      triggerTone(
+        freq,
+        3.8,
+        0.095,
+        Math.cos((petalIdx / petals) * Math.PI * 2) * 0.6,
+        0.26
+      );
+      return { nextMs: 920, readout: `${petals} Blätter · ${Math.round(freq)} Hz` };
+    }
+
+    case 'fourier': {
+      const activeHarmonics: Array<{ k: number; amp: number }> = [];
+      for (let k = 1; k <= 8; k++) {
+        const a = v[`h${k}`] ?? 0;
+        if (a > 0.03) activeHarmonics.push({ k, amp: a });
+      }
+      const fBase = root * (v.frequency ?? 1.0);
+      let readout = 'Keine aktiven Obertöne';
+      if (activeHarmonics.length > 0) {
+        const pick = activeHarmonics[i % activeHarmonics.length];
+        const overtoneFreq = fBase * pick.k;
+        const pan = ((pick.k % 2 === 0 ? 1 : -1) * (pick.k - 1)) / 12;
+        triggerTone(
+          overtoneFreq,
+          2.8,
+          Math.min(0.08, pick.amp * 0.065),
+          pan,
+          0.08
+        );
+        readout = `Additiv · ${activeHarmonics.length} Obertöne · f₀ ${Math.round(fBase)} Hz`;
+      }
+      const speed = Math.max(0.25, v.speed ?? 0.85);
+      return {
+        nextMs: Math.max(600, Math.min(1800, 1180 / (0.6 + speed * 0.45))),
+        readout,
+      };
+    }
+
+    case 'torusknot': {
+      const p = Math.max(1, Math.round(v.p ?? 3));
+      const q = Math.max(1, Math.round(v.q ?? 5));
+      const idx = (i * p + Math.floor(i / q)) % LYDIAN_PENTATONIC.length;
+      const freq = midiToHz(root, LYDIAN_PENTATONIC[idx]);
+      const pan = Math.sin(i * (p / Math.max(1, q)) * 1.4) * 0.65;
+      const sp = Math.max(0.25, v.speed ?? 0.75);
+      triggerTone(freq, 3.5, 0.1, pan, 0.24);
+      return {
+        nextMs: Math.max(580, Math.min(1800, 1120 / (0.6 + sp * 0.45))),
+        readout: `T(${p}, ${q}) · ${Math.round(freq)} Hz`,
+      };
+    }
+
+    case 'mobius': {
+      const twists = Math.max(1, Math.round(v.twists ?? 1));
+      const cycle = Math.floor(i / 6) % 2;
+      const step = cycle === 0 ? i % 6 : 5 - (i % 6);
+      const idx = (step * twists) % LYDIAN_PENTATONIC.length;
+      const freq = midiToHz(root, LYDIAN_PENTATONIC[idx]);
+      const pan = Math.cos(i * 0.65) * 0.7 * (cycle === 0 ? 1 : -1);
+      const sp = Math.max(0.25, v.speed ?? 0.7);
+      triggerTone(freq, 3.9, 0.095, pan, 0.22);
+      return {
+        nextMs: Math.max(660, Math.min(1900, 1240 / (0.6 + sp * 0.45))),
+        readout: `k = ${twists} · ${Math.round(freq)} Hz`,
+      };
+    }
+
+    case 'superformula': {
+      const m = Math.max(2, Math.round(v.symmetry ?? 6));
+      const idx = (i * Math.max(1, m % 7)) % LYDIAN_PENTATONIC.length;
+      const freq = midiToHz(root, LYDIAN_PENTATONIC[idx]);
+      triggerTone(
+        freq,
+        3.6,
+        0.095,
+        Math.sin((i / m) * Math.PI * 2) * 0.58,
+        0.28
+      );
+      return { nextMs: 980, readout: `m = ${m} · ${Math.round(freq)} Hz` };
+    }
+
+    case 'lsystem': {
+      const gens = Math.max(2, Math.round(v.generations ?? 5));
+      const growth = Math.max(0.2, v.growth ?? 1);
+      const idx = (i * 2 + (i % gens)) % LYDIAN_PENTATONIC.length;
+      const freq = midiToHz(root, LYDIAN_PENTATONIC[idx]);
+      triggerTone(
+        freq,
+        3.8,
+        0.095 * (0.65 + 0.35 * growth),
+        Math.sin(i * 1.15) * 0.62,
+        0.2
+      );
+      return {
+        nextMs: Math.max(680, Math.round(1350 - growth * 360)),
+        readout: `Gen ${gens} · ${Math.round(freq)} Hz`,
+      };
+    }
+
+    case 'helix': {
+      const rungs = Math.max(12, Math.round(v.rungs ?? 30));
+      const step = i % Math.min(12, rungs);
+      const pair = i % 2 === 0 ? 0 : 4;
+      const freq = midiToHz(
+        root,
+        LYDIAN_PENTATONIC[(step + pair) % LYDIAN_PENTATONIC.length]
+      );
+      const pan = (i % 2 === 0 ? -0.58 : 0.58) * Math.cos(i * 0.45);
+      const sp = Math.max(0.25, v.speed ?? 0.7);
+      triggerTone(freq, 3.4, 0.095, pan, 0.25);
+      return {
+        nextMs: Math.max(540, Math.min(1650, 1060 / (0.55 + sp * 0.45))),
+        readout: `Helix · ${Math.round(freq)} Hz`,
+      };
+    }
+
+    case 'hyperboloid': {
+      const struts = Math.max(12, Math.round(v.struts ?? 36));
+      const twist = Math.round(v.twist ?? 112);
+      const idx = (i + Math.round(twist / 24)) % LYDIAN_PENTATONIC.length;
+      const freq = midiToHz(root, LYDIAN_PENTATONIC[idx]);
+      const pan = Math.sin((i / Math.min(16, struts)) * Math.PI * 2) * 0.68;
+      triggerTone(freq, 3.7, 0.09, pan, 0.3);
+      return { nextMs: 960, readout: `Δφ ${twist}° · ${Math.round(freq)} Hz` };
+    }
+
+    case 'platonic': {
+      const order = Math.max(0, Math.min(3, Math.round(v.order ?? 2)));
+      const faces = [4, 8, 20, 12][order];
+      const idx = ((i * (order + 2)) % 8) + 2;
+      const freq = midiToHz(
+        root,
+        LYDIAN_PENTATONIC[idx % LYDIAN_PENTATONIC.length]
+      );
+      triggerTone(freq, 4.0, 0.1, Math.cos(i * 1.25) * 0.55, 0.34);
+      return { nextMs: 1040, readout: `${faces} Flächen · ${Math.round(freq)} Hz` };
+    }
+
+    case 'pi': {
+      const piDigits = [
+        3, 1, 4, 1, 5, 9, 2, 6, 5, 3, 5, 8, 9, 7, 9, 3, 2, 3, 8, 4, 6,
+      ];
+      const digit = piDigits[i % piDigits.length];
+      const freq = midiToHz(
+        root,
+        LYDIAN_PENTATONIC[digit % LYDIAN_PENTATONIC.length]
+      );
+      const rate = Math.max(10, v.rate ?? 70);
+      triggerTone(freq, 3.2, 0.095, Math.sin(i * 0.72) * 0.58, 0.24);
+      return {
+        nextMs: Math.max(480, Math.min(1400, 1280 - rate * 3.1)),
+        readout: `π-Ziffer ${digit} · ${Math.round(freq)} Hz`,
+      };
+    }
+
+    case 'chladni': {
+      const n = Math.round(v.modeN ?? 2);
+      const m = Math.round(v.modeM ?? 5);
+      if (n === m) {
+        return { nextMs: 1150, readout: 'n = m · Platte ruht' };
+      }
+      const neighbours: Array<[number, number]> = [
+        [n, m],
+        [n, m + 1],
+        [n + 1, m],
+        [n - 1, m],
+        [n, m],
+        [n + 1, m + 1],
+        [n - 1, m + 1],
+        [n, m - 1],
+      ];
+      const [p, q] = neighbours[i % neighbours.length];
+      const tone =
+        p === q ? plateTone(root, n, m) : plateTone(root, p, q);
+      const freq = fitOctave(tone, root, root * 5);
+      const peak = 0.05 + Math.min(0.06, (v.amp ?? 0.55) * 0.07);
+      triggerTone(freq, 4.2, peak, i % 2 === 0 ? -0.35 : 0.35, 0.34);
+      return {
+        nextMs: tempo(1250),
+        readout: `n ${p} · m ${q} · ${Math.round(freq)} Hz`,
+      };
+    }
+
+    case 'growth': {
+      const start = v.start ?? 1;
+      const limit = v.limit ?? 14;
+      const t = i % 14;
+      const size =
+        limit /
+        (1 +
+          ((limit - start) / start) * Math.exp(-(v.rate ?? 0.32) * 1.6 * t));
+      const idx = Math.round((size / limit) * (LYDIAN_PENTATONIC.length - 1));
+      const freq = midiToHz(root, LYDIAN_PENTATONIC[idx]);
+      triggerTone(freq, 3, 0.095, (t / 13) * 1.2 - 0.6, 0.22);
+      return {
+        nextMs: t === 13 ? 1900 : tempo(820),
+        readout: `N = ${size.toFixed(1).replace('.', ',')} · ${Math.round(freq)} Hz`,
+      };
+    }
+
+    case 'ulam': {
+      const size = Math.round(v.size ?? 35);
+      const num = (i % (size * size)) + 1;
+      let readout: string | undefined;
+      if (isPrime(num)) {
+        const freq = midiToHz(
+          root,
+          LYDIAN_PENTATONIC[num % LYDIAN_PENTATONIC.length]
+        );
+        triggerTone(
+          freq,
+          2.2,
+          0.095,
+          Math.sin(Math.sqrt(num) * Math.PI) * 0.65,
+          0.3
+        );
+        readout = `${num} ist prim · ${Math.round(freq)} Hz`;
+      }
+      return { nextMs: tempo(300), readout };
+    }
+
+    case 'rossler': {
+      const a = v.a ?? 0.2;
+      const b = v.b ?? 0.2;
+      const c = v.c ?? 5.7;
+      advanceOrbit(
+        motion,
+        ([x, y, z]) => [-y - z, x + a * y, b + z * (x - c)],
+        0.02,
+        50
+      );
+      const [x, y, z] = motion.orbit;
+      const folded = z > 4;
+      const idx = Math.min(7, Math.round(Math.hypot(x, y) * 0.6));
+      const freq = midiToHz(root, LYDIAN_PENTATONIC[idx] + (folded ? 12 : 0));
+      triggerTone(freq, 3.3, folded ? 0.11 : 0.085, x / 16, 0.24);
+      return {
+        nextMs: tempo(1000),
+        readout: `z = ${z.toFixed(1).replace('.', ',')} · ${Math.round(freq)} Hz`,
+      };
+    }
+
+    case 'aizawa': {
+      const a = v.a ?? 0.95;
+      const b = v.b ?? 0.7;
+      const e = v.e ?? 0.25;
+      advanceOrbit(
+        motion,
+        ([x, y, z]) => [
+          (z - b) * x - 3.5 * y,
+          3.5 * x + (z - b) * y,
+          0.6 +
+            a * z -
+            z ** 3 / 3 -
+            (x * x + y * y) * (1 + e * z) +
+            0.1 * z * x ** 3,
+        ],
+        0.01,
+        45
+      );
+      const [x, , z] = motion.orbit;
+      const idx = Math.max(0, Math.min(13, Math.round((z + 0.5) * 5.5)));
+      const freq = midiToHz(root, LYDIAN_PENTATONIC[idx]);
+      triggerTone(freq, 3.8, 0.085, x * 0.5, 0.3);
+      return {
+        nextMs: tempo(960),
+        readout: `z = ${z.toFixed(2).replace('.', ',')} · ${Math.round(freq)} Hz`,
+      };
+    }
+
+    case 'pendulum': {
+      const speed = advancePendulum(
+        motion,
+        v.length2 ?? 1.25,
+        v.mass2 ?? 1.1,
+        v.gravity ?? 9.8
+      );
+      const pace = Math.min(1, speed / 12);
+      const freq = midiToHz(root, LYDIAN_PENTATONIC[Math.round(pace * 13)]);
+      triggerTone(
+        freq,
+        2.6,
+        0.06 + pace * 0.05,
+        Math.sin(motion.swing[1]) * 0.7,
+        0.2
+      );
+      return {
+        nextMs: tempo(1250 - pace * 600),
+        readout: `v = ${speed.toFixed(1).replace('.', ',')} · ${Math.round(freq)} Hz`,
+      };
+    }
+
+    case 'barnsley': {
+      const draw = Math.random();
+      const step = motion.fernStep;
+      let note = step;
+      let pan = 0;
+      let label = 'f₂ Wedel · 85 %';
+      if (draw < 0.01) {
+        motion.fernStep = 0;
+        note = -5;
+        label = 'f₁ Stiel · 1 %';
+      } else if (draw < 0.86) {
+        motion.fernStep = (step + 1) % 8;
+      } else {
+        const left = draw < 0.93;
+        note = step + 4;
+        pan = left ? -0.7 : 0.7;
+        motion.fernStep = 0;
+        label = left ? 'f₃ Blatt links · 7 %' : 'f₄ Blatt rechts · 7 %';
+      }
+      const freq =
+        note < 0 ? root * 0.5 : midiToHz(root, LYDIAN_PENTATONIC[note]);
+      triggerTone(freq, 3.2, 0.09, pan, 0.2);
+      return { nextMs: 1000 - (v.wind ?? 0.65) * 180, readout: label };
+    }
+
+    case 'mandelbrot': {
+      const maxIter = Math.round(v.iterations ?? 32);
+      const julia = v.juliaMode ?? 0;
+      const theta = i * 2.39996;
+      const px = 1.06 * (Math.cos(theta) / 2 - Math.cos(2 * theta) / 4);
+      const py = 1.06 * (Math.sin(theta) / 2 - Math.sin(2 * theta) / 4);
+      const cx = px * (1 - julia) - 0.74 * julia;
+      const cy = py * (1 - julia) + (v.juliaIm ?? 0.27) * julia;
+      let zx = px * julia;
+      let zy = py * julia;
+      let iter = 0;
+      while (zx * zx + zy * zy <= 4 && iter < maxIter) {
+        [zx, zy] = [zx * zx - zy * zy + cx, 2 * zx * zy + cy];
+        iter++;
+      }
+      const inside = iter === maxIter;
+      const freq = inside
+        ? root * 0.5
+        : midiToHz(root, LYDIAN_PENTATONIC[iter % LYDIAN_PENTATONIC.length]);
+      triggerTone(
+        freq,
+        inside ? 4.6 : 3,
+        0.095,
+        Math.cos(theta) * 0.6,
+        0.26
+      );
+      return {
+        nextMs: 1050,
+        readout: inside
+          ? 'Bleibt beschränkt'
+          : `Flucht nach ${iter} · ${Math.round(freq)} Hz`,
+      };
+    }
+
+    case 'spirograph': {
+      const outer = Math.round(v.outerR ?? 9);
+      const inner = Math.min(outer - 1, Math.round(v.innerR ?? 4));
+      const lobes = outer / gcd(outer, inner);
+      const lobe = i % lobes;
+      const idx = (lobe * inner) % outer;
+      const freq = midiToHz(root, LYDIAN_PENTATONIC[idx]);
+      const angle = (lobe * inner * Math.PI * 2) / outer;
+      triggerTone(
+        freq,
+        3,
+        lobe === 0 ? 0.12 : 0.08,
+        Math.sin(angle) * 0.65,
+        0.24
+      );
+      return {
+        nextMs: tempo(820),
+        readout: `Bogen ${lobe + 1} von ${lobes} · ${Math.round(freq)} Hz`,
+      };
+    }
+
+    case 'klein': {
+      const pos = i % 8;
+      const mirrored = Math.floor(i / 8) % 2 === 1;
+      const semis = LYDIAN_PENTATONIC[Math.round(pos * (v.twist ?? 1)) % 14];
+      const freq = midiToHz(root, mirrored ? 12 - semis : semis);
+      const pan = Math.sin((pos / 8) * Math.PI * 2) * 0.65 * (mirrored ? -1 : 1);
+      triggerTone(freq, 4, 0.09, pan, mirrored ? 0.4 : 0.15);
+      return {
+        nextMs: tempo(1080),
+        readout: `${mirrored ? 'gespiegelt' : 'original'} · ${Math.round(freq)} Hz`,
+      };
+    }
+
+    case 'tesseract': {
+      const corner = (i % 16) ^ ((i % 16) >> 1);
+      const semis = [4, 7, 2, 12].reduce(
+        (sum, interval, axis) => sum + (corner & (1 << axis) ? interval : 0),
+        0
+      );
+      const freq = midiToHz(root, semis);
+      triggerTone(freq, 3.6, 0.085, corner & 8 ? 0.55 : -0.55, 0.3);
+      return {
+        nextMs: tempo(960),
+        readout: `Ecke ${corner.toString(2).padStart(4, '0')} · ${Math.round(freq)} Hz`,
+      };
+    }
+
+    default:
+      return null;
+  }
+}

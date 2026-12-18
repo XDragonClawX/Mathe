@@ -12,6 +12,7 @@ import {
   Palette,
   Pause,
   Play,
+  Ruler,
   Scissors,
   SlidersHorizontal,
   Sparkles,
@@ -26,6 +27,7 @@ export const VIEW_MENU_TRIGGER_ID = 'phi-view-trigger';
 export const LOOK_MENU_TRIGGER_ID = 'phi-look-trigger';
 export const SHOW_MENU_TRIGGER_ID = 'phi-show-trigger';
 export const CLIP_MENU_TRIGGER_ID = 'phi-clip-trigger';
+export const CAMERA_MENU_TRIGGER_ID = 'phi-camera-trigger';
 
 interface ToolButtonProps {
   id?: string;
@@ -104,6 +106,8 @@ interface ViewBarProps {
   showMenuOpen: boolean;
   clipEnabled: boolean;
   clipMenuOpen: boolean;
+  measureEnabled: boolean;
+  cameraMenuOpen: boolean;
   onTogglePlaying: () => void;
   onToggleSound: () => void;
   onToggleGlow: () => void;
@@ -112,7 +116,8 @@ interface ViewBarProps {
   onToggleGrid: () => void;
   onToggleCallouts: () => void;
   onToggleAutoOrbit: () => void;
-  onResetCamera: () => void;
+  onToggleMeasure: () => void;
+  onToggleCameraMenu: () => void;
   onToggleFullscreen: () => void;
   onToggleValues: () => void;
   onToggleViewMenu: () => void;
@@ -206,12 +211,30 @@ export const ViewBar: React.FC<ViewBarProps> = (props) => {
             expanded={props.clipMenuOpen}
             onClick={props.onToggleClipMenu}
           />
+          <ToolButton
+            label="Messen"
+            icon={Ruler}
+            hint="3D-Abstände und Winkel am Modell messen"
+            shortcut="D"
+            palette={palette}
+            pressed={props.measureEnabled}
+            onClick={props.onToggleMeasure}
+          />
           <ToolButton label="Partikel" icon={Sparkles} shortcut="P" palette={palette} pressed={props.particlesVisible} onClick={props.onToggleParticles} />
           <ToolButton label="Raster" icon={Grid3x3} hint="Raumraster" palette={palette} pressed={props.gridVisible} onClick={props.onToggleGrid} />
           {/* Callout boxes are only drawn from the md breakpoint up */}
           <ToolButton label="Callouts" icon={Tag} hint="Beschriftungen am Modell" shortcut="C" palette={palette} pressed={props.calloutsVisible} onClick={props.onToggleCallouts} className="hidden md:inline-flex" />
           <ToolButton label="Drehen" icon={Orbit} hint="Modell langsam drehen (Auto-Orbit)" shortcut="O" palette={palette} pressed={props.autoOrbit} onClick={props.onToggleAutoOrbit} />
-          <ToolButton label="Zentrieren" icon={Compass} hint="Kamera zurücksetzen" shortcut="R" palette={palette} onClick={props.onResetCamera} />
+          <ToolButton
+            id={CAMERA_MENU_TRIGGER_ID}
+            label="Kamera"
+            icon={Compass}
+            hint="Kamera-Presets & Fokus (R zum Zentrieren)"
+            shortcut="R"
+            palette={palette}
+            expanded={props.cameraMenuOpen}
+            onClick={props.onToggleCameraMenu}
+          />
         </div>
 
         <Divider />
