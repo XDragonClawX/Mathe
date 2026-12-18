@@ -10,9 +10,8 @@ export type {
   PiStats,
 } from './builderShared';
 export {
-  applyWireframeToGroup,
+  drawWireframe,
   disposeObjectTree,
-  updateWireframeGlow,
 } from './builderShared';
 
 type CoreNatureMod = typeof import('./coreNatureBuilders');
@@ -354,12 +353,7 @@ export function createPatternObjectSyncIfReady(
   return buildFromPack(id, values, palette);
 }
 
-export async function loadPatternObject(
-  id: PatternId,
-  values: Record<string, number>,
-  palette: PaletteConfig
-): Promise<ActivePatternObject> {
-  const pack = PATTERN_TO_PACK[id];
-  await loadPack(pack);
-  return buildFromPack(id, values, palette);
+/** Lädt nur den Code. Erst der noch aktuelle Aufrufer baut das Modell. */
+export function loadPatternPack(id: PatternId): Promise<void> {
+  return loadPack(PATTERN_TO_PACK[id]);
 }

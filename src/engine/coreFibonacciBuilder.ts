@@ -219,9 +219,9 @@ export function buildFibonacci(
   const seedLife = new Float32Array(MAX_COUNT);
 
   let phase = 0;
-  let bloomProgress = 0.0;
+  let bloomProgress = 1;
   let bloomSpeed = 1.0;
-  let autoBloom = true;
+  let autoBloom = false;
   let bloomLoop = false;
   let loopHoldTimer = 0;
   const BLOOM_DURATION = 5.4;
@@ -232,7 +232,8 @@ export function buildFibonacci(
   let stepShown = 0;
   let zoom = 1;
   // Der Glow überstrahlt sonst Farben und Zahlen
-  let bloomScale = 0.6;
+  const normalBloom = 0.19;
+  let bloomScale = normalBloom;
   let lastCount = Math.round(initialValues.count ?? 520);
   const armRank = new Int16Array(160);
   const armOrder: number[] = [];
@@ -657,7 +658,7 @@ export function buildFibonacci(
         ? Math.max(1, Math.min(6, 2.4 / (scaleNorm * Math.sqrt(stepShown + 3))))
         : 1;
       zoom += (zoomTarget - zoom) * (1 - Math.exp(-delta * 3.5));
-      const bloomTarget = stepActive || spiralMode > 0 ? 0.08 : 0.6;
+      const bloomTarget = stepActive || spiralMode > 0 ? 0.08 : normalBloom;
       bloomScale += (bloomTarget - bloomScale) * (1 - Math.exp(-delta * 4));
       if (Math.abs(bloomTarget - bloomScale) < 0.005) bloomScale = bloomTarget;
       if (Math.abs(zoomTarget - zoom) < 0.002) zoom = zoomTarget;

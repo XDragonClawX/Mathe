@@ -15,7 +15,7 @@ const SHORTCUTS: Array<[string, string]> = [
   ['S', 'Schnitt-Ebene umschalten'],
   ['D', '3D-Messwerkzeug umschalten'],
   ['P', 'Partikel'],
-  ['C', 'Callouts'],
+  ['C', 'Hinweise am Modell'],
   ['B', 'Glow'],
   ['G', 'φ-Spirale (Fibonacci und Nautilus)'],
   ['M', 'Klang'],

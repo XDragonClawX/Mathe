@@ -17,13 +17,12 @@ import {
 import type { Equation2DStats } from '../utils/equation2dStore';
 import {
   ActivePatternObject,
-  applyWireframeToGroup,
+  drawWireframe,
   createPatternObjectSyncIfReady,
   DragHandleSpec,
   DragUpdateResult,
-  loadPatternObject,
+  loadPatternPack,
   PiStats,
-  updateWireframeGlow,
 } from './patternBuilders';
 import {
   CelestialRadianceRig,
@@ -129,6 +128,7 @@ export class MathSceneController {
   private outputPass: OutputPass | null = null;
   private bloomConfig: BloomConfig = { ...DEFAULT_BLOOM_CONFIG };
   private scene: THREE.Scene;
+  private environmentTarget: THREE.WebGLRenderTarget | null = null;
   private camera: THREE.PerspectiveCamera;
   private controls: OrbitControls;
   private stage: SpatialStage;
@@ -192,11 +192,14 @@ export class MathSceneController {
   private currentAutoOrbitRate = 0;
 
   private frameId = 0;
+  private pendingFence: WebGLSync | null = null;
   private disposed = false;
+  private contextLost = false;
   private lastTime = 0;
   private elapsed = 0;
   private renderRequested = true;
   private frameScheduled = false;
+  private initialized = false;
   private isTicking = false;
   private tabHidden =
     typeof document !== 'undefined' && document.visibilityState === 'hidden';
@@ -216,6 +219,7 @@ export class MathSceneController {
   private dragRingMat: THREE.MeshBasicMaterial;
   private dragCoreMat: THREE.MeshBasicMaterial;
   private hoveredHandleId: string | null = null;
+  private guidedHandleId: string | null = null;
   private activeDragHandle: DragHandleSpec | null = null;
   private activeDragPointerId: number | null = null;
   private activeDragPlane = new THREE.Plane();
@@ -557,19 +561,23 @@ export class MathSceneController {
         isStart
       );
       if (res) {
-        if (res.values) {
+        // Beim Ziehen können mehrere Pixel denselben gerundeten Wert ergeben.
+        // Dann die Geometrie dieser beiden Modelle nicht erneut aufbauen.
+        const sameStep = (this.currentPatternId === 'hyperboloid' || this.currentPatternId === 'kepler')
+          && res.values && Object.entries(res.values).every(([k, v]) => this.currentValues[k] === v);
+        if (res.values && !sameStep) {
           this.currentValues = sanitizePatternValues(this.currentPatternId, {
             ...this.currentValues,
             ...res.values,
           });
         }
-        this.guardPattern('drag', (p) =>
-          p.updateGeometry(this.currentValues, this.currentPalette)
-        );
+        if (!sameStep) {
+          this.guardPattern('drag', (p) => p.updateGeometry(this.currentValues, this.currentPalette));
+          this.callbacks.onInteractiveUpdate?.(res);
+        }
         if (res.readout !== undefined) {
           this.lastDragReadout = res.readout;
         }
-        this.callbacks.onInteractiveUpdate?.(res);
       }
       this.callbacks.onDragStateChange?.({
         active: true,
@@ -621,7 +629,7 @@ export class MathSceneController {
 
     this.handlePointerMove = (e: PointerEvent) => {
       if (this.activeDragHandle) {
-        applyDragAtPointer(e, false);
+        if (e.pointerId === this.activeDragPointerId) applyDragAtPointer(e, false);
         return;
       }
 
@@ -664,10 +672,11 @@ export class MathSceneController {
     };
 
     this.handlePointerDown = (e: PointerEvent) => {
+      if (this.activeDragHandle) return;
       if (e.button === 0) {
         const hit = hitTestHandle(e.clientX, e.clientY, e.pointerType === 'touch');
         if (hit && this.activePattern?.onDragHandle) {
-          e.stopPropagation();
+          e.stopImmediatePropagation();
           this.cancelCameraTransition();
           this.activeDragHandle = hit;
           this.hoveredHandleId = hit.id;
@@ -716,7 +725,7 @@ export class MathSceneController {
 
     this.handlePointerUp = (e: PointerEvent) => {
       if (this.activeDragHandle) {
-        finishDrag(e);
+        if (e.pointerId === this.activeDragPointerId) finishDrag(e);
         return;
       }
       if (e.button !== 0 || !this.pointerDownPos) return;
@@ -760,15 +769,18 @@ export class MathSceneController {
     });
     this.renderer.domElement.addEventListener('pointerup', this.handlePointerUp);
     this.renderer.domElement.addEventListener('pointercancel', this.handlePointerUp);
+    this.renderer.domElement.addEventListener('lostpointercapture', this.handlePointerUp);
     this.renderer.domElement.addEventListener('pointerleave', this.handlePointerLeave);
 
     // WebGL context safety handlers
     this.handleContextLost = (e: Event) => {
       e.preventDefault();
+      this.contextLost = true;
       this.stopLoop();
       this.callbacks.onContextLost?.();
     };
     this.handleContextRestored = () => {
+      this.contextLost = false;
       // Die Umgebungsspiegelung liegt nur auf der Grafikkarte und ist nach dem
       // Verlust leer: neu erzeugen, sonst wirken Metallflächen schwarz.
       try {
@@ -810,47 +822,48 @@ export class MathSceneController {
     this.resizeObserver = new ResizeObserver(() => this.handleResize());
     this.resizeObserver.observe(container);
 
-    // Render initial frame (and continue only when needed)
+    // Der erste synchrone Tick startet genau eine Bildschleife.
+    this.initialized = true;
     this.lastTime = performance.now();
     this.tick();
   }
 
   /** Erzeugt die Studio-Umgebung für Spiegelungen (auch nach Kontextverlust). */
   private buildEnvironment(): void {
-    const old = this.scene.environment;
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     const room = new RoomEnvironment();
-    this.scene.environment = pmrem.fromScene(room, 0.04).texture;
-    room.traverse((obj) => {
-      const mesh = obj as THREE.Mesh;
-      mesh.geometry?.dispose();
-      const mat = mesh.material as THREE.Material | THREE.Material[] | undefined;
-      if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
-      else mat?.dispose();
-    });
-    pmrem.dispose();
-    old?.dispose();
+    try {
+      const next = pmrem.fromScene(room, 0.04);
+      const old = this.environmentTarget;
+      this.environmentTarget = next;
+      this.scene.environment = next.texture;
+      old?.dispose();
+    } finally {
+      room.dispose();
+      pmrem.dispose();
+    }
+  }
+
+  /** Ein einziger Freigabepfad für Wechsel, Fehler und Abbau der Szene. */
+  private detachPattern(): void {
+    const previous = this.activePattern;
+    this.activePattern = null;
+    if (!previous) return;
+    this.scene.remove(previous.group);
+    try {
+      previous.dispose();
+    } catch (err) {
+      console.error('[PhiRaum] Aufräumen des Modells fehlgeschlagen:', err);
+    }
   }
 
   private installMountedPattern(pattern: ActivePatternObject): void {
-    if (this.activePattern) {
-      this.scene.remove(this.activePattern.group);
-      this.activePattern.dispose();
-      this.activePattern = null;
-    }
+    this.detachPattern();
     this.activePattern = pattern;
     this.activePattern.setBloomLoop?.(this.bloomLoop);
     this.activePattern.setBloomSpeed?.(this.bloomSpeed);
     this.activePattern.setSpiralMode?.(this.spiralMode);
     this.lastBloomEmit = -1;
-    if (this.wireframe) {
-      applyWireframeToGroup(
-        this.activePattern.group,
-        true,
-        this.currentPalette,
-        this.elapsed
-      );
-    }
     this.applyClippingToActivePattern();
     this.stage.group.visible =
       this.gridVisibleFlag && !is2DPattern(this.currentPatternId);
@@ -872,47 +885,32 @@ export class MathSceneController {
       }
     }
 
-    let syncPattern: ActivePatternObject | null = null;
     try {
-      syncPattern = createPatternObjectSyncIfReady(
-        id,
-        this.currentValues,
-        this.currentPalette
-      );
+      const ready = createPatternObjectSyncIfReady(id, this.currentValues, this.currentPalette);
+      if (ready) {
+        this.installMountedPattern(ready);
+        this.requestRender();
+        return;
+      }
     } catch (err) {
       this.handleMountFailure(id, err);
       return;
     }
-    if (syncPattern) {
-      this.installMountedPattern(syncPattern);
-      this.requestRender();
-      return;
-    }
 
-    loadPatternObject(id, this.currentValues, this.currentPalette)
-      .then((loaded) => {
-        if (
-          this.disposed ||
-          token !== this.mountToken ||
-          id !== this.currentPatternId
-        ) {
-          loaded.dispose();
-          return;
-        }
+    // Während des Imports darf das alte Modell keine neuen Werte erhalten.
+    this.detachPattern();
+    this.requestRender();
+    loadPatternPack(id)
+      .then(() => {
+        if (this.disposed || token !== this.mountToken || id !== this.currentPatternId) return;
         try {
-          loaded.updatePalette(this.currentPalette, this.currentValues);
-          loaded.updateGeometry(this.currentValues, this.currentPalette);
+          const loaded = createPatternObjectSyncIfReady(id, this.currentValues, this.currentPalette);
+          if (!loaded) throw new Error('Modellpaket fehlt: ' + id);
+          this.installMountedPattern(loaded);
+          this.requestRender();
         } catch (err) {
-          try {
-            loaded.dispose();
-          } catch {
-            /* Modell war schon defekt */
-          }
           this.handleMountFailure(id, err);
-          return;
         }
-        this.installMountedPattern(loaded);
-        this.requestRender();
       })
       .catch((err) => {
         if (this.disposed || token !== this.mountToken) return;
@@ -924,16 +922,7 @@ export class MathSceneController {
   /** Aufbau eines Modells ist fehlgeschlagen: altes Modell entfernen, Hinweis melden. */
   private handleMountFailure(id: PatternId, err: unknown): void {
     console.error(`[PhiRaum] Modell "${id}" konnte nicht aufgebaut werden:`, err);
-    if (this.activePattern) {
-      const old = this.activePattern;
-      this.activePattern = null;
-      this.scene.remove(old.group);
-      try {
-        old.dispose();
-      } catch {
-        /* ignorieren */
-      }
-    }
+    this.detachPattern();
     this.callbacks.onPatternError?.(id, 'runtime');
     this.requestRender();
   }
@@ -945,7 +934,9 @@ export class MathSceneController {
   public requestRender(): void {
     this.renderRequested = true;
     if (
+      !this.initialized ||
       this.disposed ||
+      this.contextLost ||
       this.tabHidden ||
       this.frameScheduled ||
       this.isTicking
@@ -960,6 +951,12 @@ export class MathSceneController {
     if (id === this.currentPatternId) {
       this.updateValues(values);
       return;
+    }
+    if (this.activeDragPointerId !== null) {
+      const pointer = this.activeDragPointerId;
+      this.activeDragPointerId = null;
+      this.isUserDragging = false;
+      if (this.renderer.domElement.hasPointerCapture(pointer)) this.renderer.domElement.releasePointerCapture(pointer);
     }
     this.activeDragHandle = null;
     this.hoveredHandleId = null;
@@ -979,14 +976,6 @@ export class MathSceneController {
     this.guardPattern('updateGeometry', (p) =>
       p.updateGeometry(this.currentValues, this.currentPalette)
     );
-    if (this.wireframe && this.activePattern) {
-      applyWireframeToGroup(
-        this.activePattern.group,
-        true,
-        this.currentPalette,
-        this.elapsed
-      );
-    }
     this.applyClippingToActivePattern();
     this.requestRender();
   }
@@ -1013,18 +1002,20 @@ export class MathSceneController {
    */
   public setLiveValues(id: PatternId, values: Record<string, number>): void {
     if (id !== this.currentPatternId) return;
+    const live = sanitizePatternValues(id, values);
     const figureChanged =
-      values.modeN !== this.currentValues.modeN ||
-      values.modeM !== this.currentValues.modeM;
+      live.modeN !== this.currentValues.modeN ||
+      live.modeM !== this.currentValues.modeM;
     if (figureChanged) {
-      this.updateValues(values);
+      this.updateValues(live);
     } else {
-      this.currentValues = { ...values };
+      this.currentValues = live;
       this.requestRender();
     }
   }
 
   public setPalette(paletteId: PaletteId): void {
+    if (this.currentPalette === PALETTES[paletteId]) return;
     this.currentPalette = PALETTES[paletteId];
     this.keyLight.color.setHex(this.currentPalette.keyLight);
     this.rimLight.color.setHex(this.currentPalette.rimLight);
@@ -1039,29 +1030,12 @@ export class MathSceneController {
     this.guardPattern('updatePalette', (p) =>
       p.updatePalette(this.currentPalette, this.currentValues)
     );
-    if (this.wireframe && this.activePattern) {
-      applyWireframeToGroup(
-        this.activePattern.group,
-        true,
-        this.currentPalette,
-        this.elapsed
-      );
-    }
     this.applyClippingToActivePattern();
     this.requestRender();
   }
 
   public setWireframe(enabled: boolean): void {
     this.wireframe = enabled;
-    if (this.activePattern) {
-      applyWireframeToGroup(
-        this.activePattern.group,
-        enabled,
-        this.currentPalette,
-        this.elapsed
-      );
-      this.applyClippingToActivePattern();
-    }
     this.requestRender();
   }
 
@@ -1167,6 +1141,11 @@ export class MathSceneController {
 
   public setQuantumWebEnabled(enabled: boolean): void {
     this.quantumStorm.setEnabled(enabled);
+    this.requestRender();
+  }
+
+  public setGuidedHandle(id: string | null): void {
+    this.guidedHandleId = id;
     this.requestRender();
   }
 
@@ -1630,26 +1609,39 @@ export class MathSceneController {
   }
 
   private stopLoop(): void {
-    cancelAnimationFrame(this.frameId);
-    window.clearTimeout(this.frameId);
+    if (!this.frameScheduled) return;
+    if (this.isSoftwareGl) {
+      window.clearTimeout(this.frameId);
+      this.releaseFence();
+    } else {
+      cancelAnimationFrame(this.frameId);
+    }
     this.frameScheduled = false;
+  }
+
+  private releaseFence(): void {
+    if (!this.pendingFence) return;
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    if (!gl.isContextLost()) gl.deleteSync(this.pendingFence);
+    this.pendingFence = null;
   }
 
   private afterDraw(cb: () => void): void {
     const gl = this.renderer.getContext() as WebGL2RenderingContext;
     if (typeof gl.fenceSync === 'function') {
       const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      this.pendingFence = sync;
       gl.flush();
       const poll = () => {
         if (this.disposed) {
-          if (sync) gl.deleteSync(sync);
+          this.releaseFence();
           return;
         }
         const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
         if (state === gl.UNSIGNALED) {
           this.frameId = window.setTimeout(poll, 5);
         } else {
-          if (sync) gl.deleteSync(sync);
+          this.releaseFence();
           this.frameId = window.setTimeout(cb, 80);
         }
       };
@@ -1660,7 +1652,7 @@ export class MathSceneController {
   }
 
   private scheduleNextFrame(): void {
-    if (this.disposed || this.tabHidden || this.frameScheduled) return;
+    if (this.disposed || this.contextLost || this.tabHidden || this.frameScheduled) return;
     this.frameScheduled = true;
     if (this.isSoftwareGl) {
       this.afterDraw(this.tick);
@@ -1725,7 +1717,19 @@ export class MathSceneController {
     cb(points);
   }
 
+  private withDisplayMaterials(draw: () => void): void {
+    if (this.wireframe && this.activePattern) {
+      drawWireframe(this.activePattern.group, this.currentPalette, this.elapsed, draw);
+    } else {
+      draw();
+    }
+  }
+
   private drawFrame(): void {
+    this.withDisplayMaterials(this.renderScene);
+  }
+
+  private renderScene = (): void => {
     const bloomActive =
       this.bloomConfig.enabled && this.bloomConfig.strength > 0.001;
     if (this.composer && bloomActive) {
@@ -1733,7 +1737,7 @@ export class MathSceneController {
     } else {
       this.renderer.render(this.scene, this.camera);
     }
-  }
+  };
 
   private setRenderScale(pixelRatio: number): void {
     this.renderer.setPixelRatio(pixelRatio);
@@ -1796,12 +1800,14 @@ export class MathSceneController {
 
       if (transparent) {
         // Additive materials only add light, which the colors already contain
-        this.scene.traverseVisible((obj) => {
-          const material = (obj as THREE.Mesh).material as THREE.Material | undefined;
-          if (material?.blending === THREE.AdditiveBlending) hidden.push(obj);
+        this.withDisplayMaterials(() => {
+          this.scene.traverseVisible((obj) => {
+            const material = (obj as THREE.Mesh).material as THREE.Material | undefined;
+            if (material?.blending === THREE.AdditiveBlending) hidden.push(obj);
+          });
+          hidden.forEach((obj) => (obj.visible = false));
+          this.applyTransparency(ctx, image.width, image.height);
         });
-        hidden.forEach((obj) => (obj.visible = false));
-        this.applyTransparency(ctx, image.width, image.height);
       }
       return image;
     } finally {
@@ -1857,14 +1863,15 @@ export class MathSceneController {
   private tick = (): void => {
     if (this.disposed) return;
     this.frameScheduled = false;
-    if (this.tabHidden) return;
+    if (this.contextLost || this.tabHidden) return;
 
     this.isTicking = true;
     this.renderRequested = false;
 
     try {
       const now = performance.now();
-      const delta = Math.min(0.05, Math.max(0.001, (now - this.lastTime) / 1000));
+      const frameSeconds = Math.max(0.001, (now - this.lastTime) / 1000);
+      const delta = Math.min(0.05, frameSeconds);
       this.lastTime = now;
 
       const activePlay = this.playing && !this.prefersReducedMotion;
@@ -1872,8 +1879,9 @@ export class MathSceneController {
         this.elapsed += delta;
 
         // Lightweight adaptive quality downscale if sustained frame rate drops below 24 fps
-        if (!this.adaptiveDowngraded && !this.isSoftwareGl && delta < 0.049) {
-          this.fpsAccumTime += delta;
+        if (!this.adaptiveDowngraded && !this.isSoftwareGl) {
+          // Lange Frames mitzählen, einzelne Unterbrechungen begrenzen.
+          this.fpsAccumTime += Math.min(frameSeconds, 0.25);
           this.fpsFrameCount++;
           if (this.fpsAccumTime >= 1.8 && this.fpsFrameCount >= 18) {
             const fps = this.fpsFrameCount / this.fpsAccumTime;
@@ -2033,17 +2041,9 @@ export class MathSceneController {
         this.prefersReducedMotion
       );
 
-      if (this.wireframe && this.activePattern) {
-        updateWireframeGlow(
-          this.activePattern.group,
-          this.elapsed,
-          this.currentPalette
-        );
-      }
-
       this.measureTool.update(this.camera, this.activePattern?.group ?? null);
 
-      const targetHighlightId = this.activeDragHandle?.id ?? this.hoveredHandleId;
+      const targetHighlightId = this.activeDragHandle?.id ?? this.hoveredHandleId ?? this.guidedHandleId;
       if (targetHighlightId && this.activePattern?.getDragHandles) {
         const handle = this.activePattern
           .getDragHandles()
@@ -2168,16 +2168,7 @@ export class MathSceneController {
       `[PhiRaum] Modell "${this.currentPatternId}" abgestürzt (${where}):`,
       err
     );
-    const failed = this.activePattern;
-    this.activePattern = null;
-    if (failed) {
-      this.scene.remove(failed.group);
-      try {
-        failed.dispose();
-      } catch (disposeErr) {
-        console.error('[PhiRaum] Aufräumen des Modells fehlgeschlagen:', disposeErr);
-      }
-    }
+    this.detachPattern();
     this.callbacks.onPatternError?.(this.currentPatternId, 'runtime');
     this.requestRender();
   }
@@ -2189,6 +2180,7 @@ export class MathSceneController {
   }
 
   public dispose(): void {
+    if (this.disposed) return;
     this.disposed = true;
     this.stopLoop();
     this.resizeObserver.disconnect();
@@ -2212,6 +2204,7 @@ export class MathSceneController {
     });
     this.renderer.domElement.removeEventListener('pointerup', this.handlePointerUp);
     this.renderer.domElement.removeEventListener('pointercancel', this.handlePointerUp);
+    this.renderer.domElement.removeEventListener('lostpointercapture', this.handlePointerUp);
     this.renderer.domElement.removeEventListener('pointerleave', this.handlePointerLeave);
     this.renderer.domElement.removeEventListener(
       'webglcontextlost',
@@ -2221,10 +2214,7 @@ export class MathSceneController {
       'webglcontextrestored',
       this.handleContextRestored
     );
-    if (this.activePattern) {
-      this.scene.remove(this.activePattern.group);
-      this.activePattern.dispose();
-    }
+    this.detachPattern();
     this.particles.dispose();
     this.celestialRadiance.dispose();
     this.quantumStorm.dispose();
@@ -2242,9 +2232,9 @@ export class MathSceneController {
     });
     this.clipGuideFillMat.dispose();
     this.clipGuideLineMat.dispose();
-    if (this.scene.environment) {
-      this.scene.environment.dispose();
-    }
+    this.scene.environment = null;
+    this.environmentTarget?.dispose();
+    this.environmentTarget = null;
     this.bloomPass?.dispose();
     this.outputPass?.dispose();
     this.composer?.dispose();

@@ -8,7 +8,7 @@ import {
   X,
 } from 'lucide-react';
 import { GuidedTour } from '../patterns/tours';
-import { PaletteConfig } from '../patterns/types';
+import { PaletteConfig, PATTERN_MAP } from '../patterns/types';
 
 interface TourOverlayProps {
   tour: GuidedTour;
@@ -48,7 +48,7 @@ export const TourOverlay: React.FC<TourOverlayProps> = ({
     // Außen zentrieren, innen animieren: Die Einblend-Animation setzt selbst
     // `transform` und würde sonst die Zentrierung überschreiben
     <div
-      className="pointer-events-none fixed z-20 top-[82px] sm:top-[84px] left-1/2 w-[calc(100vw-24px)] max-w-lg"
+      className="journey-overlay pointer-events-none fixed z-20 top-[82px] sm:top-[84px] left-1/2 w-[calc(100vw-24px)] max-w-lg"
       style={{
         transform: `translateX(calc(-50% + ${shiftX}px))`,
       }}
@@ -69,7 +69,7 @@ export const TourOverlay: React.FC<TourOverlayProps> = ({
             className="text-[11px] font-medium uppercase tracking-wider truncate"
             style={{ color: palette.accentHex }}
           >
-            Tour · {tour.title}
+            Reise · {tour.title}
           </span>
           <span className="font-mono-math text-[11px] text-neutral-400 shrink-0">
             {stepIndex + 1}/{total}
@@ -113,7 +113,7 @@ export const TourOverlay: React.FC<TourOverlayProps> = ({
 
       {/* Story content */}
       <h3 className="font-display mt-1.5 text-sm font-medium text-white">
-        {stop.headline}
+        {PATTERN_MAP[stop.patternId].shortLabel} · {stop.headline.replace(/^\d+\.\s*/, '')}
       </h3>
       <p className="mt-1 text-xs leading-relaxed text-neutral-300">
         {stop.story}

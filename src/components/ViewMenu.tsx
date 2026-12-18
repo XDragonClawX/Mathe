@@ -464,6 +464,7 @@ export const ViewMenu: React.FC<ViewMenuProps> = ({
   return (
     <MenuPanel
       id="phi-view-menu"
+      placement="toolbar"
       title="Ansicht"
       triggerId={VIEW_MENU_TRIGGER_ID}
       onClose={onClose}
@@ -477,7 +478,7 @@ export const ViewMenu: React.FC<ViewMenuProps> = ({
         <SwitchRow label="Partikel" shortcut="P" checked={particlesVisible} palette={palette} onToggle={onToggleParticles} />
         <SwitchRow label="Raster" checked={gridVisible} palette={palette} onToggle={onToggleGrid} />
         {/* Callout boxes are only drawn from the md breakpoint up */}
-        <SwitchRow label="Callouts" shortcut="C" checked={calloutsVisible} palette={palette} onToggle={onToggleCallouts} className="hidden md:flex" />
+        <SwitchRow label="Hinweise am Modell" shortcut="C" checked={calloutsVisible} palette={palette} onToggle={onToggleCallouts} className="hidden md:flex" />
       </section>
 
       <section className="mt-3 pt-2.5 border-t border-white/[0.08]">

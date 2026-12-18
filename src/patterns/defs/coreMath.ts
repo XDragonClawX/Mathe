@@ -5,9 +5,9 @@ export const CORE_MATH_PATTERNS: PatternDef[] = [
     id: 'fibonacci',
     shortLabel: 'Fibonacci',
     title: 'Phyllotaxis & Goldener Winkel',
-    subtitle: 'Dichteste räumliche Anordnung wie in Sonnenblumen und Zapfen',
+    subtitle: 'Spiralmuster in Sonnenblumen und Zapfen',
     natureNote:
-      'Weicht der Divergenzwinkel nur minimal von 137,508° ab, brechen die harmonischen Spiralen in gerade Speichen auf. Der goldene Winkel nutzt die Fläche optimal aus.',
+      'Im Modell sitzt jeder neue Kern etwas weiter außen und um etwa 137,5° versetzt. So füllen die Kerne die Lücken zwischen ihren Nachbarn. Folgst du den Reihen benachbarter Kerne, siehst du Spiralen in beide Richtungen. Stell den Winkel auf 135°. Jetzt zeigt jeder achte Kern in dieselbe Richtung. Erkennst du die acht Speichen?',
     natureExamples: 'Sonnenblume · Tannenzapfen · Ananas · Romanesco',
     params: [
       {
@@ -51,8 +51,8 @@ export const CORE_MATH_PATTERNS: PatternDef[] = [
     ],
     formatFormula: (v) =>
       `θₙ = n · ${v.angle.toFixed(2)}°   rₙ = c · √n   n ≤ ${Math.round(v.count)}`,
-    cameraPosition: [0, 9.2, 10.6],
-    cameraTarget: [0, 0.35, 0],
+    cameraPosition: [0, 15, 14.4],
+    cameraTarget: [0, 0.1, 0],
   },
   {
     id: 'nautilus',

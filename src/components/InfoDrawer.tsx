@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
-import { ArrowRight, BookOpen, FunctionSquare, Keyboard, X } from 'lucide-react';
-import { PATTERN_DERIVATIONS } from '../patterns/derivations';
+import { GUIDED_TOURS, type GuidedTour } from '../patterns/tours';
+import { MODEL_CATALOG } from '../patterns/catalog';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ArrowRight, BookOpen, FunctionSquare, Compass, X } from 'lucide-react';
+import type { PatternDerivation } from '../patterns/derivations';
 import { RELATED_PATTERNS } from '../patterns/related';
 import { PaletteConfig, PATTERN_MAP, PatternDef, PatternId } from '../patterns/types';
 
@@ -8,7 +10,7 @@ interface InfoDrawerProps {
   pattern: PatternDef;
   formula: string;
   palette: PaletteConfig;
-  onShowShortcuts: () => void;
+  onStartTour: (tour: GuidedTour, index: number) => void;
   onClose: () => void;
   /** Wechselt zu einem verwandten Modell */
   onSelectPattern: (id: PatternId) => void;
@@ -18,12 +20,33 @@ export const InfoDrawer: React.FC<InfoDrawerProps> = ({
   pattern,
   formula,
   palette,
-  onShowShortcuts,
+  onStartTour,
   onClose,
   onSelectPattern,
 }) => {
-  const [tab, setTab] = useState<'overview' | 'derivation'>('derivation');
-  const deriv = PATTERN_DERIVATIONS[pattern.id];
+  const [tab, setTab] = useState<'overview' | 'derivation'>('overview');
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const stops = MODEL_CATALOG[pattern.id].stops;
+  useLayoutEffect(() => {
+    const origin = document.activeElement;
+    closeRef.current?.focus({ preventScroll: true });
+    return () => {
+      if (origin instanceof HTMLElement && origin.isConnected) origin.focus({ preventScroll: true });
+    };
+  }, []);
+  const [library, setLibrary] = useState<Record<PatternId, PatternDerivation> | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (tab !== 'derivation' || library || failed) return;
+    let active = true;
+    import('../patterns/derivations').then(
+      (module) => { if (active) setLibrary(module.PATTERN_DERIVATIONS); },
+      () => { if (active) setFailed(true); }
+    );
+    return () => { active = false; };
+  }, [attempt, tab, library, failed]);
+  const deriv = library?.[pattern.id];
   const related = (RELATED_PATTERNS[pattern.id] ?? []).filter(
     (r) => PATTERN_MAP[r.id]
   );
@@ -31,7 +54,7 @@ export const InfoDrawer: React.FC<InfoDrawerProps> = ({
   return (
     <aside
       aria-label="Erläuterung und Herleitung zum Muster"
-      className="fixed top-[68px] right-3 sm:top-16 sm:right-5 z-30 flex flex-col w-[calc(100vw-24px)] max-w-md max-h-[calc(100dvh-100px)] rounded-2xl phi-glass-surface phi-spring-menu-header text-left overflow-hidden"
+      className="exhibit-info fixed top-[68px] right-3 sm:top-16 sm:right-5 z-30 flex flex-col w-[calc(100vw-24px)] max-w-md max-h-[calc(100dvh-100px)] rounded-2xl phi-glass-surface phi-spring-menu-header text-left overflow-hidden"
     >
       {/* Header */}
       <div className="px-4 pt-4 pb-3 border-b border-white/[0.08] shrink-0">
@@ -50,6 +73,7 @@ export const InfoDrawer: React.FC<InfoDrawerProps> = ({
           </div>
           <button
             type="button"
+            ref={closeRef}
             onClick={onClose}
             aria-label="Schließen"
             className="p-1 text-neutral-400 hover:text-white transition-colors cursor-pointer shrink-0 rounded-lg hover:bg-white/[0.08]"
@@ -64,6 +88,25 @@ export const InfoDrawer: React.FC<InfoDrawerProps> = ({
           aria-label="Info-Ansichten"
           className="mt-3 grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-white/[0.04] border border-white/[0.07]"
         >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'overview'}
+            onClick={() => setTab('overview')}
+            className={`inline-flex items-center justify-center gap-1.5 h-7 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+              tab === 'overview'
+                ? 'bg-white/[0.12] text-white'
+                : 'text-neutral-400 hover:text-white'
+            }`}
+          >
+            <BookOpen
+              className="w-3.5 h-3.5"
+              style={tab === 'overview' ? { color: palette.accentHex } : undefined}
+              aria-hidden="true"
+            />
+            <span>Überblick</span>
+          </button>
+
           <button
             type="button"
             role="tab"
@@ -82,30 +125,24 @@ export const InfoDrawer: React.FC<InfoDrawerProps> = ({
             />
             <span>Herleitung</span>
           </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'overview'}
-            onClick={() => setTab('overview')}
-            className={`inline-flex items-center justify-center gap-1.5 h-7 rounded-md text-xs font-medium transition-colors cursor-pointer ${
-              tab === 'overview'
-                ? 'bg-white/[0.12] text-white'
-                : 'text-neutral-400 hover:text-white'
-            }`}
-          >
-            <BookOpen
-              className="w-3.5 h-3.5"
-              style={tab === 'overview' ? { color: palette.accentHex } : undefined}
-              aria-hidden="true"
-            />
-            <span>Natur &amp; Kontext</span>
-          </button>
         </div>
       </div>
 
       {/* Scrollable body */}
-      <div className="flex-1 overflow-y-auto px-4 py-3.5 space-y-3.5 no-scrollbar">
-        {tab === 'derivation' ? (
+      <div key={tab} className="flex-1 overflow-y-auto px-4 py-3.5 space-y-3.5">
+        {tab === 'derivation' && !deriv ? (
+          <div className="text-sm text-neutral-300" role="status">
+            {failed ? (
+              <>
+                <p>Die Herleitung konnte nicht geladen werden.</p>
+                <button type="button" className="mt-2 underline"
+                  onClick={() => { setFailed(false); setAttempt((n) => n + 1); }}>
+                  Erneut versuchen
+                </button>
+              </>
+            ) : 'Herleitung wird geladen …'}
+          </div>
+        ) : tab === 'derivation' && deriv ? (
           <>
             <div
               className="rounded-xl bg-white/[0.04] border border-white/[0.08] p-3"
@@ -172,8 +209,8 @@ export const InfoDrawer: React.FC<InfoDrawerProps> = ({
         ) : (
           <>
             <div>
-              <h3 className="text-[11px] font-medium uppercase tracking-wider text-neutral-400 mb-1.5">
-                Phänomen &amp; Bedeutung
+              <h3 className="font-display text-lg leading-snug text-white mb-2">
+                {MODEL_CATALOG[pattern.id].question}
               </h3>
               <p className="text-xs leading-relaxed text-neutral-200">
                 {pattern.natureNote}
@@ -190,6 +227,18 @@ export const InfoDrawer: React.FC<InfoDrawerProps> = ({
           </>
         )}
 
+        {stops.map(({ tourId, index }) => {
+          const tour = GUIDED_TOURS.find((item) => item.id === tourId);
+          if (!tour) return null;
+          return (
+            <button type="button" className="journey-link" key={tourId + index}
+              onClick={() => onStartTour(tour, index)}>
+              <Compass size={18} aria-hidden="true" />
+              <span><small>Reise ab Station {index + 1} von {tour.stops.length}</small>{tour.title}</span>
+              <ArrowRight size={16} aria-hidden="true" />
+            </button>
+          );
+        })}
         {related.length > 0 && (
           <nav
             aria-label="Verwandte Modelle"
@@ -226,20 +275,6 @@ export const InfoDrawer: React.FC<InfoDrawerProps> = ({
         )}
       </div>
 
-      {/* Footer */}
-      <div className="px-4 py-2 border-t border-white/[0.08] shrink-0 flex items-center justify-between">
-        <button
-          type="button"
-          onClick={onShowShortcuts}
-          className="inline-flex items-center gap-1.5 min-h-8 text-[11px] text-neutral-400 hover:text-white cursor-pointer rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40"
-        >
-          <Keyboard className="w-3.5 h-3.5" aria-hidden="true" />
-          Tastenkürzel (?)
-        </button>
-        <span className="font-mono-math text-[10px] text-neutral-500">
-          {pattern.subtitle}
-        </span>
-      </div>
     </aside>
   );
 };

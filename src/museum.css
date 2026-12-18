@@ -1,0 +1,428 @@
+/* PhiRaum – Navigation und Modellbühne */
+#root > div {
+  --ink: #f5f5f6;
+  --muted: #b6bbc6;
+  --edge: rgb(255 255 255 / 13%);
+  --accent: color-mix(in srgb, var(--panel-glow) 80%, white);
+  --surface: linear-gradient(125deg, rgb(22 26 35 / 95%), rgb(11 14 21 / 95%));
+  --floor: max(16px, env(safe-area-inset-bottom));
+}
+button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.museum-header, .museum-header nav, .museum-header button, .museum-brand, .museum-tools,
+.exhibit-title, .exhibit-title button, .exhibit-question, .exhibit-category,
+.library-heading, .library-search, .library-sections button, .scene-tools, .scene-tool {
+  display: flex;
+  align-items: center;
+}
+.museum-header button, .exhibit-heading button, .library-head button, .question-list button, .scene-tool {
+  cursor: pointer;
+  transition: color .16s, background-color .16s, border-color .16s;
+}
+.museum-header {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 31;
+  height: 68px;
+  padding: 0 24px;
+  background: linear-gradient(to bottom, rgb(7 9 14 / 97%), rgb(9 11 17 / 87%));
+  border-bottom: 1px solid var(--edge);
+  color: var(--ink);
+  backdrop-filter: blur(18px);
+}
+.museum-brand {
+  font: 550 23px/1 var(--font-display);
+  letter-spacing: -.045em;
+  gap: 9px;
+  padding-right: 24px;
+  margin-right: 14px;
+  border-right: 1px solid var(--edge);
+}
+.museum-brand svg {color: var(--accent)}
+.museum-header button {
+  gap: 8px;
+  height: 40px;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: #d3d6df;
+  border-radius: 10px;
+  padding: 0 14px;
+}
+.museum-links, .museum-tools {gap: 3px}
+.museum-tools {margin-left:auto}
+.museum-tools kbd {
+  font: 11px/19px var(--font-mono);
+  padding: 0 5px;
+  color: var(--muted);
+  border: 1px solid var(--edge);
+  border-radius: 5px;
+}
+.museum-header button:hover, .scene-tool:hover, .library-head button:hover, .question-list button:hover {
+  background-color: rgb(255 255 255 / 7%);
+  color: white;
+}
+.museum-links button:first-child, .museum-header button[aria-expanded=true] {
+  background-color: rgb(255 255 255 / 7%);
+}
+.museum-links button:first-child svg, .museum-header button[aria-expanded=true], .museum-tools button:last-child {color:var(--accent)}
+.museum-tools button:last-child {
+  border: 1px solid color-mix(in srgb, var(--panel-glow) 35%, transparent);
+  margin-left:6px;
+}
+.museum-tools button:last-child:hover {background-color:color-mix(in srgb,var(--panel-glow) 12%,transparent)}
+.exhibit-heading {
+  position:fixed;
+  top: clamp(80px,11vh,116px);
+  left:calc(50% + var(--stage-shift));
+  transform:translateX(-50%);
+  transition:left .32s ease;
+  width:min(660px, calc(100% - var(--stage-shift) * 2 - 60px));
+  z-index:15;
+  pointer-events:none;
+  text-align:center;
+  text-shadow:0 1px 5px black,0 0 24px black;
+}
+.exhibit-heading button {pointer-events:auto}
+.exhibit-category {
+  margin:0 auto;
+  justify-content:center;
+  gap:12px;
+  color:var(--accent);
+  letter-spacing:.16em;
+  text-transform: uppercase;
+  font:600 11px/24px var(--font-sans);
+}
+.exhibit-category::before,.exhibit-category::after {
+  content:"";
+  width:24px;
+  height:1px;
+  background: currentColor;
+  opacity:.64;
+}
+.exhibit-title {justify-content:center; gap:18px; margin:4px 0}
+.exhibit-title h1 {
+  font:500 clamp(29px, 2.5vw, 42px)/1.12 var(--font-display);
+  letter-spacing:-.03em;
+  color:var(--ink);
+  text-wrap:balance;
+}
+.exhibit-title button {
+  flex-shrink:0;
+  justify-content:center;
+  width:34px;
+  height:34px;
+  border:1px solid rgb(255 255 255 / 22%);
+  border-radius:50%;
+  color:#e0e1e6;
+  background:rgb(18 21 29 / 74%);
+}
+.exhibit-title button:hover {border-color:var(--accent); color:var(--accent)}
+.exhibit-question {
+  gap:7px;
+  margin:0 auto;
+  justify-content:center;
+  font:450 16px/1.35 var(--font-sans);
+  color:#e2e3e7;
+  padding:5px 8px;
+  text-wrap:balance;
+  text-shadow:inherit;
+}
+.exhibit-question svg {color:var(--accent);flex-shrink:0}
+.exhibit-question:hover span {text-decoration:underline;text-underline-offset:4px}
+.formula-editor {text-shadow:none}
+.formula-editor input {min-width:0}
+.formula-editor [role="menu"] {text-align:left;max-height:34dvh;overflow:auto}
+.parameter-panel, .model-library, .exhibit-info, .scene-tools {
+  background:var(--surface);
+  border:1px solid var(--edge);
+  box-shadow:0 12px 42px rgb(0 0 0 / 28%);
+  backdrop-filter:blur(20px);
+}
+.parameter-panel {top:90px;left:22px;width:292px;max-height:calc(100dvh - var(--dock-h) - 130px)}
+.parameter-panel > div:first-child {padding:9px 10px 9px 17px}
+.parameter-panel h2 {font-size:16px;letter-spacing:-.01em}
+.parameter-panel label,.parameter-panel button {font-size:12px}
+.parameter-panel label {white-space:normal;overflow-wrap:anywhere}
+.parameter-panel svg {width:16px;height:16px}
+.parameter-panel input[type="text"] {font-size:13px}
+.parameter-panel input[type="range"] {height:23px}
+.parameter-panel .phi-slider::-webkit-slider-thumb {width:14px;height:14px;margin-top:-6px}
+.live-formula {display:flex;flex-direction:column;gap:4px;padding-block:2px 6px;overflow-wrap:anywhere}
+.live-formula span {font-size:10px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.live-formula code {font:12px/1.5 var(--font-mono);color:var(--accent)}
+#phi-values-open {top:90px;left:22px;min-height:42px}
+.scene-dock {
+  position:fixed;
+  z-index:22;
+  inset:auto 0 var(--floor);
+  margin:auto;
+  width:fit-content;
+  max-width:calc(100% - 24px);
+}
+.scene-tools {gap:2px; padding:6px 9px; border-radius:20px; color:#c8cbd3}
+.scene-tool {
+  flex-direction:column;
+  justify-content:center;
+  gap:5px;
+  border-radius:12px;
+  width:70px;
+  height:52px;
+  font:500 11.5px/1.1 var(--font-sans);
+}
+.scene-tool.is-active {
+  background: color-mix(in srgb, var(--panel-glow) 12%, transparent);
+  color:var(--accent);
+}
+.tool-divider {width:1px;height:30px;background:var(--edge);margin:0 6px}
+.play-control {
+  width:44px;
+  height:44px;
+  margin:0 7px 0 2px;
+  color:#0e1016;
+  background:var(--accent);
+  border-radius:50%;
+}
+.play-control:hover {background:white;color:#10131a}
+.play-control svg {fill:currentColor}
+.play-control .tool-name,.compact-tool {display:none}
+#lab-trigger {color:var(--accent);width:84px}
+#lab-trigger:not(.is-active) {box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 32%,transparent)}
+@media(max-width:899px) {
+  .scene-tools:has(#lab-trigger) {gap:2px;padding-inline:5px}
+  .scene-tools:has(#lab-trigger) .play-control {margin-inline:2px}
+  .scene-tools:has(#lab-trigger) .scene-tool:not(.play-control) {width:clamp(54px,calc((100vw - 106px)/4),76px)}
+  .scene-tools #lab-trigger {width:clamp(68px,calc((100vw - 106px)/4 + 10px),86px)}
+}
+@media(max-width:369px) {
+  .scene-tools:has(#lab-trigger) .scene-tool {font-size:10px}
+  .scene-tools:has(#lab-trigger) .scene-tool[aria-label="Klang"] {width:44px}
+}
+.model-library {
+  width:350px;
+  top:88px;
+  bottom:calc(var(--dock-h) + var(--floor) + 14px);
+  left:22px;
+  overflow:hidden;
+}
+.library-scrim {display:none}
+.library-head {padding:16px 15px 13px;border-bottom:1px solid var(--edge)}
+.library-heading {gap:10px;margin-bottom:12px}
+.library-heading h2 {font:500 20px/1 var(--font-display);letter-spacing:-.025em}
+.library-heading span {font-size:12px;color:var(--muted)}
+.library-heading button,.library-search button {
+  margin-left:auto;display:grid;place-items:center;width:34px;height:34px;border-radius:8px;
+}
+.library-sections {
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  border-radius:10px;
+  padding:3px;
+  gap:2px;
+  background:#080b11;
+  border:1px solid var(--edge);
+}
+.library-sections button {
+  border-radius:7px;
+  font-size:13px;
+  min-height:36px;
+  color:var(--muted);
+  justify-content:center;
+  gap:6px;
+}
+.library-sections button[aria-pressed=true] {
+  color:var(--accent);
+  background:color-mix(in srgb,var(--panel-glow) 15%,transparent);
+}
+.library-search {
+  border:1px solid var(--edge);
+  border-radius:10px;
+  min-height:40px;
+  margin-top:10px;
+  padding:0 4px 0 12px;
+  color:var(--muted);
+  gap:10px;
+}
+.library-search:focus-within {border-color:var(--accent)}
+.library-search input {width:0;flex:1;font-size:14px;outline:none;color:var(--ink)}
+.library-search input::-webkit-search-cancel-button {display:none}
+.library-list {min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#414553 transparent;overscroll-behavior:contain}
+.library-list button {font-size:13px;min-height:36px}
+.library-category h3 button {font-size:13px;color:#cbd0da}
+.library-category h3 button[aria-expanded=true] {color:var(--accent)}
+.library-category li button:first-child {padding-left:29px;white-space:normal;line-height:1.35;padding-block:8px}
+.library-category li button[aria-current=true] {background:color-mix(in srgb,var(--panel-glow) 11%,transparent)}
+.library-category small,.question-list small {display:block;font-size:12px;font-weight:400;color:var(--muted);margin-top:4px}
+.question-list {padding:4px 14px 14px}
+.question-list h3 {color:var(--accent);font:500 13px/1.35 var(--font-sans);margin:15px 8px 6px}
+.question-list p {font-size:14px;color:var(--muted);padding:16px 8px}
+.question-list button {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  text-align:left;
+  width:100%;
+  line-height:1.35;
+  padding:10px 8px;
+  border-radius:9px;
+  gap:12px;
+  color:var(--ink);
+  font-size:14px;
+}
+.question-list button[aria-current=true] {background:#ffffff0d}
+.question-list button svg {flex-shrink:0;color:var(--accent)}
+.journey-list h3 {font-size:16px;line-height:1.32}
+.journey-list p,.exhibit-info p,.exhibit-info li,.exhibit-info dl {font-size:14px;line-height:1.52;color:#ced1db}
+.journey-list button {color:var(--accent)}
+.exhibit-info {top:84px;right:20px;max-height:calc(100dvh - 106px)}
+.exhibit-info [role="tab"] {height:36px;font-size:13px}
+.exhibit-info button[aria-label="Schließen"] {padding:9px}
+.exhibit-info h2 {font-size:18px;line-height:1.3}
+.exhibit-info .font-mono-math {white-space:normal;overflow-wrap:anywhere}
+.journey-link {
+  display:flex;
+  width:100%;
+  align-items:center;
+  gap:12px;
+  border:1px solid color-mix(in srgb,var(--panel-glow) 36%,transparent);
+  border-radius:12px;
+  padding:12px;
+  color:var(--accent);
+  font-size:14px;
+  font-weight:550;
+  text-align:left;
+  cursor:pointer;
+}
+.journey-link:hover {background-color:rgb(255 255 255 / 5%)}
+.journey-link span {flex:1}
+.journey-link small {display:block;font-weight:400;color:var(--muted)}
+.journey-overlay aside {max-height:calc(100dvh - var(--dock-h) - 116px);overflow-y:auto}
+.journey-overlay h3 {font-size:16px}
+.journey-overlay p {font-size:13px}
+.journey-overlay button:not([role=tab]) {min-height:34px}
+.journey-overlay [role=tab] {position:relative}
+.journey-overlay [role=tab]::after {content:"";position:absolute;inset:-14px -3px}
+#phi-share-menu {top:76px}
+@media(min-width:640px) {
+  #phi-view-menu {max-height:calc(100dvh - var(--dock-h) - 109px)}
+}
+@media(min-width:900px) and (max-width:1160px) {
+  .extra-tool,.museum-tools kbd {display:none}
+  .museum-header button {padding:0 10px}
+  .scene-tool:not(.play-control) {width:66px}
+  .model-library {width:316px}
+  .parameter-panel {width:266px}
+}
+@media(max-width:899px) {
+  .museum-header {height:60px;padding:0 12px;gap:8px}
+  .museum-brand {font-size:20px;gap:6px;padding:0;margin:0;border:none}
+  .museum-brand svg {width:29px;height:29px}
+  .museum-header button {height:44px;min-width:44px;padding:0 8px;font-size:13px;gap:6px}
+  .museum-tools {gap:0}
+  .museum-tools span,.museum-tools kbd,.museum-header .museum-links button:not(:first-child),
+  .museum-links button:first-child svg:first-child {display:none}
+  .museum-tools button:last-child {border:none;margin:0}
+  .exhibit-heading {top:76px;width:calc(100% - 24px);left:50%}
+  .exhibit-title {gap:10px;margin:1px 0}
+  .exhibit-title h1 {font-size:clamp(23px,6.8vw,30px)}
+  .exhibit-title button {width:44px;height:44px}
+  .exhibit-category {font-size:10px;letter-spacing:.12em}
+  .exhibit-question {font-size:15px;min-height:44px;padding:0 10px}
+  .formula-editor input {font-size:16px}
+  .parameter-panel {
+    inset:auto 10px calc(var(--dock-h) + var(--floor) + 10px);
+    width:auto;
+    max-height:44dvh;
+  }
+  .parameter-panel >div:first-child {padding:3px 6px 3px 12px}
+  .parameter-panel >div:first-child button {min-width:39px}
+  .parameter-panel input[type="text"] {font-size:16px}
+  .parameter-panel .grid.grid-cols-2 {grid-template-columns:repeat(auto-fit,minmax(min(214px,100%),1fr))}
+  .journey-overlay {top:68px}
+  .journey-overlay button:not([role=tab]) {min-height:40px}
+  #phi-values-open,.wide-tool,.extra-tool,.tool-divider {display:none}
+  .compact-tool {display:flex}
+  .scene-tools {padding:6px 10px;gap:5px}
+  .scene-tool:not(.play-control) {width:76px}
+  .library-scrim {display:block;position:fixed;inset:0;z-index:39;background:#01030899}
+  .model-library {
+    inset:auto 0 0;
+    width:min(100%,520px);
+    max-height:85dvh;
+    margin:auto;
+    padding-bottom:env(safe-area-inset-bottom);
+    border-radius:22px 22px 0 0;
+  }
+  .library-head {padding:10px 14px}
+  .library-heading {margin-bottom:5px}
+  .library-heading button,.library-sections button,.library-list button,.library-search,.exhibit-info [role="tab"] {min-height:44px}
+  .library-list li button:last-child {min-width:44px;opacity:.85}
+  .library-search input {font-size:16px}
+  .exhibit-info {inset:auto 0 0;width:100%;margin:auto;max-height:80dvh;padding-bottom:var(--floor);border-radius:20px 20px 0 0;z-index:40}
+}
+@media(max-width:767px) {
+  .chart-tool {display:none}
+}
+@media(max-width:639px) {
+  .museum-header {height:calc(58px + env(safe-area-inset-top));padding-top:env(safe-area-inset-top)}
+  .exhibit-heading {top:calc(72px + env(safe-area-inset-top))}
+  #phi-share-menu {top:auto}
+  #phi-view-menu {left:0!important}
+  #phi-share-menu,#phi-view-menu {padding-bottom:var(--floor)}
+  .museum-tools button:last-child {display:none}
+  .exhibit-question {text-decoration:underline;text-underline-offset:4px;text-decoration-color:#ffffff55}
+  .museum-links button:first-child {height:40px;padding:0 10px}
+  .journey-overlay aside {padding:8px 12px}
+  .journey-overlay [role=tablist] {gap:5px}
+  .journey-overlay button:not([role=tab]) {padding-inline:6px}
+  .parameter-panel .live-formula {flex-direction:row;align-items:baseline;gap:12px}
+  .parameter-panel .live-formula code {font-size:11px}
+}
+@media(max-width:899px) and (min-height:540px) {
+  [data-controls=compact] .parameter-panel {max-height:37dvh}
+  [data-controls=compact] .exhibit-heading {top:64px}
+  [data-controls=compact] .exhibit-heading:not(:has(.formula-editor)) .exhibit-question,
+  [data-controls=compact] .exhibit-category {display:none}
+  [data-controls=compact] .exhibit-title h1 {font-size:20px}
+  [data-controls=compact] .scene-viewport {
+    top:100px;
+    height:calc(63dvh - var(--dock-h) - var(--floor) - 110px);
+  }
+  [data-controls=compact] .exhibit-heading:has(.formula-editor) .exhibit-question {display:none}
+}
+@media(max-width:365px) {
+  .museum-header {gap:4px;padding-inline:7px}
+  .museum-brand {font-size:17px}
+  .museum-brand svg {width:24px}
+  .scene-tool:not(.play-control) {width:66px}
+  .parameter-panel h2 {font-size:14px}
+  .parameter-panel >div:first-child button {min-width:34px;padding:0}
+  .library-sections button {font-size:12px;gap:3px}
+}
+@media(max-height:650px) {
+  .exhibit-heading {top:72px}
+  .exhibit-category {display:none}
+  .exhibit-title h1 {font-size:25px}
+  .exhibit-title {margin:0}
+  .exhibit-question {font-size:14px}
+  .model-library {max-height:100dvh}
+}
+@media(max-height:500px) {
+  .museum-header {height:48px}
+  .exhibit-heading {top:52px}
+  .exhibit-title button {height:36px}
+  .exhibit-question {display:none}
+  .museum-tools button:last-child {display:flex}
+  .model-library {inset:0 auto 0 0;width:min(420px,100%);height:100dvh;border-radius:0}
+  .parameter-panel {inset:54px auto 10px 10px;max-height:none;width:min(295px,100% - 20px)}
+  .scene-dock {--floor:6px}
+  .scene-tool {height:44px}
+  .scene-tools {padding:4px}
+  .journey-overlay {top:52px}
+}
+@media(prefers-reduced-motion:reduce) {
+  .exhibit-heading,.model-library,.museum-header button,.exhibit-heading button,.scene-tool {transition:none}
+}

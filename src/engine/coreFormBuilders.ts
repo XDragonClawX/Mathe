@@ -723,6 +723,7 @@ export function buildHyperboloid(
 
   const _top = new THREE.Vector3();
   const _bot = new THREE.Vector3();
+  let pullingRing = false;
 
   function rebuild(values: Record<string, number>, palette: PaletteConfig) {
     const twistRad = THREE.MathUtils.degToRad(values.twist ?? 112);
@@ -822,10 +823,22 @@ export function buildHyperboloid(
     updatePalette(palette, values) {
       rebuild(values, palette);
     },
+    // Die vielen hellen Streben sollen auch im Bereich der Taille einzeln erkennbar bleiben.
+    getBloomScale: () => 0.18,
+    getDragHandles: () => [{
+      id: 'topRing', label: 'Höhe am oberen Ring ändern',
+      position: [topRing.scale.x, topRing.position.y, 0],
+      hitRadiusPx: 24, plane: 'vertical',
+    }],
+    onDragHandle(id, point) {
+      if (id !== 'topRing') return null;
+      pullingRing = true;
+      const height = THREE.MathUtils.clamp(Math.round(point.y * 20) / 10, 2.8, 6);
+      return { values: { height }, readout: `Höhe · ${height.toFixed(1).replace('.', ',')}` };
+    },
+    onDragEnd() { pullingRing = false; },
     updateFrame(_elapsed, delta, _values, _palette, playing) {
-      if (playing) {
-        group.rotation.y += delta * 0.22;
-      }
+      if (playing && !pullingRing) group.rotation.y += delta * 0.22;
     },
     dispose() {
       disposeObjectTree(group);

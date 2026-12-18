@@ -32,7 +32,7 @@ export function useValueHistory(
 ) {
   const stacks = useRef<Partial<Record<PatternId, Stacks>>>({});
   const prev = useRef<{ id: PatternId; values: Values }>({ id: patternId, values });
-  const lastChange = useRef(0);
+  const lastChange = useRef(-Infinity);
   const ignoreUntil = useRef(0);
   const [, setVersion] = useState(0);
   const continuousPushed = useRef(false);
@@ -44,7 +44,13 @@ export function useValueHistory(
   useEffect(() => {
     const before = prev.current;
     prev.current = { id: patternId, values };
-    if (before.id !== patternId || before.values === values) return;
+    if (before.id !== patternId) {
+      lastChange.current = -Infinity;
+      ignoreUntil.current = 0;
+      continuousPushed.current = false;
+      return;
+    }
+    if (before.values === values) return;
     if (sameValues(before.values, values)) return;
     const now = performance.now();
     // Eigene Rückgängig-Animation nicht als neue Änderung zählen
@@ -70,7 +76,7 @@ export function useValueHistory(
       if (!target) return;
       (from === 'undo' ? st.redo : st.undo).push(prev.current.values);
       ignoreUntil.current = performance.now() + 450;
-      lastChange.current = 0;
+      lastChange.current = -Infinity;
       applyValues(patternId, target);
       setVersion((v) => v + 1);
     },

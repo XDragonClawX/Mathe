@@ -1,3 +1,4 @@
+import { LIBRARY_SECTIONS, type LibrarySection } from './librarySections';
 import React, {
   useEffect,
   useLayoutEffect,
@@ -5,8 +6,9 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { ChevronDown, Compass, Keyboard, Play, Search, Star, X } from 'lucide-react';
-import { categoryOf, MODEL_CATEGORIES } from '../patterns/categories';
+import { ArrowUpRight, ChevronDown, Keyboard, Play, Search, Star, X } from 'lucide-react';
+import { MODEL_CATALOG } from '../patterns/catalog';
+import { MODEL_CATEGORIES } from '../patterns/categories';
 import { GUIDED_TOURS, GuidedTour } from '../patterns/tours';
 import {
   PaletteConfig,
@@ -17,6 +19,8 @@ import {
 
 interface ModelSidebarProps {
   open: boolean;
+  tab: LibrarySection;
+  setTab: (tab: LibrarySection) => void;
   activePatternId: PatternId;
   activeTourId?: string | null;
   palette: PaletteConfig;
@@ -29,7 +33,7 @@ interface ModelSidebarProps {
 }
 
 export const ModelSidebar: React.FC<ModelSidebarProps> = ({
-  open,
+  open, tab, setTab,
   activePatternId,
   activeTourId,
   palette,
@@ -40,27 +44,36 @@ export const ModelSidebar: React.FC<ModelSidebarProps> = ({
   onSelectPattern,
   onStartTour,
 }) => {
-  const [tab, setTab] = useState<'models' | 'tours'>('models');
+  const lastTrigger = useRef<HTMLElement | null>(null);
   const [query, setQuery] = useState('');
   const searchRef = useRef<HTMLInputElement | null>(null);
   const drawerRef = useRef<HTMLElement | null>(null);
   const [openCategory, setOpenCategory] = useState<string | null>(() =>
-    categoryOf(activePatternId)
+    MODEL_CATALOG[activePatternId].category
   );
 
   // Follow the active model (previous/next buttons, browser back)
   useEffect(() => {
-    setOpenCategory(categoryOf(activePatternId));
+    setOpenCategory(MODEL_CATALOG[activePatternId].category);
   }, [activePatternId]);
 
-  // Hand focus back to the model switcher when the drawer closes around it
   useLayoutEffect(() => {
-    if (!open && drawerRef.current?.contains(document.activeElement)) {
-      document.getElementById('phi-model-switcher')?.focus();
-    }
+    if (!open) return;
+    lastTrigger.current = document.activeElement as HTMLElement | null;
+    const panel = drawerRef.current;
+    panel?.querySelector<HTMLButtonElement>('.library-sections [aria-pressed=true]')?.focus({ preventScroll: true });
+    panel?.querySelector('[aria-current=true]')?.scrollIntoView({ block: 'nearest' });
+    return () => {
+      if (panel?.contains(document.activeElement) || document.activeElement === document.body) {
+        const trigger = lastTrigger.current;
+        if (trigger && trigger !== document.body && trigger.isConnected) trigger.focus({ preventScroll: true });
+        else document.getElementById('phi-model-switcher')?.focus({ preventScroll: true });
+      }
+    };
   }, [open]);
 
   const handleChoose = (id: PatternId) => {
+    setQuery('');
     onSelectPattern(id);
     // The values of the chosen model take over the column
     onClose();
@@ -70,18 +83,11 @@ export const ModelSidebar: React.FC<ModelSidebarProps> = ({
 
   const filteredCategories = useMemo(() => {
     if (!normalizedQuery) return MODEL_CATEGORIES;
+    const terms = normalizedQuery.split(/\s+/);
     return MODEL_CATEGORIES.map((category) => {
-      const catMatches = category.label.toLowerCase().includes(normalizedQuery);
-      const ids = category.ids.filter((id) => {
-        if (catMatches) return true;
-        const p = PATTERN_MAP[id];
-        return (
-          p.shortLabel.toLowerCase().includes(normalizedQuery) ||
-          p.title.toLowerCase().includes(normalizedQuery) ||
-          p.subtitle.toLowerCase().includes(normalizedQuery) ||
-          p.natureExamples.toLowerCase().includes(normalizedQuery)
-        );
-      });
+      const ids = category.ids.filter((id) =>
+        terms.every((term) => MODEL_CATALOG[id].searchText.includes(term))
+      );
       return { ...category, ids };
     }).filter((cat) => cat.ids.length > 0);
   }, [normalizedQuery]);
@@ -96,7 +102,7 @@ export const ModelSidebar: React.FC<ModelSidebarProps> = ({
       {/* Scrim behind the bottom sheet on small screens */}
       {open && (
         <div
-          className="fixed inset-0 z-30 bg-black/45 backdrop-blur-[2px] phi-fade-scrim sm:hidden"
+          className="library-scrim"
           onClick={onClose}
           aria-hidden="true"
         />
@@ -108,118 +114,76 @@ export const ModelSidebar: React.FC<ModelSidebarProps> = ({
         id="phi-model-drawer"
         aria-label="Modellauswahl"
         inert={!open}
-        className={`fixed z-40 flex flex-col phi-glass-surface transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1.24,0.36,1)] inset-x-0 bottom-0 max-h-[75dvh] rounded-t-2xl sm:inset-x-auto sm:left-5 sm:top-[84px] sm:bottom-[calc(var(--dock-h)+28px)] sm:max-h-none sm:w-[272px] sm:rounded-2xl ${
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
+            onClose();
+          }
+        }}
+        className={`model-library fixed z-40 flex flex-col phi-glass-surface transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1.24,0.36,1)] inset-x-0 bottom-0 max-h-[75dvh] rounded-t-2xl sm:inset-x-auto sm:left-5 sm:top-[84px] sm:bottom-[calc(var(--dock-h)+28px)] sm:max-h-none sm:w-[272px] sm:rounded-2xl ${
           open
             ? 'translate-x-0 translate-y-0 opacity-100 pointer-events-auto'
             : 'translate-y-6 sm:translate-y-0 sm:-translate-x-6 opacity-0 pointer-events-none'
         }`}
       >
-        {/* Drawer Header */}
-        <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-white/[0.08] shrink-0">
-          <div className="flex items-baseline gap-2 min-w-0">
-            <h2 className="font-display text-sm font-medium text-white">
-              Modelle
-            </h2>
-            <span className="font-mono-math text-[11px] text-neutral-500">
-              {normalizedQuery ? `${matchCount}/${PATTERNS.length}` : PATTERNS.length}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            title="Modellauswahl schließen (L)"
-            aria-label="Modellauswahl schließen"
-            className="inline-flex items-center justify-center w-11 h-11 -my-2 -mr-2 sm:w-7 sm:h-7 sm:my-0 sm:mr-0 rounded-lg text-neutral-400 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40"
-          >
-            <X className="w-4 h-4" aria-hidden="true" />
-          </button>
-        </div>
-
-        {/* Drawer Tab Switcher: Alle Modelle vs. Themen-Touren */}
-        <div className="px-3 pt-2.5 pb-2 border-b border-white/[0.07] space-y-2 shrink-0">
-          <div
-            role="tablist"
-            aria-label="Ansicht im Modellmenü"
-            className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-white/[0.04] border border-white/[0.07]"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'models'}
-              onClick={() => setTab('models')}
-              className={`h-7 rounded-md text-xs font-medium transition-colors cursor-pointer ${
-                tab === 'models'
-                  ? 'bg-white/[0.12] text-white'
-                  : 'text-neutral-400 hover:text-white'
-              }`}
-            >
-              Alle Modelle
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'tours'}
-              onClick={() => setTab('tours')}
-              className={`inline-flex items-center justify-center gap-1 h-7 rounded-md text-xs font-medium transition-colors cursor-pointer ${
-                tab === 'tours'
-                  ? 'bg-white/[0.12] text-white'
-                  : 'text-neutral-400 hover:text-white'
-              }`}
-            >
-              <Compass
-                className="w-3 h-3"
-                style={tab === 'tours' ? { color: palette.accentHex } : undefined}
-                aria-hidden="true"
-              />
-              <span>Touren</span>
+        <div className="library-head">
+          <div className="library-heading">
+            <h2>Entdecken</h2>
+            <span>{PATTERNS.length} Modelle</span>
+            <button type="button" onClick={onClose} aria-label="Modellauswahl schließen" title="Schließen (Esc)">
+              <X size={18} />
             </button>
           </div>
-
-          {tab === 'models' && (
-            <div className="relative flex items-center">
-              <Search
-                className="w-3.5 h-3.5 text-neutral-500 absolute left-2.5 pointer-events-none"
-                aria-hidden="true"
-              />
-              <input
-                ref={searchRef}
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
+          <div className="library-sections" role="group" aria-label="Ansicht im Modellmenü">
+            {LIBRARY_SECTIONS.map(({ id, label, icon: Icon }) => (
+              <button type="button" key={id} aria-pressed={tab === id}
+                onClick={() => setTab(id)}><Icon size={15} aria-hidden="true"/>{label}</button>
+            ))}
+          </div>
+          {tab !== 'tours' && (
+            <div className="library-search">
+              <Search size={16} aria-hidden="true" />
+              <input ref={searchRef} type="search" value={query} onChange={(e) => setQuery(e.target.value)}
+                placeholder={tab === 'models' ? 'Modell oder Thema suchen' : 'Fragen durchsuchen'}
+                aria-label={tab === 'models' ? 'Modelle durchsuchen' : 'Fragen durchsuchen'}
                 onKeyDown={(e) => {
-                  if (e.key === 'Escape') {
-                    if (query) {
-                      e.stopPropagation();
-                      setQuery('');
-                    }
-                  }
-                }}
-                placeholder="Modell suchen …"
-                aria-label="Modelle durchsuchen"
-                className="w-full rounded-lg bg-white/[0.05] border border-white/[0.08] pl-8 pr-7 py-1.5 text-xs text-neutral-100 placeholder:text-neutral-500 focus:outline-none focus:border-white/25 focus:bg-white/[0.08] transition-colors"
-              />
-              {query && (
-                <button
-                  type="button"
-                  onClick={() => {
+                  if (e.key === 'Escape' && query) {
+                    e.preventDefault();
+                    e.stopPropagation();
                     setQuery('');
-                    searchRef.current?.focus();
-                  }}
-                  aria-label="Suche leeren"
-                  className="absolute right-2 p-0.5 text-neutral-400 hover:text-white cursor-pointer"
-                >
-                  <X className="w-3 h-3" aria-hidden="true" />
-                </button>
-              )}
+                  } else if (e.key === 'Enter' && matchCount === 1) {
+                    handleChoose(filteredCategories[0].ids[0]);
+                  }
+                }} />
+              {query && <button type="button" onClick={() => { setQuery(''); searchRef.current?.focus(); }}
+                aria-label="Suche leeren"><X size={16}/></button>}
             </div>
           )}
+          <span className="sr-only" role="status">{tab !== 'tours' && normalizedQuery ? matchCount + ' Treffer' : ''}</span>
         </div>
 
-        {/* Categorized & Filtered Model List OR Guided Tours */}
-        {tab === 'tours' ? (
-          <div className="flex-1 overflow-y-auto px-3 py-2.5 space-y-2.5 no-scrollbar">
+        {tab === 'questions' ? (
+          <nav key="questions" aria-label="Fragen nach Kategorie" className="library-list question-list">
+            {!matchCount && <p>Keine passende Frage gefunden. Versuche ein anderes Stichwort.</p>}
+            {filteredCategories.map(({ label, ids }) => (
+              <section key={label}>
+                <h3>{label}</h3>
+                {ids.map((id) => (
+                  <button type="button" key={id} onClick={() => handleChoose(id)}
+                    aria-current={id === activePatternId ? 'true' : undefined}>
+                    <span>{MODEL_CATALOG[id].question}<small>{PATTERN_MAP[id].shortLabel}</small></span>
+                    <ArrowUpRight size={16} aria-hidden="true"/>
+                  </button>
+                ))}
+              </section>
+            ))}
+          </nav>
+        ) : 
+tab === 'tours' ? (
+          <div className="library-list journey-list px-3 py-2.5 space-y-2.5">
             <p className="text-[11px] leading-relaxed text-neutral-400 px-0.5">
-              Geführte Einsteiger-Touren wählen automatisch passende Modelle, Parameter und Kamerawinkel.
+              Folge einer Frage von Modell zu Modell. Du bestimmst das Tempo und kannst an jeder Station experimentieren.
             </p>
             {GUIDED_TOURS.map((tour) => {
               const isActive = activeTourId === tour.id;
@@ -254,7 +218,7 @@ export const ModelSidebar: React.FC<ModelSidebarProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      onStartTour(tour);
+                      if (!isActive) onStartTour(tour);
                       onClose();
                     }}
                     className="mt-2.5 w-full h-8 inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-medium text-white bg-white/[0.08] hover:bg-white/[0.14] transition-colors cursor-pointer"
@@ -263,7 +227,7 @@ export const ModelSidebar: React.FC<ModelSidebarProps> = ({
                     }}
                   >
                     <Play className="w-3 h-3" aria-hidden="true" />
-                    <span>{isActive ? 'Tour fortsetzen' : 'Tour starten'}</span>
+                    <span>{isActive ? 'Reise fortsetzen' : 'Reise starten'}</span>
                   </button>
                 </div>
               );
@@ -272,7 +236,7 @@ export const ModelSidebar: React.FC<ModelSidebarProps> = ({
         ) : (
         <nav
           aria-label="Mathematische Modelle nach Kategorie"
-          className="flex-1 overflow-y-auto px-2.5 py-2 space-y-1 no-scrollbar"
+          className="library-list models-list px-2.5 py-2 space-y-1"
         >
           {!normalizedQuery && favorites.length > 0 && (
             <div className="mb-2 pb-1.5 border-b border-white/[0.07]">
@@ -357,7 +321,7 @@ export const ModelSidebar: React.FC<ModelSidebarProps> = ({
                 Boolean(normalizedQuery) || openCategory === category.label;
               const hasActive = category.ids.includes(activePatternId);
               return (
-                <div key={category.label}>
+                <div key={category.label} className="library-category">
                   <h3>
                     <button
                       type="button"
@@ -415,6 +379,7 @@ export const ModelSidebar: React.FC<ModelSidebarProps> = ({
                               }
                             >
                               {pattern.shortLabel}
+                              {normalizedQuery && <small>{MODEL_CATALOG[id].question}</small>}
                             </button>
                             <button
                               type="button"

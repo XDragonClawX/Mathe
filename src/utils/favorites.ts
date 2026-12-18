@@ -1,4 +1,4 @@
-import { PATTERN_MAP, PatternId } from '../patterns/types';
+import { isPatternId, PatternId } from '../patterns/types';
 
 const FAVORITES_KEY = 'phiraum-favorites-v1';
 
@@ -8,11 +8,7 @@ export function loadFavorites(): PatternId[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (id): id is PatternId =>
-        typeof id === 'string' &&
-        Object.prototype.hasOwnProperty.call(PATTERN_MAP, id)
-    );
+    return [...new Set(parsed.filter(isPatternId))];
   } catch {
     return [];
   }

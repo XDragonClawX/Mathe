@@ -40,6 +40,7 @@ const iconButtonClass =
 
 interface ValuesPanelProps {
   activePattern: PatternDef;
+  formula: string;
   values: Record<string, number>;
   /** Sliders currently moved by the microphone */
   lockedKeys?: readonly string[];
@@ -90,6 +91,7 @@ interface ValuesPanelProps {
 /** Every value of the active model: left column on desktop, sheet on phones. */
 export const ValuesPanel: React.FC<ValuesPanelProps> = ({
   activePattern,
+  formula,
   values,
   lockedKeys = [],
   micSlot,
@@ -153,7 +155,10 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
   const toggleWithFocus = () => {
     const next = open ? VALUES_OPEN_ID : VALUES_CLOSE_ID;
     onToggleOpen();
-    window.setTimeout(() => document.getElementById(next)?.focus(), 0);
+    window.setTimeout(() => {
+      const button = document.getElementById(next);
+      (button?.offsetWidth ? button : document.getElementById('phi-compact-controls'))?.focus();
+    }, 0);
   };
 
   if (hidden) return null;
@@ -166,7 +171,7 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
         type="button"
         onClick={toggleWithFocus}
         aria-expanded={false}
-        title="Werte einblenden (H)"
+        title="Parameter einblenden (H)"
         className="hidden min-[480px]:inline-flex fixed left-3 sm:left-5 top-[84px] z-20 items-center gap-2 h-9 px-3 rounded-lg phi-glass-control phi-spring-left text-xs font-medium text-neutral-200 hover:text-white cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40"
       >
         <SlidersHorizontal
@@ -174,7 +179,7 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
           style={{ color: palette.accentHex }}
           aria-hidden="true"
         />
-        Werte
+        Parameter
       </button>
     );
   }
@@ -182,11 +187,11 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
   return (
     <aside
       aria-label={`Werte für ${activePattern.shortLabel}`}
-      className="fixed z-20 flex flex-col rounded-2xl phi-glass-surface phi-spring-panel-left inset-x-3 bottom-[calc(var(--dock-h)+24px)] max-h-[45dvh] min-[480px]:right-auto min-[480px]:bottom-auto min-[480px]:left-3 min-[480px]:top-[84px] min-[480px]:w-[220px] min-[480px]:max-h-[calc(100dvh-var(--dock-h)-112px)] sm:left-5 sm:w-[272px]"
+      className="parameter-panel fixed z-20 flex flex-col rounded-2xl phi-glass-surface phi-spring-panel-left inset-x-3 bottom-[calc(var(--dock-h)+24px)] max-h-[45dvh] min-[480px]:right-auto min-[480px]:bottom-auto min-[480px]:left-3 min-[480px]:top-[84px] min-[480px]:w-[220px] min-[480px]:max-h-[calc(100dvh-var(--dock-h)-112px)] sm:left-5 sm:w-[272px]"
       style={{ '--slider-accent': palette.accentHex } as React.CSSProperties}
     >
       <div className="flex items-center gap-0.5 pl-4 pr-2 py-1.5 border-b border-white/[0.08] shrink-0">
-        <h2 className="flex-1 font-display text-sm font-medium text-white">Werte</h2>
+        <h2 className="flex-1 font-display text-sm font-medium text-white">Parameter</h2>
         <button
           type="button"
           onClick={() => setBookmarksOpen((prev) => !prev)}
@@ -245,8 +250,8 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
           type="button"
           onClick={toggleWithFocus}
           aria-expanded={true}
-          aria-label="Werte ausblenden"
-          title="Werte ausblenden (H)"
+          aria-label="Parameter ausblenden"
+          title="Parameter ausblenden (H)"
           className={`${iconButtonClass} text-neutral-400`}
         >
           <ChevronLeft className="hidden min-[480px]:block w-4 h-4" aria-hidden="true" />
@@ -347,6 +352,7 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
           </section>
         )}
 
+        <div className="live-formula"><span>Formel</span><code>{formula}</code></div>
         {/* Core Individual Parameter Sliders with Direct Keyboard Input */}
         <div className="grid grid-cols-2 min-[480px]:grid-cols-1 gap-x-5 gap-y-3">
           {activePattern.params.map((param) => {

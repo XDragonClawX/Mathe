@@ -124,8 +124,6 @@ export function disposeObjectTree(group: THREE.Object3D): void {
         : [anyObj.material];
       mats.forEach((m) => disposeMat(m));
     }
-    disposeMat(obj.userData?.__solidMaterial as THREE.Material | undefined);
-    disposeMat(obj.userData?.__wireMaterial as THREE.Material | undefined);
   });
 }
 
@@ -249,142 +247,100 @@ function createWireframeGlowMaterial(options: {
   });
 }
 
-/**
- * Updates time and palette uniforms on every active golden-ratio wireframe glow shader.
- */
-export function updateWireframeGlow(
-  group: THREE.Group,
-  elapsed: number,
-  palette: PaletteConfig
-): void {
-  group.traverse((obj) => {
-    const mat = (obj as THREE.Mesh & THREE.Line).material as
-      | THREE.ShaderMaterial
-      | undefined;
-    if (mat && mat.isShaderMaterial && mat.uniforms?.uTime) {
-      mat.uniforms.uTime.value = elapsed;
-      if (mat.uniforms.uCore) mat.uniforms.uCore.value.set(palette.core);
-      if (mat.uniforms.uMid) mat.uniforms.uMid.value.set(palette.mid);
-      if (mat.uniforms.uOuter) mat.uniforms.uOuter.value.set(palette.outer);
+// Mesh- und Linienmaterial bleiben Eigentum des Modells. Die Shader leben
+// höchstens so lange wie das zugehörige Material, auch bei Geometriewechseln.
+const wireVariants = new WeakMap<THREE.Material, Map<number, THREE.ShaderMaterial>>();
+
+function wireMaterial(
+  solid: THREE.Material & { color?: THREE.Color },
+  line: boolean,
+  override: number | undefined,
+  palette: PaletteConfig,
+  elapsed: number
+): THREE.ShaderMaterial {
+  let variants = wireVariants.get(solid);
+  if (!variants) {
+    const owned = new Map<number, THREE.ShaderMaterial>();
+    variants = owned;
+    wireVariants.set(solid, owned);
+    function release() {
+      solid.removeEventListener('dispose', release);
+      wireVariants.delete(solid);
+      for (const mat of owned.values()) mat.dispose();
+      owned.clear();
     }
-  });
+    solid.addEventListener('dispose', release);
+  }
+  // Ein Material kann für mehrere Objekte mit unterschiedlicher Deckkraft
+  // verwendet werden. Animierte Materialwerte gehören nicht in den Schlüssel.
+  const key = line ? -(2 + (override ?? -1)) : 2 + (override ?? -1);
+  let wire = variants.get(key);
+  const opacity = override ?? (line
+    ? Math.min(1, solid.opacity + 0.25)
+    : solid.transparent ? Math.max(0.5, solid.opacity) : 0.78);
+  if (!wire) {
+    wire = createWireframeGlowMaterial({
+      baseColor: new THREE.Color(),
+      vertexColors: solid.vertexColors,
+      opacity, side: solid.side, palette, isLine: line,
+    });
+    variants.set(key, wire);
+  }
+  if (wire.side !== solid.side || wire.vertexColors !== solid.vertexColors ||
+      wire.clippingPlanes?.length !== solid.clippingPlanes?.length) {
+    wire.side = solid.side;
+    wire.vertexColors = solid.vertexColors;
+    wire.needsUpdate = true;
+  }
+  wire.clippingPlanes = solid.clippingPlanes;
+  wire.clipShadows = solid.clipShadows;
+  const u = wire.uniforms;
+  u.uTime.value = elapsed;
+  u.uBaseOpacity.value = opacity;
+  if (solid.vertexColors) u.uBaseColor.value.setHex(0xffffff);
+  else if (solid.color) u.uBaseColor.value.copy(solid.color);
+  else u.uBaseColor.value.set(palette.core);
+  if (wire.userData.palette !== palette) {
+    u.uCore.value.set(palette.core);
+    u.uMid.value.set(palette.mid);
+    u.uOuter.value.set(palette.outer);
+    wire.userData.palette = palette;
+  }
+  return wire;
 }
 
-/**
- * Switches all meshes and guide lines in a pattern sculpture cleanly between
- * full PBR solid shading and the dynamic golden-ratio wireframe glow shader.
- * Vertex colors & InstancedMesh instanceColors are preserved automatically.
- */
-export function applyWireframeToGroup(
+/** Nur der synchrone Zeichenaufruf sieht die Shader. Modellcode benötigt
+ * z. B. MeshStandardMaterial.color und .emissive auch im Drahtgittermodus. */
+export function drawWireframe(
   group: THREE.Group,
-  enabled: boolean,
   palette: PaletteConfig,
-  elapsed = 0
+  elapsed: number,
+  draw: () => void
 ): void {
-  group.traverse((obj) => {
-    if (obj.userData?.hideInWireframe) {
-      obj.visible = !enabled;
-      return;
-    }
-
-    if ((obj as THREE.Mesh).isMesh) {
-      const mesh = obj as THREE.Mesh;
-      if (!mesh.userData.__solidMaterial) {
-        mesh.userData.__solidMaterial = mesh.material;
+  const changed: (THREE.Mesh | THREE.Line)[] = [];
+  const originals: (THREE.Material | THREE.Material[])[] = [];
+  const hidden: THREE.Object3D[] = [];
+  try {
+    group.traverseVisible((obj) => {
+      if (obj.userData.hideInWireframe) {
+        hidden.push(obj);
+        obj.visible = false;
+        return;
       }
-      const solidMat = mesh.userData.__solidMaterial as THREE.Material & {
-        color?: THREE.Color;
-        vertexColors?: boolean;
-        side?: THREE.Side;
-        opacity?: number;
-        transparent?: boolean;
-      };
-
-      if (enabled) {
-        let wireMat = mesh.userData.__wireMaterial as
-          | THREE.ShaderMaterial
-          | undefined;
-        const targetOpacity =
-          typeof mesh.userData.wireOpacity === 'number'
-            ? mesh.userData.wireOpacity
-            : solidMat.transparent
-              ? Math.max(0.5, solidMat.opacity ?? 0.65)
-              : 0.78;
-        const useVertexCols = Boolean(solidMat.vertexColors);
-        const baseColor = useVertexCols
-          ? new THREE.Color(0xffffff)
-          : solidMat.color
-            ? solidMat.color.clone()
-            : new THREE.Color(palette.core);
-
-        if (!wireMat) {
-          wireMat = createWireframeGlowMaterial({
-            baseColor,
-            vertexColors: useVertexCols,
-            opacity: targetOpacity,
-            side: solidMat.side ?? THREE.FrontSide,
-            palette,
-            isLine: false,
-          });
-          mesh.userData.__wireMaterial = wireMat;
-        } else {
-          wireMat.uniforms.uBaseColor.value.copy(baseColor);
-          wireMat.uniforms.uBaseOpacity.value = targetOpacity;
-          wireMat.uniforms.uCore.value.set(palette.core);
-          wireMat.uniforms.uMid.value.set(palette.mid);
-          wireMat.uniforms.uOuter.value.set(palette.outer);
-        }
-        wireMat.uniforms.uTime.value = elapsed;
-        mesh.material = wireMat;
-      } else {
-        mesh.material = solidMat;
-      }
-      return;
-    }
-
-    if ((obj as THREE.Line).isLine) {
-      const line = obj as THREE.Line;
-      if (!line.userData.__solidMaterial) {
-        line.userData.__solidMaterial = line.material;
-      }
-      const solidMat = line.userData.__solidMaterial as THREE.LineBasicMaterial;
-      if (enabled) {
-        let wireMat = line.userData.__wireMaterial as
-          | THREE.ShaderMaterial
-          | undefined;
-        const targetOpacity =
-          typeof line.userData.wireOpacity === 'number'
-            ? line.userData.wireOpacity
-            : Math.min(1, (solidMat.opacity ?? 0.65) + 0.25);
-        const useVertexCols = Boolean(solidMat.vertexColors);
-        const baseColor = useVertexCols
-          ? new THREE.Color(0xffffff)
-          : solidMat.color
-            ? solidMat.color.clone()
-            : new THREE.Color(palette.core);
-
-        if (!wireMat) {
-          wireMat = createWireframeGlowMaterial({
-            baseColor,
-            vertexColors: useVertexCols,
-            opacity: targetOpacity,
-            side: THREE.FrontSide,
-            palette,
-            isLine: true,
-          });
-          line.userData.__wireMaterial = wireMat;
-        } else {
-          wireMat.uniforms.uBaseColor.value.copy(baseColor);
-          wireMat.uniforms.uBaseOpacity.value = targetOpacity;
-          wireMat.uniforms.uCore.value.set(palette.core);
-          wireMat.uniforms.uMid.value.set(palette.mid);
-          wireMat.uniforms.uOuter.value.set(palette.outer);
-        }
-        wireMat.uniforms.uTime.value = elapsed;
-        line.material = wireMat;
-      } else {
-        line.material = solidMat;
-      }
-    }
-  });
+      const line = Boolean((obj as THREE.Line).isLine);
+      if (!line && !(obj as THREE.Mesh).isMesh) return;
+      const item = obj as THREE.Mesh | THREE.Line;
+      const solid = item.material;
+      const override = item.userData.wireOpacity;
+      changed.push(item);
+      originals.push(solid);
+      item.material = Array.isArray(solid)
+        ? solid.map((mat) => wireMaterial(mat, line, override, palette, elapsed))
+        : wireMaterial(solid, line, override, palette, elapsed);
+    });
+    draw();
+  } finally {
+    for (let i = 0; i < changed.length; i++) changed[i].material = originals[i];
+    for (const obj of hidden) obj.visible = true;
+  }
 }

@@ -108,7 +108,7 @@ export const GUIDED_TOURS: GuidedTour[] = [
         story:
           'Ab l = 1 spaltet eine Knotenebene genau durch den Atomkern zwei Hantelkeulen mit entgegengesetzter Phase (+ und −).',
         highlightParam: 'Wechsle Magnetzahl m (−1, 0, +1) für die Raumachsen.',
-        values: { n: 3, m: 0, density: 1850 },
+        values: { n: 3, m: 0, density: 1900 },
         paletteId: 'indigo',
         cameraPreset: 'default',
       },

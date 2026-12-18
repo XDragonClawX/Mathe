@@ -193,7 +193,7 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
         const bw = boxEl?.offsetWidth || BASE_BOX_W;
         const bh = boxEl?.offsetHeight || 78;
         const { sidebarOpen: sb, dockHeight: dh } = layoutRef.current;
-        const minX = sb ? 308 : 16;
+        const minX = sb ? 330 : 16;
         const maxX = Math.max(minX, w - bw - 16);
         const minY = 86;
         const maxY = Math.max(minY, h - bh - (dh + 30));
@@ -249,7 +249,7 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
         const hasFocus = hovered !== null || expanded !== null;
 
         // Safe floating zone bounds keeping clear of header, left drawer, dock & right chart
-        const minX = sb ? 308 : 22;
+        const minX = sb ? 330 : 22;
         const maxX = w - 22;
         const minY = 86;
         const maxY = h - (dh + 36);

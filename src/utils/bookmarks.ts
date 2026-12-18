@@ -1,6 +1,6 @@
 import {
-  FOURIER_OVERTONE_KEYS,
-  PATTERN_MAP,
+  isPatternId,
+  valueSpecs,
   PatternDef,
   PatternId,
   sanitizePatternValues,
@@ -28,8 +28,8 @@ export function loadBookmarks(): BookmarkStore {
     // sein: unbekannte Modelle verwerfen, Werte prüfen.
     const store: BookmarkStore = {};
     for (const [pid, list] of Object.entries(parsed as Record<string, unknown>)) {
-      if (!(pid in PATTERN_MAP) || !Array.isArray(list)) continue;
-      const id = pid as PatternId;
+      if (!isPatternId(pid) || !Array.isArray(list)) continue;
+      const id = pid;
       store[id] = list
         .filter(
           (b): b is ParamBookmark =>
@@ -65,11 +65,7 @@ export function valuesMatchBookmark(
   current: Record<string, number>,
   saved: Record<string, number>
 ): boolean {
-  const keys = pattern.params.map((p) => p.key);
-  if (pattern.id === 'fourier') {
-    keys.push(...FOURIER_OVERTONE_KEYS);
-  }
-  for (const key of keys) {
+  for (const { key } of valueSpecs(pattern.id)) {
     const a = current[key];
     const b = saved[key];
     if (typeof a !== 'number' || typeof b !== 'number') continue;

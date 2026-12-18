@@ -974,12 +974,16 @@ export function buildKepler(
     return target;
   }
 
+  const periapsis = new THREE.Vector3();
+  let semiMajor = 3.1;
   function rebuildOrbit(v: Record<string, number>, pal: PaletteConfig): void {
     const e = Math.min(0.84, Math.max(0, v.eccentricity ?? 0.58));
     const a = v.semiMajor ?? 3.1;
     const inc = ((v.inclination ?? 18) * Math.PI) / 180;
 
     orbitGroup.rotation.z = inc;
+    semiMajor = a;
+    periapsis.set(a * (1 - e), 0, 0).applyQuaternion(orbitGroup.quaternion);
     starMat.color.set(pal.core);
     starMat.emissive.set(pal.mid);
     planetMat.color.set(pal.mid);
@@ -1038,6 +1042,19 @@ export function buildKepler(
 
   return {
     group,
+    getBloomScale: () => 0.36,
+    getDragHandles: () => [{
+      id: 'periapsis', label: 'Sternnächsten Punkt ziehen',
+      position: [periapsis.x, periapsis.y, periapsis.z],
+      hitRadiusPx: 24, plane: 'xy',
+    }],
+    onDragHandle(id, point) {
+      if (id !== 'periapsis') return null;
+      // Auf die geneigte Hauptachse projizieren. Der Brennpunkt bleibt beim Stern.
+      const r = point.dot(periapsis) / periapsis.length();
+      const eccentricity = THREE.MathUtils.clamp(Math.round((1 - r / semiMajor) * 50) / 50, 0, 0.82);
+      return { values: { eccentricity }, readout: `e = ${eccentricity.toFixed(2).replace('.', ',')}` };
+    },
     updateGeometry(v, p) {
       rebuildOrbit(v, p);
       updatePlanet(v, meanAnomaly);

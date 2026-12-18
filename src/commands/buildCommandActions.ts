@@ -118,7 +118,7 @@ export function buildCommandActions(
     },
     {
       id: 'toggle-callouts',
-      label: st.calloutsVisible ? 'Callouts ausblenden' : 'Callouts einblenden',
+      label: st.calloutsVisible ? 'Hinweise ausblenden' : 'Hinweise einblenden',
       detail: 'Formel-Beschriftungen im Sichtfeld',
       shortcut: 'C',
       keywords: 'callouts beschriftung labels hinweise',

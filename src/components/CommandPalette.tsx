@@ -7,7 +7,7 @@ import {
   Star,
   X,
 } from 'lucide-react';
-import { categoryOf, is2DPattern } from '../patterns/categories';
+import { MODEL_CATALOG } from '../patterns/catalog';
 import { GUIDED_TOURS, GuidedTour } from '../patterns/tours';
 import {
   PALETTE_LIST,
@@ -105,12 +105,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   }, [open]);
 
   const allEntries = useMemo<PaletteEntry[]>(() => {
+    if (!open) return [];
     const favSet = new Set(favorites);
     const favEntries: PaletteEntry[] = [];
     const modelEntries: PaletteEntry[] = [];
 
     for (const p of PATTERNS) {
-      const cat = categoryOf(p.id);
+      const { category: cat, searchText } = MODEL_CATALOG[p.id];
       const isFav = favSet.has(p.id);
       const entry: PaletteEntry = {
         kind: 'model',
@@ -120,9 +121,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         title: p.shortLabel,
         subtitle: `${cat} · ${p.title}`,
         isFavorite: isFav,
-        searchBlob: `${p.shortLabel} ${p.title} ${p.subtitle} ${cat} ${p.natureExamples} ${
-          is2DPattern(p.id) ? '2d ebene gleichung' : '3d'
-        }`.toLowerCase(),
+        searchBlob: searchText,
       };
       if (isFav) favEntries.push(entry);
       else modelEntries.push(entry);
@@ -166,7 +165,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       ...tourEntries,
       ...paletteEntries,
     ];
-  }, [actions, favorites]);
+  }, [actions, favorites, open]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

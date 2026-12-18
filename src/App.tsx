@@ -1,3 +1,5 @@
+import type { LibrarySection } from './components/librarySections';
+import { dragHints } from './patterns/discovery';
 import {
   CSSProperties,
   lazy,
@@ -7,7 +9,10 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
+  type ReactNode,
 } from 'react';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { AmbientSynth, SonificationMode } from './audio/AmbientSynth';
 import { micModel } from './audio/micMapping';
 import { AppHeader, HeaderMenuId } from './components/AppHeader';
@@ -123,11 +128,34 @@ import {
 } from './utils/shareLink';
 
 const DEFAULT_PATTERN: PatternId = 'fibonacci';
+const ExperimentPanel = lazy(() => import('./components/ExperimentPanel'));
 
-/** Tailwind's sm breakpoint: below it menus are sheets, above it columns */
-const PHONE_MAX = 640;
-/** From this width on the values sit in a left column */
-const COLUMN_MIN = 480;
+const COLUMN_MIN = 900;
+const desktopMedia = window.matchMedia('(min-width: 900px)');
+function subscribeToDesktop(notify: () => void) {
+  desktopMedia.addEventListener('change', notify);
+  return () => desktopMedia.removeEventListener('change', notify);
+}
+
+// Entspricht Tailwinds md:block. Das Diagramm erst bei genügend Platz laden.
+const chartMedia = window.matchMedia('(min-width: 48rem)');
+function subscribeToChartWidth(notify: () => void) {
+  chartMedia.addEventListener('change', notify);
+  return () => chartMedia.removeEventListener('change', notify);
+}
+function ChartSlot({ children }: { children: ReactNode }) {
+  const visible = useSyncExternalStore(subscribeToChartWidth, () => chartMedia.matches);
+  if (!visible) return null;
+  return (
+    <ErrorBoundary fallback={
+      <p role="status" className="fixed bottom-24 right-5 z-20 rounded-lg bg-black/80 p-3 text-xs text-white">
+        Das Diagramm ist derzeit nicht verfügbar.
+      </p>
+    }>
+      <Suspense fallback={null}>{children}</Suspense>
+    </ErrorBoundary>
+  );
+}
 
 type MenuId = HeaderMenuId;
 
@@ -136,7 +164,7 @@ function readSharedView(): SharedView {
   return (
     parseHash(window.location.hash) ?? {
       patternId: DEFAULT_PATTERN,
-      values: createDefaultValues()[DEFAULT_PATTERN],
+      values: sanitizePatternValues(DEFAULT_PATTERN),
       paletteId: DEFAULT_PALETTE,
     }
   );
@@ -153,10 +181,17 @@ export default function App() {
   const [patternId, setPatternId] = useState<PatternId>(initialView.patternId);
   const patternIdRef = useRef<PatternId>(patternId);
   patternIdRef.current = patternId;
-  // Phones start with the values folded away so the model stays visible
-  const [valuesOpen, setValuesOpen] = useState(
-    () => window.innerWidth >= COLUMN_MIN
-  );
+  const desktop = useSyncExternalStore(subscribeToDesktop, () => desktopMedia.matches);
+  const [desktopValues, setDesktopValues] = useState(true);
+  const [compactValues, setCompactValues] = useState(false);
+  const [labOpen, setLabOpen] = useState(false);
+  const [discoveries, setDiscoveries] = useState<ReadonlySet<PatternId>>(() => new Set());
+  const markDiscovered = useCallback((id: PatternId) => {
+    setDiscoveries(prev => prev.has(id) ? prev : new Set([...prev, id]));
+  }, []);
+  const valuesOpen = desktop ? desktopValues : compactValues;
+  const [section, setSection] = useState<LibrarySection>('models');
+  const [showChart, setShowChart] = useState(false);
   const [viewShift, setViewShift] = useState(0);
   const [dockHeight, setDockHeight] = useState(58);
   const [spiralSettings, setSpiralSettings] = useState<SpiralSettings>(
@@ -175,7 +210,7 @@ export default function App() {
   const [playing, setPlaying] = useState<boolean>(true);
   const [gridVisible, setGridVisible] = useState<boolean>(true);
   const [particlesVisible, setParticlesVisible] = useState<boolean>(true);
-  const [calloutsVisible, setCalloutsVisible] = useState<boolean>(true);
+  const [calloutsVisible, setCalloutsVisible] = useState<boolean>(false);
   const [spiralGuideVisible, setSpiralGuideVisible] = useState<boolean>(false);
   const [wireframe, setWireframe] = useState<boolean>(false);
   const [autoOrbit, setAutoOrbit] = useState<boolean>(true);
@@ -227,6 +262,7 @@ export default function App() {
     patternIdRef,
     selectPatternRef,
     onStart: () => {
+      setLabOpen(false);
       setModelMenuOpen(false);
       setOpenMenu(null);
     },
@@ -245,7 +281,12 @@ export default function App() {
     controllerRef,
     selectPatternRef,
     selectPaletteRef,
-    onStart: () => setOpenMenu(null),
+    onStart: () => {
+      setLabOpen(false);
+      setOpenMenu(null);
+      setCompactValues(false);
+      setModelMenuOpen(false);
+    },
   });
   const [imageOptions, setImageOptions] = useState<ImageOptions>({
     longSide: 3840,
@@ -260,7 +301,7 @@ export default function App() {
   const [soundReadout, setSoundReadout] = useState<string>('');
   const [sonificationMode, setSonificationMode] =
     useState<SonificationMode>('ambient');
-  const [bloomProgress, setBloomProgress] = useState<number>(0);
+  const [bloomProgress, setBloomProgress] = useState<number>(1);
   const [bloomLoop, setBloomLoop] = useState<boolean>(false);
   const [bloomSpeed, setBloomSpeed] = useState<number>(1.0);
   const [spiralMode, setSpiralMode] = useState<SpiralMode>(0);
@@ -318,7 +359,7 @@ export default function App() {
   const activePalette = PALETTES[paletteId];
   const activeCallouts = PATTERN_CALLOUTS[patternId];
   const is2D = is2DPattern(patternId);
-  const leftColumnOpen = !presenting && (valuesOpen || modelMenuOpen);
+  const leftColumnOpen = desktop && !presenting && (valuesOpen || modelMenuOpen || labOpen);
   const spiralShown = spiralGuideVisible && supportsSpiralGuide(patternId);
 
   const mic = useMicrophone(patternId, allValuesRef, controllerRef);
@@ -442,6 +483,10 @@ export default function App() {
     };
   }, [initialView]);
 
+  useEffect(() => {
+    controllerRef.current?.setGuidedHandle(labOpen ? dragHints[patternId]?.[0] ?? null : null);
+  }, [labOpen, patternId]);
+
   // Keep 3D callout anchor world coordinates synced with pattern & parameter changes
   useEffect(() => {
     controllerRef.current?.setCalloutAnchors(
@@ -455,7 +500,7 @@ export default function App() {
       const width = window.innerWidth;
       const shift =
         leftColumnOpen && width >= COLUMN_MIN
-          ? Math.round(Math.min(146, width * 0.114))
+          ? Math.round(Math.min(modelMenuOpen || labOpen ? 184 : 158, width * 0.17))
           : 0;
       setViewShift(shift);
       controllerRef.current?.setViewShift(shift);
@@ -463,7 +508,7 @@ export default function App() {
     update();
     window.addEventListener('resize', update);
     return () => window.removeEventListener('resize', update);
-  }, [leftColumnOpen]);
+  }, [leftColumnOpen, modelMenuOpen, labOpen]);
 
   const handleToggleSound = useCallback(() => {
     const target = !soundEnabled;
@@ -493,19 +538,30 @@ export default function App() {
   const closeMenu = useCallback(() => setOpenMenu(null), []);
 
   const toggleValues = useCallback(() => {
-    // The model list covers the values, so bring them back first
-    setValuesOpen((prev) => modelMenuOpen || !prev);
+    setLabOpen(false);
+    const change = desktop ? setDesktopValues : setCompactValues;
+    change((prev) => modelMenuOpen || !prev);
     setModelMenuOpen(false);
-  }, [modelMenuOpen]);
+    setOpenMenu(null);
+  }, [desktop, modelMenuOpen]);
+
+  const openSection = useCallback((next: LibrarySection) => {
+    setLabOpen(false);
+    setSection(next);
+    setModelMenuOpen(!modelMenuOpen || next !== section);
+    setCompactValues(false);
+    setOpenMenu(null);
+  }, [modelMenuOpen, section]);
 
   const toggleModelMenu = useCallback(() => {
-    setModelMenuOpen((prev) => !prev);
-    setOpenMenu(null);
-  }, []);
+    if (modelMenuOpen) setModelMenuOpen(false);
+    else openSection('models');
+  }, [modelMenuOpen, openSection]);
 
   const toggleMenu = useCallback((id: MenuId) => {
     setOpenMenu((prev) => (prev === id ? null : id));
-    if (window.innerWidth < PHONE_MAX) setModelMenuOpen(false);
+    setModelMenuOpen(false);
+    setCompactValues(false);
   }, []);
 
   const showShortcuts = useCallback(() => {
@@ -610,6 +666,7 @@ export default function App() {
 
   const handleSelectPattern = useCallback(
     (id: PatternId, updateUrl = true, clearTour = true) => {
+      setLabOpen(false);
       cancelTween();
       if (clearTour) setActiveTour(null);
       if (updateUrl && id !== patternIdRef.current) {
@@ -632,6 +689,8 @@ export default function App() {
           prev === 'clip' || prev === 'camera' ? null : prev
         );
       }
+      if (id !== patternIdRef.current) setPatternError(null);
+      patternIdRef.current = id;
       setPatternId(id);
       const currentVals = allValuesRef.current[id];
       if (id === 'pi') {
@@ -646,48 +705,38 @@ export default function App() {
       controllerRef.current?.setPattern(id, currentVals);
       synthRef.current?.updateState({ patternId: id, values: currentVals });
     },
-    [cancelTween]
+    [cancelTween, setActiveTour, setPatternError]
   );
 
-  const handleChangeValue = useCallback(
-    (key: string, value: number) => {
+  // Ein gemeinsamer Stand für Regler, Formel, Geometrie und Ton. Keine
+  // Seiteneffekte in React-State-Updatern, die mehrfach laufen können.
+  const handleChangeValues = useCallback(
+    (changes: Record<string, number>) => {
+      if (patternIdRef.current !== patternId) return;
       cancelTween();
-      setAllValues((prev) => {
-        const nextPatternVals = { ...prev[patternId], [key]: value };
-        allValuesRef.current = { ...prev, [patternId]: nextPatternVals };
+      const previous = allValuesRef.current[patternId];
+      const next = sanitizePatternValues(patternId, { ...previous, ...changes });
+      if (Object.keys(changes).every((key) => previous[key] === next[key])) return;
 
-        // Sync standard parameter sliders back to the editable 2D header formula
-        if (patternId === 'linear2d' && (key === 'slope' || key === 'intercept')) {
-          const expr = formatLinearFormula(
-            nextPatternVals.slope ?? 0.75,
-            nextPatternVals.intercept ?? 1.0
-          );
-          const parsed = parseMathFormula(expr);
-          if (parsed.ok) {
-            setStoredCustomFormula('linear2d', expr, parsed.fn);
-            setCustomFormulas((f) => ({ ...f, linear2d: expr }));
-            setFormulaError(null);
-          }
-        } else if (
-          patternId === 'exponential2d' &&
-          (key === 'initial' || key === 'rate')
-        ) {
-          const expr = formatExponentialFormula(
-            nextPatternVals.initial ?? 0.6,
-            nextPatternVals.rate ?? 0.32
-          );
-          const parsed = parseMathFormula(expr);
-          if (parsed.ok) {
-            setStoredCustomFormula('exponential2d', expr, parsed.fn);
-            setCustomFormulas((f) => ({ ...f, exponential2d: expr }));
-            setFormulaError(null);
-          }
+      if (
+        (patternId === 'linear2d' && ('slope' in changes || 'intercept' in changes)) ||
+        (patternId === 'exponential2d' && ('initial' in changes || 'rate' in changes))
+      ) {
+        const expr = patternId === 'linear2d'
+          ? formatLinearFormula(next.slope, next.intercept)
+          : formatExponentialFormula(next.initial, next.rate);
+        const parsed = parseMathFormula(expr);
+        if (parsed.ok) {
+          setStoredCustomFormula(patternId, expr, parsed.fn);
+          setCustomFormulas((f) => ({ ...f, [patternId]: expr }));
+          setFormulaError(null);
         }
+      }
 
-        controllerRef.current?.updateValues(nextPatternVals);
-        synthRef.current?.updateState({ values: nextPatternVals });
-        return { ...prev, [patternId]: nextPatternVals };
-      });
+      allValuesRef.current = { ...allValuesRef.current, [patternId]: next };
+      setAllValues(allValuesRef.current);
+      controllerRef.current?.updateValues(next);
+      synthRef.current?.updateState({ values: next });
     },
     [cancelTween, patternId]
   );
@@ -740,7 +789,7 @@ export default function App() {
   );
 
   const handleResetValues = useCallback(() => {
-    const defaults = createDefaultValues()[patternId];
+    const defaults = sanitizePatternValues(patternId);
     if (patternId === 'pi') {
       controllerRef.current?.resetPi();
       setPiHistory([]);
@@ -854,14 +903,14 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, [handleSelectPalette, handleSelectPattern]);
 
-  const hash = buildHash({
+  const hash = useMemo(() => buildHash({
     patternId,
     values: activeValues,
     paletteId,
     formula: supportsCustomFormula(patternId)
       ? customFormulas[patternId as 'linear2d' | 'exponential2d']
       : undefined,
-  });
+  }), [patternId, activeValues, paletteId, customFormulas]);
 
   // Keep the address bar current without filling the browser history
   useEffect(() => {
@@ -996,6 +1045,7 @@ export default function App() {
   }, []);
 
   const handleToggleMeasure = useCallback(() => {
+    setLabOpen(false);
     setMeasurement((prev) => {
       const nextActive = !prev.active;
       controllerRef.current?.setMeasureEnabled(nextActive);
@@ -1025,14 +1075,18 @@ export default function App() {
 
   const toggleCommandPalette = useCallback(() => {
     setOpenMenu(null);
+    setModelMenuOpen(false);
+    setCompactValues(false);
     setPaletteOpen((prev) => !prev);
   }, []);
 
   const closeAllMenus = useCallback(() => {
+    if (!openMenu && !paletteOpen) setLabOpen(false);
     setOpenMenu(null);
     setModelMenuOpen(false);
     setPaletteOpen(false);
-  }, []);
+    setCompactValues(false);
+  }, [openMenu, paletteOpen]);
 
   const commandActions = useMemo<CommandAction[]>(
     () =>
@@ -1098,7 +1152,7 @@ export default function App() {
     patternId,
     activePattern.params,
     activeValuesRef,
-    handleChangeValue
+    handleChangeValues
   );
   const valueHistory = useValueHistory(
     patternId,
@@ -1111,13 +1165,42 @@ export default function App() {
   const handleUserChangeValue = useCallback(
     (key: string, value: number) => {
       paramAnimation.stop(key);
-      handleChangeValue(key, value);
+      handleChangeValues({ [key]: value });
     },
-    [paramAnimation, handleChangeValue]
+    [paramAnimation.stop, handleChangeValues]
   );
   // Wertsprünge (Rückgängig, Zurücksetzen, Lesezeichen) beenden das Pendeln,
   // sonst überschreibt es den neuen Wert sofort wieder
   const { stopAll: stopParamAnimation } = paramAnimation;
+  const closeLab = () => {
+    setLabOpen(false);
+    document.getElementById('lab-trigger')?.focus({ preventScroll: true });
+  };
+  const toggleLab = () => {
+    if (labOpen) return closeLab();
+    cancelTween();
+    stopParamAnimation();
+    if (micStatus !== 'off') {
+      stopMic();
+      controllerRef.current?.updateValues(activeValues);
+    }
+    setOpenMenu(null);
+    setModelMenuOpen(false);
+    setCompactValues(false);
+    setLabOpen(true);
+  };
+  const applyExperiment = (changes: Record<string, number>, savedFormula?: string) => {
+    const previous = allValuesRef.current[patternId];
+    handleChangeValues(changes);
+    // Ein eigener Funktionsausdruck kann von den Reglern abweichen, auch
+    // wenn der Zahlenwert bereits am Startpunkt des Versuchs steht.
+    if (savedFormula !== undefined) handleChangeFormula(savedFormula);
+    else if (previous === allValuesRef.current[patternId]) {
+      if (patternId === 'linear2d') handleChangeFormula(formatLinearFormula(previous.slope, previous.intercept));
+      if (patternId === 'exponential2d') handleChangeFormula(formatExponentialFormula(previous.initial, previous.rate));
+    }
+    if (is2D) handleResetGrowth();
+  };
   const undoValues = useCallback(() => {
     stopParamAnimation();
     valueHistory.undo();
@@ -1231,9 +1314,11 @@ export default function App() {
 
   return (
     <div
+      data-controls={(labOpen || compactValues) && !desktop && !presenting && !modelMenuOpen && !measurement.active && !stepExplain && !activeTour && (labOpen || !spiralShown) ? 'compact' : undefined}
       className="relative w-full h-full overflow-hidden bg-[#07090e] select-none"
       style={
         {
+          '--stage-shift': `${viewShift}px`,
           '--dock-h': `${dockHeight}px`,
           '--panel-glow': activePalette.accentHex,
         } as CSSProperties
@@ -1242,7 +1327,7 @@ export default function App() {
       {/* Full-viewport 3D Canvas Container */}
       <div
         ref={mountRef}
-        className={`absolute inset-0 w-full h-full ${
+        className={`scene-viewport absolute inset-0 w-full h-full ${
           measurement.active
             ? 'cursor-crosshair'
             : 'cursor-grab active:cursor-grabbing'
@@ -1267,11 +1352,11 @@ export default function App() {
           _eqRadius: eqStats.radius,
         }}
         palette={activePalette}
-        visible={calloutsVisible && !stepExplain && !webglError && !contextLost}
+        visible={calloutsVisible && !activeTour && !stepExplain && !webglError && !contextLost}
         sidebarOpen={leftColumnOpen}
         dockHeight={dockHeight}
         hasRightChart={
-          !presenting && (patternId === 'fibonacci' || patternId === 'pi')
+          showChart && !presenting && (patternId === 'fibonacci' || patternId === 'pi')
         }
         formula={formula}
         modelNote={activePattern.natureNote}
@@ -1289,8 +1374,8 @@ export default function App() {
       />
 
       {/* Real-Time Recharts Exponential Growth & Golden Ratio Divergence Graph (Fibonacci only) */}
-      {patternId === 'fibonacci' && !presenting && !stepExplain && !webglError && !contextLost && (
-        <Suspense fallback={null}>
+      {showChart && patternId === 'fibonacci' && !presenting && !stepExplain && !webglError && !contextLost && (
+        <ChartSlot>
           <FibonacciGrowthChart
             bloomProgress={bloomProgress}
             angle={activeValues.angle ?? 137.5}
@@ -1298,12 +1383,12 @@ export default function App() {
             dome={activeValues.dome ?? 0.85}
             palette={activePalette}
           />
-        </Suspense>
+        </ChartSlot>
       )}
 
       {/* Real-Time Recharts Continuous Pi Convergence Graph (Pi only) */}
-      {patternId === 'pi' && !presenting && !webglError && !contextLost && (
-        <Suspense fallback={null}>
+      {showChart && patternId === 'pi' && !presenting && !webglError && !contextLost && (
+        <ChartSlot>
           <PiConvergenceChart
             stats={piStats}
             history={piHistory}
@@ -1311,7 +1396,7 @@ export default function App() {
             palette={activePalette}
             onReset={handleResetPi}
           />
-        </Suspense>
+        </ChartSlot>
       )}
 
       <SceneNotices
@@ -1335,7 +1420,8 @@ export default function App() {
             patternId={patternId}
             activePattern={activePattern}
             activePalette={activePalette}
-            formula={formula}
+            section={section}
+            hideIntro={Boolean(activeTour || stepExplain || (modelMenuOpen && !desktop))}
             formulaInput={
               supportsCustomFormula(patternId)
                 ? customFormulas[patternId as 'linear2d' | 'exponential2d']
@@ -1350,9 +1436,9 @@ export default function App() {
             modelMenuOpen={modelMenuOpen}
             openMenu={openMenu}
             onSelectPattern={handleSelectPattern}
-            onToggleModelMenu={toggleModelMenu}
+            onOpenSection={openSection}
             onToggleMenu={toggleMenu}
-            onOpenSearch={() => setPaletteOpen(true)}
+            onOpenSearch={toggleCommandPalette}
           />
 
           {openMenu === 'view' && (
@@ -1453,12 +1539,13 @@ export default function App() {
 
           {openMenu === 'info' && (
             <InfoDrawer
+              key={patternId}
               pattern={activePattern}
               formula={formula}
               palette={activePalette}
-              onShowShortcuts={showShortcuts}
+              onStartTour={handleStartTour}
               onClose={closeMenu}
-              onSelectPattern={(id) => handleSelectPattern(id)}
+              onSelectPattern={(id) => { closeMenu(); handleSelectPattern(id); }}
             />
           )}
 
@@ -1506,6 +1593,8 @@ export default function App() {
 
           {/* Left column: model list, otherwise the values of the model */}
           <ModelSidebar
+            tab={section}
+            setTab={setSection}
             open={modelMenuOpen}
             activePatternId={patternId}
             activeTourId={activeTour?.tour.id ?? null}
@@ -1518,7 +1607,23 @@ export default function App() {
             onStartTour={handleStartTour}
           />
 
+          {labOpen && (
+            <ErrorBoundary fallback={<p role="status" className="fixed top-20 left-4 z-20 text-white">Experiment konnte nicht geladen werden.</p>}>
+              <Suspense fallback={null}>
+                <ExperimentPanel key={patternId} id={patternId} values={activeValues}
+                  formula={patternId === 'linear2d' || patternId === 'exponential2d' ? customFormulas[patternId] : undefined}
+                  seen={discoveries} onComplete={markDiscovered}
+                  onApply={applyExperiment} onClose={closeLab}
+                  onNext={id => {
+                    handleSelectPattern(id);
+                    setOpenMenu(null);
+                    setLabOpen(true);
+                  }} />
+              </Suspense>
+            </ErrorBoundary>
+          )}
           <ValuesPanel
+            formula={formula}
             canUndo={valueHistory.canUndo}
             canRedo={valueHistory.canRedo}
             onUndo={undoValues}
@@ -1544,7 +1649,7 @@ export default function App() {
             }
             paletteId={paletteId}
             open={valuesOpen}
-            hidden={modelMenuOpen}
+            hidden={modelMenuOpen || labOpen}
             soundEnabled={soundEnabled}
             soundVolume={soundVolume}
             soundReadout={soundReadout}
@@ -1588,30 +1693,27 @@ export default function App() {
             is2D={is2D}
             playing={playing}
             soundEnabled={soundEnabled}
-            glow={bloomConfig.enabled}
+            hasChart={patternId === 'fibonacci' || patternId === 'pi'}
+            showChart={showChart}
+            onToggleChart={() => setShowChart((prev) => !prev)}
             wireframe={wireframe}
-            particlesVisible={particlesVisible}
-            gridVisible={gridVisible}
             calloutsVisible={calloutsVisible}
             autoOrbit={autoOrbit}
             fullscreen={fullscreen}
             valuesOpen={valuesOpen}
+            labOpen={labOpen}
+            onToggleLab={!activeTour && !stepExplain && !measurement.active && !webglError && !contextLost ? toggleLab : undefined}
             viewMenuOpen={openMenu === 'view'}
             lookMenuOpen={openMenu === 'look'}
             showMenuOpen={openMenu === 'show'}
             clipEnabled={clippingConfig.enabled}
             clipMenuOpen={openMenu === 'clip'}
-            measureEnabled={measurement.active}
             cameraMenuOpen={openMenu === 'camera'}
             onTogglePlaying={handleTogglePlaying}
             onToggleSound={handleToggleSound}
-            onToggleGlow={handleToggleGlow}
             onToggleWireframe={handleToggleWireframe}
-            onToggleParticles={handleToggleParticles}
-            onToggleGrid={handleToggleGrid}
             onToggleCallouts={handleToggleCallouts}
             onToggleAutoOrbit={handleToggleAutoOrbit}
-            onToggleMeasure={handleToggleMeasure}
             onToggleCameraMenu={() => toggleMenu('camera')}
             onResetCamera={handleResetCamera}
             onReset2DGrowth={handleResetGrowth}

@@ -71,10 +71,11 @@ export function useTours({
   );
 
   const handleStartTour = useCallback(
-    (tour: GuidedTour) => {
+    (tour: GuidedTour, startIndex = 0) => {
+      if (!tour.stops[startIndex]) return;
       onStartRef.current();
-      setActiveTour({ tour, stepIndex: 0, autoAdvance: false });
-      applyTourStop(tour, 0);
+      setActiveTour({ tour, stepIndex: startIndex, autoAdvance: false });
+      applyTourStop(tour, startIndex);
     },
     [applyTourStop]
   );
