@@ -15,6 +15,14 @@ function step(values: Record<string, number>, title: string, body: string): Walk
 // Each snapshot starts from the model defaults. A jump backwards never retains
 // a parameter from a later example or changes a personal bookmark.
 export const WALKS: Record<WalkId, WalkStep[]> = {
+  fibSphere: [
+    step({count: 240, morph: 0, angle: 137.5, net: 1, spiral: 1}, 'Goldene Gleichverteilung',
+      'Mit dem Goldenen Winkel 137,5° ordnen sich alle 240 Punkte fast makellos gleichmäßig an. Die Kanten im Nachbarschaftsnetz haben überall eine ähnliche Länge.'),
+    step({count: 240, morph: 1, angle: 137.5, net: 1, spiral: 0}, 'Direkter Vergleich: Polargitter',
+      'Dasselbe Punktset auf einem Längen-/Breitengrad-Gitter: An Nord- und Südpol kollabieren die Abstände sofort und färben sich warnend rot.'),
+    step({count: 300, morph: 0, angle: 135, net: 1, spiral: 0}, 'Was passiert ohne Goldenen Winkel?',
+      'Schon 2,5° Abweichung (135° statt 137,5°) genügen, damit auffällige Speichen und breite Lücken auf der Kugel entstehen.'),
+  ],
   nautilus: [
     step({turns: 2, growth: 0.11}, 'Eine Runde verfolgen',
       'Beginne an der engen Spitze. Folge der Schale einmal um die Mitte und merke dir, wie weit du jetzt vom Zentrum entfernt bist.'),

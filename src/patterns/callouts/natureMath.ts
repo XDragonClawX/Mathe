@@ -359,6 +359,33 @@ export const NATURE_MATH_CALLOUTS = {
       note: 'Im Vordergrund steht jede Zahl als Säule ihrer Teileranzahl d(n). Stark zusammengesetzte Zahlen wie 60 oder 120 ragen hoch heraus; Primzahlen leuchten klar als Kristallspitzen.',
     },
   ],
+  fibSphere: [
+    {
+      id: 'fs-angle',
+      anchor: () => [2.4, 1.3, 1.4],
+      side: 'right',
+      slotY: 28,
+      label: 'Goldener Winkel',
+      value: (v) => `${(v.angle ?? 137.5).toFixed(2).replace('.', ',')}°`,
+      detail: () => 'Optimal bei 137,51°',
+      subFormula: 'Δθ = 360° · (1 − 1/φ) ≈ 137,508°',
+      note: 'Schon wenige Grad Abweichung erzeugen sofort markante Spiralarme oder freie Lücken auf der Kugel.',
+    },
+    {
+      id: 'fs-pole',
+      anchor: () => [0, 3.05, 0],
+      side: 'left',
+      slotY: 38,
+      label: 'Pol-Vergleich',
+      value: (v) => {
+        const m = Math.round((v.morph ?? 0) * 100);
+        return m === 0 ? 'Gleichmäßig' : `${m}% Polargitter`;
+      },
+      detail: (v) => `${Math.round(v.count ?? 240)} Punkte auf der Sphäre`,
+      subFormula: 'yᵢ linear ⇒ gleiche Ringfläche pro Schritt',
+      note: 'Schiebe den Regler auf Polargitter: Sofort färben sich die gedrängten Kanten an Nord- und Südpol warnend rot.',
+    },
+  ],
   growth: [
     {
       id: 'gr-exp',

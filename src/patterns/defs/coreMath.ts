@@ -1,4 +1,5 @@
 import { PatternDef } from '../schema';
+import { readPrimeFilter } from '../primeFilter';
 
 export const CORE_MATH_PATTERNS: PatternDef[] = [
   {
@@ -902,7 +903,11 @@ export const CORE_MATH_PATTERNS: PatternDef[] = [
     ],
     formatFormula: (v) => {
       const s = Math.round(v.size);
-      return `n = 1 … ${s * s}   ·   p ∈ ℙ hervorgehoben`;
+      const total = s * s;
+      const { mode, factor } = readPrimeFilter(v);
+      if (mode === 1) return `n ≤ ${total}   ·   Filter: Vielfache von ${factor}`;
+      if (mode === 2) return `n ≤ ${total}   ·   Filter: Zwillinge (p, p + 2)`;
+      return `n = 1 … ${total}   ·   p ∈ ℙ hervorgehoben`;
     },
     cameraPosition: [0.4, 9.6, 8.6],
     cameraTarget: [0, 0.2, 0],
@@ -956,6 +961,13 @@ export const CORE_MATH_PATTERNS: PatternDef[] = [
     ],
     formatFormula: (v) => {
       const n = Math.max(36, Math.min(400, Math.round(v.limit ?? 100)));
+      const { mode, factor } = readPrimeFilter(v);
+      if (mode === 1) {
+        return `N = ${n}  ·  Filter: p = ${factor}  ·  ${Math.floor(n / factor)} Vielfache`;
+      }
+      if (mode === 2) {
+        return `N = ${n}  ·  Filter: Primzahlzwillinge (p, p + 2)`;
+      }
       const root = Math.floor(Math.sqrt(n));
       const pStep = Math.round(v.primeStep ?? 0);
       const isComposite = new Uint8Array(n + 1);
@@ -1033,6 +1045,13 @@ export const CORE_MATH_PATTERNS: PatternDef[] = [
     ],
     formatFormula: (v) => {
       const n = Math.max(40, Math.min(180, Math.round(v.limit ?? 100)));
+      const { mode, factor } = readPrimeFilter(v);
+      if (mode === 1) {
+        return `N = ${n}   ·   Filter: p = ${factor}   ·   ${Math.floor(n / factor)} Vielfache`;
+      }
+      if (mode === 2) {
+        return `N = ${n}   ·   Filter: Primzahlzwillinge (p, p + 2)`;
+      }
       const comp = new Uint8Array(n + 1);
       let pi = 0;
       for (let i = 2; i <= n; i++) {
@@ -1046,5 +1065,82 @@ export const CORE_MATH_PATTERNS: PatternDef[] = [
     },
     cameraPosition: [0.4, 5.2, 10.6],
     cameraTarget: [0, 1.35, 0],
+  },
+  {
+    id: 'fibSphere',
+    shortLabel: 'Fibonacci-Kugel',
+    title: 'Fibonacci-Kugel & Gleichverteilung',
+    subtitle: 'Optimale Punktverteilung auf einer Sphäre im Vergleich zum Polargitter',
+    natureNote:
+      'Mit dem Goldenen Winkel (≈ 137,508°) lassen sich Hunderte Punkte nahezu gleichmäßig auf einer Kugel anordnen – ganz ohne die Ballung an den Polen eines klassischen Längen- und Breitengrad-Gitters. Dieses Prinzip steckt in Radioteleskopen, Satellitennetzen und 3D-Computergrafik.',
+    natureExamples: 'Radioteleskope · Satellitennetze · Viruskapsiden · 3D-Abtastung',
+    params: [
+      {
+        key: 'count',
+        label: 'Punktzahl N',
+        min: 40,
+        max: 800,
+        step: 10,
+        defaultValue: 240,
+        decimals: 0,
+      },
+      {
+        key: 'morph',
+        label: 'Fibonacci ↔ Polargitter',
+        min: 0,
+        max: 1,
+        step: 0.02,
+        defaultValue: 0,
+        decimals: 2,
+      },
+      {
+        key: 'angle',
+        label: 'Winkel',
+        min: 100,
+        max: 180,
+        step: 0.05,
+        defaultValue: 137.5,
+        unit: '°',
+        decimals: 2,
+      },
+      {
+        key: 'net',
+        label: 'Nachbarschaftsnetz',
+        min: 0,
+        max: 1,
+        step: 1,
+        defaultValue: 1,
+        decimals: 0,
+      },
+      {
+        key: 'spiral',
+        label: 'Spiralfaden',
+        min: 0,
+        max: 1,
+        step: 1,
+        defaultValue: 1,
+        decimals: 0,
+      },
+      {
+        key: 'speed',
+        label: 'Rotation',
+        min: 0,
+        max: 2,
+        step: 0.05,
+        defaultValue: 0.35,
+        unit: '×',
+        decimals: 2,
+      },
+    ],
+    formatFormula: (v) => {
+      const n = Math.round(v.count ?? 240);
+      const m = Math.round((v.morph ?? 0) * 100);
+      const ang = (v.angle ?? 137.5).toFixed(2).replace('.', ',');
+      return m === 0
+        ? `N = ${n}   ·   Δθ = ${ang}°   ·   yᵢ = 1 − 2i/(N−1)`
+        : `N = ${n}   ·   Polargitter-Anteil ${m}%   ·   Δθ = ${ang}°`;
+    },
+    cameraPosition: [5.2, 3.2, 7.6],
+    cameraTarget: [0, 0, 0],
   },
 ];

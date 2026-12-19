@@ -52,6 +52,7 @@ export const MODEL_PACKS: ModelPackDescriptor[] = [
       'ulam',
       'sieve',
       'primeCount',
+      'fibSphere',
       'rossler',
       'aizawa',
       'pendulum',

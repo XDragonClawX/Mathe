@@ -1,6 +1,6 @@
 import { PaletteId, PatternId } from '../patterns/types';
 
-export type SonificationMode = 'ambient' | 'direct';
+export type SonificationMode = 'ambient' | 'direct' | 'harmony';
 
 export interface SynthState {
   patternId: PatternId;
@@ -25,6 +25,16 @@ export interface SynthMotionState {
   orbit: [number, number, number];
   swing: [number, number, number, number];
   fernStep: number;
+  lastPrime: number;
+}
+
+export interface ChordNoteSpec {
+  freq: number;
+  duration?: number;
+  peakGain?: number;
+  pan?: number;
+  harmonicMix?: number;
+  delaySec?: number;
 }
 
 export interface StepContext {
@@ -42,6 +52,7 @@ export interface StepContext {
     pan?: number,
     harmonicMix?: number
   ) => void;
+  triggerChord: (notes: ChordNoteSpec[], bassHz?: number) => void;
   setDronePan: (panLeft: number, panRight: number) => void;
 }
 

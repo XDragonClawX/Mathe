@@ -5,6 +5,14 @@ import {
   disposeObjectTree,
   DragUpdateResult,
 } from './builderShared';
+import {
+  buildTwinFlags,
+  formatTwinSummary,
+  listTwinPairs,
+  primeFactorHex,
+  readPrimeFilter,
+} from '../patterns/primeFilter';
+import { buildPrimePickItem } from './pickInspector';
 
 const MAX_N = 180;
 const SPAN_X = 9.8;
@@ -12,20 +20,8 @@ const FRONT_Z = 1.05;
 const BACK_Z = -0.8;
 const MAX_STAIR_H = 4.15;
 
-const FACTOR_COLORS: Array<[number, THREE.Color]> = [
-  [2, new THREE.Color('#5a92ff')],
-  [3, new THREE.Color('#ff6b7a')],
-  [5, new THREE.Color('#ffb54a')],
-  [7, new THREE.Color('#42e3b0')],
-  [11, new THREE.Color('#c084fc')],
-  [13, new THREE.Color('#5de0f5')],
-];
-
 function factorColor(p: number): THREE.Color {
-  for (const [k, c] of FACTOR_COLORS) {
-    if (p === k) return c;
-  }
-  return FACTOR_COLORS[FACTOR_COLORS.length - 1][1];
+  return new THREE.Color(primeFactorHex(p));
 }
 
 function makeBannerSprite(width = 640, height = 112, sx = 5.6, sy = 0.98) {
@@ -363,6 +359,17 @@ export function buildPrimeCount(
   let isDragging = false;
   let lastProbeAnchor: [number, number, number] = [0, 0.8, FRONT_Z];
 
+  const resolvePrimePick = (instanceId: number | undefined, worldPt: THREE.Vector3) => {
+    if (instanceId === undefined) return null;
+    const n = instanceId + 1;
+    if (n < 1 || n > lastLimit) return null;
+    return buildPrimePickItem('primeCount', n, [worldPt.x, worldPt.y, worldPt.z], {
+      limit: lastLimit,
+    });
+  };
+  pillars.userData.resolvePick = resolvePrimePick;
+  primeCaps.userData.resolvePick = resolvePrimePick;
+
   const dummy = new THREE.Object3D();
   const capDummy = new THREE.Object3D();
   const tmpColor = new THREE.Color();
@@ -392,6 +399,10 @@ export function buildPrimeCount(
     const showTwins = (curValues.twins ?? 1) >= 0.5;
     const speed = Math.max(0, curValues.speed ?? 0.55);
     const userProbe = Math.round(curValues.probe ?? 0);
+    const { mode: filterMode, factor: filterFactor } = readPrimeFilter(curValues);
+    const twinFlags = filterMode === 2 ? buildTwinFlags(limit) : null;
+    const filterCol = factorColor(filterFactor);
+    const drawTwinBridges = showTwins || filterMode === 2;
 
     coreCol.set(curPalette.core);
     midCol.set(curPalette.mid);
@@ -432,6 +443,11 @@ export function buildPrimeCount(
       const wx = xFor(n, limit);
       const isP = n >= 2 && data.spf[n] === 0;
       const dCount = data.divCount[n];
+      const matchesFactor = filterMode === 1 && n % filterFactor === 0;
+      const matchesTwin = filterMode === 2 && twinFlags?.[n] === 1;
+      const isDimmed =
+        (filterMode === 1 && !matchesFactor) ||
+        (filterMode === 2 && !matchesTwin);
 
       // Visually crisp height encoding: primes shine cleanly, composites scale by divisor count
       let h = isP
@@ -440,13 +456,30 @@ export function buildPrimeCount(
           ? 0.16
           : 0.24 + (dCount / Math.max(6, data.maxDiv)) * 1.48;
 
-      if (n === probeN) {
+      if (matchesFactor) {
+        h = n === filterFactor ? Math.max(h, 1.35) : Math.max(h, 0.72);
+      } else if (matchesTwin) {
+        h = 1.24 + 0.04 * pulse;
+      } else if (isDimmed) {
+        h = Math.max(0.08, h * 0.36);
+      }
+
+      if (n === probeN && !isDimmed) {
         h += 0.22 + 0.05 * pulse;
+        probePillarTop = h;
+      } else if (n === probeN) {
         probePillarTop = h;
       }
       pillarTops[n] = h;
 
-      if (n === 1) {
+      if (matchesFactor) {
+        tmpColor.copy(n === filterFactor ? white : filterCol);
+        if (n === filterFactor) tmpColor.lerp(filterCol, 0.35);
+      } else if (matchesTwin) {
+        tmpColor.copy(gold).lerp(white, 0.18 + 0.12 * pulse);
+      } else if (isDimmed) {
+        tmpColor.copy(darkCol).multiplyScalar(0.65);
+      } else if (n === 1) {
         tmpColor.copy(oneCol);
       } else if (n === probeN) {
         tmpColor.copy(white);
@@ -458,7 +491,13 @@ export function buildPrimeCount(
         tmpColor.copy(darkCol).lerp(factorColor(data.spf[n]), 0.62);
       }
 
-      const w = isP ? colW * 0.88 : n === probeN ? colW * 1.15 : colW;
+      const w = isDimmed
+        ? colW * 0.68
+        : isP
+          ? colW * 0.92
+          : n === probeN
+            ? colW * 1.15
+            : colW;
       dummy.position.set(wx, 0, FRONT_Z);
       dummy.rotation.set(0, 0, 0);
       dummy.scale.set(w, h, isP ? w * 0.95 : w * 1.05);
@@ -466,14 +505,33 @@ export function buildPrimeCount(
       pillars.setMatrixAt(idx, dummy.matrix);
       pillars.setColorAt(idx, tmpColor);
 
-      if (isP) {
+      const showBeacon =
+        filterMode === 0
+          ? isP
+          : filterMode === 1
+            ? n === filterFactor
+            : matchesTwin;
+      if (showBeacon) {
         capDummy.position.set(wx, h + 0.15, FRONT_Z);
         capDummy.rotation.set(0, (performance.now() / 1000) * 1.2 + n * 0.2, 0);
         const capScale = Math.max(0.5, Math.min(1.05, colW * 14));
-        capDummy.scale.setScalar(n === probeN ? capScale * 1.35 : capScale);
+        capDummy.scale.setScalar(
+          n === probeN || n === filterFactor || matchesTwin
+            ? capScale * 1.28
+            : capScale
+        );
         capDummy.updateMatrix();
         primeCaps.setMatrixAt(idx, capDummy.matrix);
-        primeCaps.setColorAt(idx, n === probeN ? white : accentCol);
+        primeCaps.setColorAt(
+          idx,
+          filterMode === 1
+            ? filterCol
+            : filterMode === 2
+              ? gold
+              : n === probeN
+                ? white
+                : accentCol
+        );
       } else {
         capDummy.scale.set(0, 0, 0);
         capDummy.updateMatrix();
@@ -595,9 +653,10 @@ export function buildPrimeCount(
     );
     lblPi.setLines('π(x)', curPalette.core);
 
-    // 4. Twin-Prime Golden Bridges
-    twinLines.visible = showTwins;
-    if (showTwins) {
+    // 4. Twin-Prime Golden Bridges (also shown whenever twin filter is active)
+    twinLines.visible = drawTwinBridges;
+    twinMat.opacity = filterMode === 2 ? 0.96 : 0.78;
+    if (drawTwinBridges) {
       let tv = 0;
       for (let p = 3; p + 2 <= limit; p++) {
         if (data.spf[p] === 0 && data.spf[p + 2] === 0) {
@@ -610,11 +669,11 @@ export function buildPrimeCount(
             const t1 = s / segs;
             const t2 = (s + 1) / segs;
             twinPos[tv * 3] = x1 + (x2 - x1) * t1;
-            twinPos[tv * 3 + 1] = y1 + Math.sin(t1 * Math.PI) * 0.44;
+            twinPos[tv * 3 + 1] = y1 + Math.sin(t1 * Math.PI) * (filterMode === 2 ? 0.62 : 0.44);
             twinPos[tv * 3 + 2] = FRONT_Z;
             tv++;
             twinPos[tv * 3] = x1 + (x2 - x1) * t2;
-            twinPos[tv * 3 + 1] = y2 + Math.sin(t2 * Math.PI) * 0.44;
+            twinPos[tv * 3 + 1] = y2 + Math.sin(t2 * Math.PI) * (filterMode === 2 ? 0.62 : 0.44);
             twinPos[tv * 3 + 2] = FRONT_Z;
             tv++;
           }
@@ -624,9 +683,9 @@ export function buildPrimeCount(
       twinGeo.setDrawRange(0, tv);
     }
 
-    // 5. Divisor Arcs from probeN to every exact divisor d | probeN
-    divLines.visible = showTwins;
-    if (showTwins) {
+    // 5. Divisor Arcs from probeN to every exact divisor d | probeN (hidden when filtering)
+    divLines.visible = showTwins && filterMode === 0;
+    if (showTwins && filterMode === 0) {
       const px = xFor(probeN, limit);
       const py = probePillarTop;
       let dv = 0;
@@ -670,25 +729,41 @@ export function buildPrimeCount(
     probeRingMat.color.set(isProbePrime ? curPalette.core : '#ffd166');
     lastProbeAnchor = [px, probePillarTop + 0.14, FRONT_Z];
 
-    const divListText =
-      divisors.length <= 8
-        ? divisors.join(', ')
-        : `${divisors.slice(0, 6).join(', ')}, …, ${probeN}`;
-    const line1 = isProbePrime
-      ? `n = ${probeN} · PRIMZAHL (2 Teiler: 1, ${probeN})`
-      : `n = ${probeN} · ${divisors.length} Teiler: ${divListText}`;
-    const line2 = `π(${probeN}) = ${data.pi[probeN]}  ·  x/ln(x) ≈ ${data.xLn[probeN].toFixed(1)}  ·  Li(x) ≈ ${data.li[probeN].toFixed(1)}`;
+    let line1 = '';
+    let line1Color = isProbePrime ? curPalette.core : '#ffd166';
+    let line2 = '';
+
+    if (filterMode === 1) {
+      const hits = Math.floor(limit / filterFactor);
+      const preview = Array.from(
+        { length: Math.min(8, hits) },
+        (_, i) => (i + 1) * filterFactor
+      ).join(', ');
+      line1 = `FILTER: Primfaktor p = ${filterFactor} · ${hits} Vielfache bis ${limit}`;
+      line1Color = primeFactorHex(filterFactor);
+      line2 = `${preview}${hits > 8 ? ', …' : ''}`;
+    } else if (filterMode === 2) {
+      const pairs = listTwinPairs(limit);
+      line1 = `FILTER: Primzahlzwillinge (p, p + 2) · ${pairs.length} Paare bis ${limit}`;
+      line1Color = '#ffd166';
+      line2 = formatTwinSummary(pairs, 6);
+    } else {
+      const divListText =
+        divisors.length <= 8
+          ? divisors.join(', ')
+          : `${divisors.slice(0, 6).join(', ')}, …, ${probeN}`;
+      line1 = isProbePrime
+        ? `n = ${probeN} · PRIMZAHL (2 Teiler: 1, ${probeN})`
+        : `n = ${probeN} · ${divisors.length} Teiler: ${divListText}`;
+      line2 = `π(${probeN}) = ${data.pi[probeN]}  ·  x/ln(x) ≈ ${data.xLn[probeN].toFixed(1)}  ·  Li(x) ≈ ${data.li[probeN].toFixed(1)}`;
+    }
+
     probeBanner.sprite.position.set(
       Math.max(-2.6, Math.min(2.6, px * 0.45)),
       MAX_STAIR_H + 0.72,
       BACK_Z + 0.2
     );
-    probeBanner.setLines(
-      line1,
-      isProbePrime ? curPalette.core : '#ffd166',
-      line2,
-      '#dce7f5'
-    );
+    probeBanner.setLines(line1, line1Color, line2, '#dce7f5');
   }
 
   syncFrame(0.016, true);

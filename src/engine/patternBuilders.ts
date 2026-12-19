@@ -158,6 +158,8 @@ function buildFromPack(
       return resolvedPacks.extended!.buildSieve(values, palette);
     case 'primeCount':
       return resolvedPacks.extended!.buildPrimeCount(values, palette);
+    case 'fibSphere':
+      return resolvedPacks.extended!.buildFibSphere(values, palette);
     case 'rossler':
       return resolvedPacks.extended!.buildRossler(values, palette);
     case 'aizawa':

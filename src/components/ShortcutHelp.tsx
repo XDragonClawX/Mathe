@@ -6,6 +6,7 @@ const SHORTCUTS: Array<[string, string]> = [
   ['Leertaste', 'Animation pausieren oder starten'],
   ['Strg+Z', 'Letzte Wertänderung rückgängig'],
   ['Strg+Y', 'Wertänderung wiederholen'],
+  ['E', 'Lerneinstieg (Anwendung & Relevanz)'],
   ['L', 'Modellauswahl & Themen-Touren'],
   ['H', 'Werte ein- oder ausblenden'],
   ['R', 'Kamera zentrieren'],

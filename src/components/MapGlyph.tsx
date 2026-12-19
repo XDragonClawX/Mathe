@@ -25,6 +25,18 @@ const petals = Array.from({ length: 68 }, (_, i) => {
 
 function symbol(id: PatternId, world: WorldId) {
   if (id === 'fibonacci') return petals;
+  if (id === 'fibSphere') return <>
+    <circle r="18" opacity="0.55"/>
+    {Array.from({ length: 28 }, (_, i) => {
+      const y = 1 - (i / 27) * 2;
+      const r = Math.sqrt(Math.max(0, 1 - y * y));
+      const t = i * 2.39996;
+      const z = Math.sin(t) * r;
+      if (z < -0.25) return null;
+      return <circle key={i} cx={Math.cos(t) * r * 16.5} cy={y * 16.5}
+        r={1.15 + (z + 0.25) * 0.85} fill="currentColor" stroke="none"/>;
+    })}
+  </>;
   if (id === 'ulam') return <path d="M0 0h4v-5h-9v10h14V-10H-10v20h24V-15H-15v30h34V-20"/>;
   if (id === 'sieve') return <>
     {[-12, 0, 12].flatMap((y, r) => [-12, 0, 12].map((x, c) => {

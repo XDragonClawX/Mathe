@@ -30,7 +30,9 @@ import { NumericParamControl } from './NumericParamControl';
 import { FibonacciExplainControls } from './FibonacciExplainControls';
 import type { SpiralMode } from '../patterns/phyllotaxis';
 import { SpiralControls, SpiralSettings } from './SpiralControls';
+import { PrimeFilterControls } from './PrimeFilterControls';
 import { supportsSpiralGuide } from '../patterns/categories';
+import { supportsPrimeFilter } from '../patterns/primeFilter';
 import { SonificationMode } from '../audio/AmbientSynth';
 
 const VALUES_OPEN_ID = 'phi-values-open';
@@ -546,6 +548,16 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
           </div>
         )}
 
+        {/* Interactive Prime Filter (Prime Factors & Twin Primes) */}
+        {supportsPrimeFilter(activePattern.id) && (
+          <PrimeFilterControls
+            patternId={activePattern.id}
+            values={values}
+            palette={palette}
+            onChangeValue={onChangeValue}
+          />
+        )}
+
         {micSlot}
 
         {supportsSpiralGuide(activePattern.id) && (
@@ -561,32 +573,45 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
         {/* Subtle Ambient Audio Strip when Enabled */}
         {soundEnabled && (
           <div className="pt-2.5 border-t border-white/[0.08] space-y-2">
-            <div className="flex items-center gap-2 text-[11px] text-neutral-400 min-w-0">
-              <span className="whitespace-nowrap shrink-0">Klang</span>
-              <span aria-hidden="true">·</span>
-              <span
-                className="font-mono-math truncate"
-                style={{ color: palette.accentHex }}
-              >
-                {soundReadout || 'Aktiv'}
-              </span>
+            <div className="space-y-0.5 min-w-0">
+              <div className="flex items-center gap-2 text-[11px] text-neutral-400 min-w-0">
+                <span className="whitespace-nowrap shrink-0">Klang</span>
+                <span aria-hidden="true">·</span>
+                <span
+                  className="font-mono-math truncate"
+                  style={{ color: palette.accentHex }}
+                >
+                  {soundReadout || 'Aktiv'}
+                </span>
+              </div>
+              {sonificationMode === 'harmony' && (
+                <div className="text-[10px] font-mono-math text-neutral-400 leading-tight truncate">
+                  Primfaktoren → Klangfarbe · Δ → Akkordstufe
+                </div>
+              )}
             </div>
 
             <div className="flex items-center gap-1 rounded-lg bg-white/[0.04] p-0.5 border border-white/[0.08]">
               {(
                 [
-                  ['ambient', 'Ambient'],
-                  ['direct', 'Daten-Sonifikation'],
+                  ['ambient', 'Ambient', 'Ruhige Klangflächen passend zum Modell'],
+                  ['direct', 'Daten', 'Direkte Daten-Sonifikation der Messwerte'],
+                  [
+                    'harmony',
+                    'Akkorde',
+                    'Übersetzt Primfaktoren und Abstände harmonisch in Akkordfolgen',
+                  ],
                 ] as const
-              ).map(([mode, label]) => {
+              ).map(([mode, label, tip]) => {
                 const active = sonificationMode === mode;
                 return (
                   <button
                     key={mode}
                     type="button"
                     aria-pressed={active}
+                    title={tip}
                     onClick={() => onChangeSonificationMode(mode)}
-                    className={`flex-1 py-1 px-1.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
+                    className={`flex-1 py-1 px-1.5 rounded-md text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
                       active
                         ? 'bg-white/[0.14] text-white'
                         : 'text-neutral-400 hover:text-neutral-200'

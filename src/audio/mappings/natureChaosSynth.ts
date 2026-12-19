@@ -1,8 +1,18 @@
 import { PatternId } from '../../patterns/types';
 import {
+  listTwinPairs,
+  primeLimitFor,
+  readPrimeFilter,
+} from '../../patterns/primeFilter';
+import {
   formatCompactNumber,
   liveEquation2DStats,
 } from '../../utils/equation2dStore';
+import {
+  buildDistanceChord,
+  buildPrimeFactorChord,
+  primesUpTo,
+} from '../primeHarmony';
 import {
   advanceOrbit,
   advancePendulum,
@@ -19,6 +29,276 @@ import {
   StepContext,
   StepResult,
 } from '../synthUtils';
+
+const FACTOR_SEMITONES: Record<number, number> = {
+  2: 0,
+  3: 7,
+  5: 4,
+  7: 14,
+  11: 6,
+  13: 11,
+};
+
+function factorizePrimePowers(n: number): Array<{ factor: number; exp: number }> {
+  const out: Array<{ factor: number; exp: number }> = [];
+  let rem = Math.max(1, Math.floor(n));
+  for (let d = 2; d * d <= rem; d++) {
+    if (rem % d === 0) {
+      let exp = 0;
+      while (rem % d === 0) {
+        rem /= d;
+        exp++;
+      }
+      out.push({ factor: d, exp });
+    }
+  }
+  if (rem > 1) out.push({ factor: rem, exp: 1 });
+  return out;
+}
+
+function formatFactorization(parts: Array<{ factor: number; exp: number }>): string {
+  const sup: Record<number, string> = { 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸' };
+  return parts
+    .map(({ factor, exp }) =>
+      exp > 1 ? `${factor}${sup[exp] ?? `^${exp}`}` : String(factor)
+    )
+    .join('·');
+}
+
+function factorSemitone(p: number): number {
+  if (p in FACTOR_SEMITONES) return FACTOR_SEMITONES[p];
+  return LYDIAN_PENTATONIC[p % LYDIAN_PENTATONIC.length];
+}
+
+function triggerPrimeOrChord(
+  n: number,
+  nMax: number,
+  root: number,
+  triggerTone: StepContext['triggerTone'],
+  panOverride?: number
+): { prim: boolean; readout: string } {
+  const panBase =
+    panOverride ?? Math.max(-0.85, Math.min(0.85, (n / Math.max(2, nMax) - 0.5) * 1.15));
+
+  if (n <= 1) {
+    const f = root * 0.5;
+    triggerTone(f, 0.55, 0.04, panBase, 0.15);
+    return { prim: false, readout: `1 · Einheit (weder prim noch zusammengesetzt)` };
+  }
+
+  if (isPrime(n)) {
+    const semi = LYDIAN_PENTATONIC[n % LYDIAN_PENTATONIC.length];
+    const freq = midiToHz(root * 2, semi);
+    // Single pure sine tone (harmonicMix = 0) so primes ring crystal-clear
+    triggerTone(freq, 2.25, 0.092, panBase, 0.0);
+    return {
+      prim: true,
+      readout: `${n} ist prim · reiner Ton · ${Math.round(freq)} Hz`,
+    };
+  }
+
+  const parts = factorizePrimePowers(n);
+  const voices: Array<{ freq: number; mix: number }> = [];
+  for (const { factor, exp } of parts) {
+    const freq = midiToHz(root, factorSemitone(factor));
+    voices.push({ freq, mix: Math.min(0.55, 0.3 + (exp - 1) * 0.09) });
+    if (voices.length >= 4) break;
+  }
+  // Ensure prime powers (e.g. 4 = 2², 9 = 3²) still sound unmistakably like a chord
+  if (voices.length === 1) {
+    const base = voices[0];
+    voices.push({ freq: base.freq * 1.5, mix: 0.34 });
+  }
+
+  const gain = 0.072 / Math.sqrt(voices.length);
+  const count = voices.length;
+  voices.forEach((voice, idx) => {
+    const spread = count > 1 ? (idx / (count - 1) - 0.5) * 0.72 : 0;
+    const pan = Math.max(-0.95, Math.min(0.95, panBase * 0.55 + spread));
+    triggerTone(voice.freq, 1.25, gain, pan, voice.mix);
+  });
+
+  return {
+    prim: false,
+    readout: `${n} = ${formatFactorization(parts)} · Akkord (${count} Stimmen)`,
+  };
+}
+
+function triggerFilteredPrimeStep(
+  patternId: 'ulam' | 'sieve' | 'primeCount',
+  v: Record<string, number>,
+  root: number,
+  i: number,
+  triggerTone: StepContext['triggerTone'],
+  tempo: StepContext['tempo']
+): StepResult | null {
+  const { mode, factor } = readPrimeFilter(v);
+  if (mode === 0) return null;
+
+  const limit = primeLimitFor(patternId, v);
+
+  if (mode === 2) {
+    const pairs = listTwinPairs(limit);
+    if (pairs.length === 0) {
+      return {
+        nextMs: tempo(650),
+        readout: `Zwillinge · keine Paare ≤ ${limit}`,
+      };
+    }
+    const [a, b] = pairs[i % pairs.length];
+    const freqA = midiToHz(root * 2, LYDIAN_PENTATONIC[a % LYDIAN_PENTATONIC.length]);
+    const freqB = midiToHz(root * 2, LYDIAN_PENTATONIC[b % LYDIAN_PENTATONIC.length]);
+    // Pure sine pair with crisp stereo spread for twin primes
+    triggerTone(freqA, 2.35, 0.072, -0.38, 0.0);
+    triggerTone(freqB, 2.35, 0.072, 0.38, 0.0);
+    return {
+      nextMs: tempo(640),
+      readout: `Zwillinge (${a}, ${b}) · ${Math.round(freqA)}/${Math.round(freqB)} Hz`,
+    };
+  }
+
+  // mode === 1: Primfaktor-Filter
+  const maxK = Math.max(2, Math.floor(limit / factor));
+  const useBasePrime = i % 4 === 0;
+  const sampleN = useBasePrime ? factor : factor * (2 + (i % Math.max(1, maxK - 1)));
+  const pan = Math.sin(sampleN * 0.45) * 0.55;
+  if (useBasePrime) {
+    const freq = midiToHz(root * 2, factorSemitone(factor));
+    triggerTone(freq, 2.25, 0.092, pan, 0.0);
+    return {
+      nextMs: tempo(540),
+      readout: `Faktor p=${factor} · prim · ${Math.round(freq)} Hz`,
+    };
+  }
+  const { readout } = triggerPrimeOrChord(sampleN, limit, root, triggerTone, pan);
+  return {
+    nextMs: tempo(380),
+    readout: `Vielfaches von ${factor} · ${readout}`,
+  };
+}
+
+const HARMONY_SPECIALIZED_PATTERNS = new Set<PatternId>([
+  'fibonacci',
+  'fibSphere',
+  'ulam',
+  'sieve',
+  'primeCount',
+]);
+
+function triggerHarmonyPrimeStep(
+  patternId: 'ulam' | 'sieve' | 'primeCount',
+  v: Record<string, number>,
+  root: number,
+  i: number,
+  motion: StepContext['motion'],
+  triggerChord: StepContext['triggerChord'],
+  tempo: StepContext['tempo']
+): StepResult {
+  const { mode, factor } = readPrimeFilter(v);
+  const limit = primeLimitFor(patternId, v);
+
+  // Filter: Zwillinge -> alternating twin-prime cadence (Δ2)
+  if (mode === 2) {
+    const pairs = listTwinPairs(limit);
+    if (pairs.length === 0) {
+      return { nextMs: tempo(1200), readout: `Zwillinge · keine Paare ≤ ${limit}` };
+    }
+    const [a, b] = pairs[i % pairs.length];
+    const plan = buildPrimeFactorChord(a, 2, root, i, {
+      duration: 4.1,
+      strumSec: 0.055,
+      forceTwin: true,
+      labelPrefix: `(${a}, ${b})`,
+      gapLabel: 'Δ2',
+    });
+    triggerChord(plan.notes, plan.bassHz);
+    return {
+      nextMs: tempo(1680),
+      readout: plan.readout,
+    };
+  }
+
+  // Filter: Primfaktor p -> p (pure core) and multiples k·p with gap = p
+  if (mode === 1) {
+    const maxK = Math.max(2, Math.floor(limit / factor));
+    const useBase = i % 4 === 0;
+    const sampleN = useBase ? factor : factor * (2 + (i % Math.max(1, maxK - 1)));
+    const plan = buildPrimeFactorChord(sampleN, factor, root, i, {
+      duration: 3.9,
+      strumSec: 0.048,
+      labelPrefix: `p=${factor}`,
+      gapLabel: `Δ${factor}`,
+    });
+    triggerChord(plan.notes, plan.bassHz);
+    return {
+      nextMs: tempo(useBase ? 1750 : 1480),
+      readout: plan.readout,
+    };
+  }
+
+  // Default primeCount: traverse primes with exact prime gaps p_k - p_{k-1}
+  if (patternId === 'primeCount') {
+    const primes = primesUpTo(limit);
+    const pVal = Math.round(v.probe ?? 0);
+    if (pVal >= 2) {
+      const n = Math.min(limit, pVal);
+      const gap = Math.max(0, n - motion.lastPrime);
+      if (isPrime(n)) motion.lastPrime = n;
+      const plan = buildPrimeFactorChord(n, gap || 2, root, i, {
+        duration: 4.0,
+        strumSec: 0.05,
+        labelPrefix: `Sonde`,
+      });
+      triggerChord(plan.notes, plan.bassHz);
+      return { nextMs: tempo(1700), readout: plan.readout };
+    }
+    const idx = i % Math.max(1, primes.length);
+    const curP = primes[idx] ?? 2;
+    const prevP = idx > 0 ? primes[idx - 1] : 2;
+    const gap = Math.max(1, curP - prevP);
+    motion.lastPrime = curP;
+    const plan = buildPrimeFactorChord(curP, gap, root, i, {
+      duration: 4.1,
+      strumSec: 0.052,
+      gapLabel: `Δ${gap}`,
+    });
+    triggerChord(plan.notes, plan.bassHz);
+    return { nextMs: tempo(1650), readout: plan.readout };
+  }
+
+  // Default sieve: active sieving prime vs its eliminated multiples
+  if (patternId === 'sieve') {
+    const pStep = Math.round(v.primeStep ?? 0);
+    const activeP = pStep >= 2 && isPrime(pStep) ? pStep : [2, 3, 5, 7][Math.floor(i / 2) % 4];
+    const useBase = i % 4 === 0;
+    const sampleN = useBase
+      ? activeP
+      : activeP * (2 + (i % Math.max(2, Math.floor(limit / activeP) - 1)));
+    const plan = buildPrimeFactorChord(sampleN, activeP, root, i, {
+      duration: 3.85,
+      strumSec: 0.048,
+      labelPrefix: `Sieb p=${activeP}`,
+      gapLabel: `Δ${activeP}`,
+    });
+    triggerChord(plan.notes, plan.bassHz);
+    return { nextMs: tempo(useBase ? 1720 : 1480), readout: plan.readout };
+  }
+
+  // Default ulam: walk 1..total with gap since last prime
+  const num = (i % limit) + 1;
+  const gap = Math.max(1, Math.abs(num - motion.lastPrime));
+  if (isPrime(num)) motion.lastPrime = num;
+  const plan = buildPrimeFactorChord(num, gap, root, i, {
+    duration: isPrime(num) ? 4.2 : 3.5,
+    strumSec: 0.046,
+    gapLabel: `Δ${gap}`,
+  });
+  triggerChord(plan.notes, plan.bassHz);
+  return {
+    nextMs: tempo(isPrime(num) ? 1780 : 1420),
+    readout: plan.readout,
+  };
+}
 
 export function computeNatureChaosDrone(
   patternId: PatternId,
@@ -49,6 +329,19 @@ export function computeNatureChaosDrone(
         cutoff: 420 + domeNorm * 720,
         chimeCut: 1500 + domeNorm * 1400 - Math.min(400, angleDist * 55),
         droneLevel: 0.19,
+      };
+    }
+
+    case 'fibSphere': {
+      const angleDist = Math.abs((v.angle ?? GOLDEN_ANGLE) - GOLDEN_ANGLE);
+      const morph = v.morph ?? 0;
+      return {
+        f0: root * 0.5,
+        f1: root + angleDist * 0.65,
+        f2: root * (1.61803398875 * (1 - morph * 0.12) * 0.75),
+        cutoff: 500 + (1 - morph) * 520,
+        chimeCut: 2400 - morph * 750,
+        droneLevel: 0.16,
       };
     }
 
@@ -425,6 +718,33 @@ export function computeNatureChaosDrone(
       };
     }
 
+    case 'parabola2d': {
+      const a = v.a ?? 1;
+      const k = v.k ?? 0;
+      const openness = Math.min(1, Math.abs(a) * 0.45);
+      return {
+        f0: root * 0.5,
+        f1: fitOctave(root * (1 + k * 0.08), root * 0.75, root * 2),
+        f2: root * (a >= 0 ? 1.5 : 1.189),
+        cutoff: 440 + openness * 920,
+        chimeCut: 2450,
+        droneLevel: 0.19,
+      };
+    }
+
+    case 'plotter2d': {
+      const amp = Math.min(2, Math.abs(v.a ?? 1));
+      const freqP = Math.max(0.2, Math.abs(v.b ?? 1));
+      return {
+        f0: root * 0.5,
+        f1: root,
+        f2: fitOctave(root * (1 + freqP * 0.22), root, root * 2.4),
+        cutoff: 480 + amp * 360 + freqP * 140,
+        chimeCut: 2550,
+        droneLevel: 0.19,
+      };
+    }
+
     default:
       return null;
   }
@@ -440,8 +760,13 @@ export function stepNatureChaosTone(ctx: StepContext): StepResult | null {
     motion,
     tempo,
     triggerTone,
+    triggerChord,
     setDronePan,
   } = ctx;
+
+  if (sonificationMode === 'harmony' && !HARMONY_SPECIALIZED_PATTERNS.has(patternId)) {
+    return null;
+  }
 
   switch (patternId) {
     case 'fibonacci': {
@@ -450,6 +775,21 @@ export function stepNatureChaosTone(ctx: StepContext): StepResult | null {
       const speed = Math.max(0.25, v.speed ?? 0.7);
       const pan =
         Math.sin(i * ((v.angle ?? GOLDEN_ANGLE) * Math.PI) / 180) * 0.65;
+      if (sonificationMode === 'harmony') {
+        const gap = Math.max(1, Math.round(angleDist < 0.8 ? 2 : Math.min(12, angleDist * 0.6)));
+        const plan = buildPrimeFactorChord(Math.max(2, fib % 96), gap, root, i, {
+          duration: 4.1,
+          strumSec: 0.052,
+          labelPrefix: `F=${fib}`,
+          gapLabel: angleDist < 0.8 ? 'φ-nah' : `Δ${angleDist.toFixed(1).replace('.', ',')}°`,
+        });
+        triggerChord(plan.notes, plan.bassHz);
+        setDronePan(pan * 0.45, -pan * 0.45);
+        return {
+          nextMs: Math.max(980, Math.min(2400, 1950 / (0.6 + speed * 0.55))),
+          readout: plan.readout,
+        };
+      }
       if (sonificationMode === 'direct') {
         const phi = 1.61803398875;
         const prevFib =
@@ -475,6 +815,61 @@ export function stepNatureChaosTone(ctx: StepContext): StepResult | null {
       return {
         nextMs: Math.max(520, Math.min(2200, 1280 / (0.6 + speed * 0.55))),
         readout: `F = ${fib} · ${Math.round(freq)} Hz`,
+      };
+    }
+
+    case 'fibSphere': {
+      const n = Math.max(40, Math.round(v.count ?? 240));
+      const idx = (i * 7) % n;
+      const y = 1 - (idx / Math.max(1, n - 1)) * 2;
+      const morph = v.morph ?? 0;
+      const angle = v.angle ?? GOLDEN_ANGLE;
+      const isGolden = Math.abs(angle - GOLDEN_ANGLE) < 0.8 && morph < 0.05;
+      if (sonificationMode === 'harmony') {
+        const prevIdx = ((Math.max(0, i - 1)) * 7) % n;
+        const radAngle = (angle * Math.PI) / 180;
+        const pt = (k: number): [number, number, number] => {
+          const yy = 1 - (k / Math.max(1, n - 1)) * 2;
+          const r = Math.sqrt(Math.max(0, 1 - yy * yy));
+          const th = k * radAngle;
+          const lat = Math.round((yy + 1) * 6) / 6 - 1;
+          const rP = Math.sqrt(Math.max(0, 1 - lat * lat));
+          const thP = Math.round((th % (Math.PI * 2)) / (Math.PI / 6)) * (Math.PI / 6);
+          const x = r * Math.cos(th) * (1 - morph) + rP * Math.cos(thP) * morph;
+          const z = r * Math.sin(th) * (1 - morph) + rP * Math.sin(thP) * morph;
+          const ym = yy * (1 - morph) + lat * morph;
+          return [x, ym, z];
+        };
+        const a = pt(idx);
+        const b = pt(prevIdx);
+        const dist = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+        const d01 = Math.min(1, dist / 2);
+        const plan = buildDistanceChord(d01, root, i, {
+          duration: 3.9,
+          integerSeed: (idx % 36) + 2,
+          label: morph > 0.05 ? `${Math.round(morph * 100)} % Polar` : isGolden ? 'φ-Kugel' : `${angle.toFixed(1).replace('.', ',')}°`,
+          gapDisplay: `d=${dist.toFixed(2).replace('.', ',')}`,
+        });
+        triggerChord(plan.notes, plan.bassHz);
+        setDronePan(a[0] * 0.48, -a[0] * 0.48);
+        return {
+          nextMs: tempo(1600),
+          readout: plan.readout,
+        };
+      }
+      const scaleIdx = Math.round(((y + 1) * 0.5) * (LYDIAN_PENTATONIC.length - 1));
+      const freq = midiToHz(root, LYDIAN_PENTATONIC[scaleIdx]);
+      const pan = Math.sin(idx * (angle * Math.PI) / 180) * 0.7;
+      triggerTone(freq, 2.2, 0.088, pan, 0.08 + morph * 0.35);
+      const label =
+        morph > 0.01
+          ? `${Math.round(morph * 100)} % Polar`
+          : isGolden
+            ? 'Goldener Winkel'
+            : `${angle.toFixed(1).replace('.', ',')}°`;
+      return {
+        nextMs: tempo(480),
+        readout: `${label} · ${idx + 1}/${n} · ${Math.round(freq)} Hz`,
       };
     }
 
@@ -765,59 +1160,53 @@ export function stepNatureChaosTone(ctx: StepContext): StepResult | null {
     }
 
     case 'ulam': {
-      const size = Math.round(v.size ?? 35);
-      const num = (i % (size * size)) + 1;
-      let readout: string | undefined;
-      if (isPrime(num)) {
-        const freq = midiToHz(
-          root,
-          LYDIAN_PENTATONIC[num % LYDIAN_PENTATONIC.length]
-        );
-        triggerTone(
-          freq,
-          2.2,
-          0.095,
-          Math.sin(Math.sqrt(num) * Math.PI) * 0.65,
-          0.3
-        );
-        readout = `${num} ist prim · ${Math.round(freq)} Hz`;
+      if (sonificationMode === 'harmony') {
+        return triggerHarmonyPrimeStep('ulam', v, root, i, motion, triggerChord, tempo);
       }
-      return { nextMs: tempo(300), readout };
+      const filtered = triggerFilteredPrimeStep('ulam', v, root, i, triggerTone, tempo);
+      if (filtered) return filtered;
+      const size = Math.round(v.size ?? 35);
+      const total = size * size;
+      const num = (i % total) + 1;
+      const pan = Math.sin(Math.sqrt(num) * Math.PI) * 0.65;
+      const { prim, readout } = triggerPrimeOrChord(num, total, root, triggerTone, pan);
+      return { nextMs: tempo(prim ? 520 : 320), readout };
     }
 
     case 'sieve': {
+      if (sonificationMode === 'harmony') {
+        return triggerHarmonyPrimeStep('sieve', v, root, i, motion, triggerChord, tempo);
+      }
+      const filtered = triggerFilteredPrimeStep('sieve', v, root, i, triggerTone, tempo);
+      if (filtered) return filtered;
       const nMax = Math.max(36, Math.min(400, Math.round(v.limit ?? 100)));
       const pStep = Math.round(v.primeStep ?? 0);
       const activeP = pStep >= 2 && isPrime(pStep) ? pStep : [2, 3, 5, 7][i % 4];
-      const mult = activeP * (2 + (i % Math.max(2, Math.floor(nMax / activeP) - 1)));
-      const freq = midiToHz(
-        root,
-        LYDIAN_PENTATONIC[(mult + activeP) % LYDIAN_PENTATONIC.length]
-      );
-      triggerTone(freq, 0.85, 0.075, ((mult / nMax) - 0.5) * 0.9, 0.22);
+      // Alternate occasionally between sounding the active prime itself and its eliminated multiples
+      const sampleN =
+        i % 5 === 0
+          ? activeP
+          : activeP * (2 + (i % Math.max(2, Math.floor(nMax / activeP) - 1)));
+      const { prim, readout } = triggerPrimeOrChord(sampleN, nMax, root, triggerTone);
       return {
-        nextMs: tempo(280),
-        readout: `Sieb p=${activeP} · streicht ${mult}`,
+        nextMs: tempo(prim ? 500 : 310),
+        readout: prim ? `Sieb p=${activeP} · ${readout}` : readout,
       };
     }
 
     case 'primeCount': {
+      if (sonificationMode === 'harmony') {
+        return triggerHarmonyPrimeStep('primeCount', v, root, i, motion, triggerChord, tempo);
+      }
+      const filtered = triggerFilteredPrimeStep('primeCount', v, root, i, triggerTone, tempo);
+      if (filtered) return filtered;
       const nMax = Math.max(40, Math.min(180, Math.round(v.limit ?? 100)));
       const pVal = Math.round(v.probe ?? 0);
       const cur = pVal >= 2 ? Math.min(nMax, pVal) : (i % (nMax - 1)) + 2;
-      const prim = isPrime(cur);
-      const freq = midiToHz(
-        root,
-        LYDIAN_PENTATONIC[prim ? (cur % LYDIAN_PENTATONIC.length) : 0]
-      );
-      if (prim) {
-        triggerTone(freq * 1.5, 1.8, 0.085, (cur / nMax - 0.5) * 0.9, 0.25);
-      } else {
-        triggerTone(freq * 0.75, 0.55, 0.045, (cur / nMax - 0.5) * 0.7, 0.15);
-      }
+      const { prim, readout } = triggerPrimeOrChord(cur, nMax, root, triggerTone);
       return {
-        nextMs: tempo(prim ? 340 : 190),
-        readout: prim ? `${cur} ist prim` : `${cur} zusammengesetzt`,
+        nextMs: tempo(prim ? 520 : 340),
+        readout,
       };
     }
 
@@ -1048,6 +1437,61 @@ export function stepNatureChaosTone(ctx: StepContext): StepResult | null {
       return {
         nextMs: Math.max(420, Math.min(1350, 860 / (0.5 + (v.speed ?? 0.75) * 0.45))),
         readout: `θ = ${(theta / Math.PI).toFixed(2).replace('.', ',')}π · ${Math.round(freq)} Hz`,
+      };
+    }
+
+    case 'parabola2d': {
+      const a = v.a ?? 1;
+      const h = v.h ?? 0;
+      const k = v.k ?? 0;
+      const x = Number.isFinite(liveEquation2DStats.x)
+        ? liveEquation2DStats.x
+        : ((i % 9) - 4) * 0.8 + h;
+      const y = Number.isFinite(liveEquation2DStats.y)
+        ? liveEquation2DStats.y
+        : a * (x - h) * (x - h) + k;
+      const slope = Number.isFinite(liveEquation2DStats.slope)
+        ? liveEquation2DStats.slope
+        : 2 * a * (x - h);
+      const normY = Math.max(-1, Math.min(1, y / 6));
+      const freq =
+        sonificationMode === 'direct'
+          ? fitOctave(root * Math.pow(2, normY * 0.85 + 0.5), root * 0.65, root * 3.8)
+          : midiToHz(
+              root,
+              LYDIAN_PENTATONIC[
+                Math.round(((normY + 1) * 0.5) * (LYDIAN_PENTATONIC.length - 1))
+              ]
+            );
+      const pan = Math.max(-0.7, Math.min(0.7, (x - h) * 0.22));
+      const mix = Math.min(0.45, Math.abs(slope) * 0.08);
+      triggerTone(freq, 2.8, 0.092, pan, mix);
+      return {
+        nextMs: tempo(660),
+        readout: `y = ${formatCompactNumber(y)} · m = ${formatCompactNumber(slope)} · ${Math.round(freq)} Hz`,
+      };
+    }
+
+    case 'plotter2d': {
+      const y = Number.isFinite(liveEquation2DStats.y) ? liveEquation2DStats.y : Math.sin(i * 0.7);
+      const slope = Number.isFinite(liveEquation2DStats.slope)
+        ? liveEquation2DStats.slope
+        : Math.cos(i * 0.7);
+      const normY = Math.max(-1, Math.min(1, Math.tanh(y * 0.45)));
+      const freq =
+        sonificationMode === 'direct'
+          ? fitOctave(root * Math.pow(2, normY * 0.9 + 0.5), root * 0.65, root * 3.8)
+          : midiToHz(
+              root,
+              LYDIAN_PENTATONIC[
+                Math.round(((normY + 1) * 0.5) * (LYDIAN_PENTATONIC.length - 1))
+              ]
+            );
+      const pan = Math.max(-0.68, Math.min(0.68, Math.sin(i * 0.55) * 0.62));
+      triggerTone(freq, 2.7, 0.09, pan, Math.min(0.42, Math.abs(slope) * 0.08));
+      return {
+        nextMs: tempo(620),
+        readout: `f(x) = ${formatCompactNumber(y)} · f'(x) = ${formatCompactNumber(slope)} · ${Math.round(freq)} Hz`,
       };
     }
 

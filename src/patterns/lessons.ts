@@ -7,6 +7,10 @@ export const LESSONS = {
     'Stell dir vor, du legst einen Kern nach dem anderen aus. Für jeden neuen Kern drehst du dich ein Stück und gehst etwas weiter nach außen. Bei ungefähr 137,5° landen die Kerne oft in den Lücken. Unser Auge verbindet nahe Kerne zu Spiralen, die sich in beide Richtungen winden.',
     'Schau von oben auf die Blüte. Folge einer Reihe nach außen und wechsle dann die Richtung. Wie verändert sich das Muster bei einem kleinen Dreh am Winkelregler?',
   ],
+  fibSphere: [
+    'Die Fibonacci-Kugel überträgt den Goldenen Winkel von der flachen Sonnenblume in den dreidimensionalen Raum. Jede Höhenstufe yᵢ teilt die Kugeloberfläche in flächengleiche Streifen; der Goldene Winkel verhindert dabei Speichen und Pol-Ballungen.',
+    'Vergleiche die Gleichmäßigkeit in der Mitte der Kugel mit den Polen, während du den Regler langsam von Fibonacci auf Polargitter schiebst.',
+  ],
   nautilus: [
     'Die Schale wächst an ihrer Öffnung. In der Modellspirale nimmt der Abstand zur Mitte nach jeder Runde um denselben Anteil zu. Deshalb sieht eine vergrößerte innere Windung aus wie die nächste äußere.',
     'Vergleiche den Abstand zweier Windungen innen und außen. Der Wachstumsfaktor bestimmt, wie weit sich die Spirale pro Runde öffnet. Echte Schalen weichen davon ab.',

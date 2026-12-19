@@ -1,5 +1,6 @@
 import { PatternId } from '../patterns/types';
 import {
+  ChordNoteSpec,
   createReverbImpulse,
   DroneTarget,
   PALETTE_ROOT_HZ,
@@ -9,6 +10,7 @@ import {
   SynthMotionState,
   SynthState,
 } from './synthUtils';
+import { buildDistanceChord, buildPrimeFactorChord } from './primeHarmony';
 
 export type { SonificationMode, SynthState } from './synthUtils';
 
@@ -41,6 +43,7 @@ export class AmbientSynth {
   private state: SynthState;
 
   private stepTimer: number | null = null;
+  private previewFadeTimer: number | null = null;
   private stepIndex = 0;
   private motion: SynthMotionState = {
     lorenzX: 0.1,
@@ -49,6 +52,7 @@ export class AmbientSynth {
     orbit: [0.1, 0, 0],
     swing: [2.26, 2.89, 0, 0],
     fernStep: 0,
+    lastPrime: 2,
   };
   private onReadout?: (text: string) => void;
   private handleVisibilityChange: () => void;
@@ -86,6 +90,7 @@ export class AmbientSynth {
   private resetMotion(id: PatternId): void {
     this.stepIndex = 0;
     this.motion.fernStep = 0;
+    this.motion.lastPrime = 2;
     this.motion.orbit = id === 'rossler' ? [4, 4, 0] : [0.1, 0, 0];
     this.motion.swing = [2.26, 2.89, 0, 0];
   }
@@ -262,6 +267,65 @@ export class AmbientSynth {
     }
   }
 
+  /**
+   * Plays an immediate preview tone or prime-factor/distance chord for a
+   * picked 3D element, initializing AudioContext cleanly on the click gesture.
+   */
+  public async previewPickSound(opts: {
+    kind: 'prime' | 'fibSphere' | 'generic';
+    numericValue?: number;
+    gapOrDist: number;
+    isPrime?: boolean;
+  }): Promise<string> {
+    await this.ensureMappings();
+    const ctx = this.ensureContext();
+    if (!ctx) return '';
+    if (ctx.state === 'suspended') {
+      await ctx.resume();
+    }
+    if (!this.enabled && this.masterGain) {
+      const now = ctx.currentTime;
+      this.masterGain.gain.cancelScheduledValues(now);
+      this.masterGain.gain.setTargetAtTime(Math.max(0.28, this.volume * 0.6), now, 0.04);
+      if (this.previewFadeTimer !== null) {
+        window.clearTimeout(this.previewFadeTimer);
+      }
+      this.previewFadeTimer = window.setTimeout(() => {
+        this.previewFadeTimer = null;
+        if (!this.enabled && this.ctx && this.masterGain) {
+          this.masterGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.35);
+        }
+      }, 3300);
+    }
+
+    const root = PALETTE_ROOT_HZ[this.state.paletteId];
+    if (opts.kind === 'prime' && opts.numericValue !== undefined) {
+      const plan = buildPrimeFactorChord(
+        opts.numericValue,
+        Math.max(1, opts.gapOrDist),
+        root,
+        opts.numericValue,
+        {
+          duration: 3.1,
+          gainScale: 1.15,
+          strumSec: opts.isPrime ? 0.015 : 0.048,
+        }
+      );
+      this.triggerChord(plan.notes, plan.bassHz);
+      if (this.enabled) this.onReadout?.(plan.readout);
+      return plan.readout;
+    }
+
+    const plan = buildDistanceChord(opts.gapOrDist, root, opts.numericValue ?? 0, {
+      duration: 3.0,
+      gainScale: 1.12,
+      integerSeed: (opts.numericValue ?? 4) + 2,
+    });
+    this.triggerChord(plan.notes, plan.bassHz);
+    if (this.enabled) this.onReadout?.(plan.readout);
+    return plan.readout;
+  }
+
   public updateState(next: Partial<SynthState>): void {
     if (next.patternId && next.patternId !== this.state.patternId) {
       this.resetMotion(next.patternId);
@@ -342,14 +406,28 @@ export class AmbientSynth {
       }
     }
 
-    this.droneFilter.frequency.setTargetAtTime(target.cutoff, now, tau);
-    this.chimeFilter.frequency.setTargetAtTime(target.chimeCut, now, tau);
-    this.droneGain.gain.setTargetAtTime(target.droneLevel, now, tau);
+    const isHarmony = this.sonificationMode === 'harmony';
+    this.droneFilter.frequency.setTargetAtTime(
+      isHarmony ? Math.max(360, target.cutoff * 0.88) : target.cutoff,
+      now,
+      tau
+    );
+    this.chimeFilter.frequency.setTargetAtTime(
+      isHarmony ? Math.max(2100, target.chimeCut) : target.chimeCut,
+      now,
+      tau
+    );
+    this.droneGain.gain.setTargetAtTime(
+      isHarmony ? target.droneLevel * 0.78 : target.droneLevel,
+      now,
+      tau
+    );
 
     if (this.delayNode && this.delayFeedback) {
-      const delayTime = this.state.patternId === 'nautilus' ? 0.5 : 0.38;
+      const delayTime =
+        isHarmony ? 0.52 : this.state.patternId === 'nautilus' ? 0.5 : 0.38;
       this.delayNode.delayTime.setTargetAtTime(delayTime, now, 0.3);
-      this.delayFeedback.gain.setTargetAtTime(0.32, now, 0.3);
+      this.delayFeedback.gain.setTargetAtTime(isHarmony ? 0.42 : 0.32, now, 0.3);
     }
   }
 
@@ -368,36 +446,39 @@ export class AmbientSynth {
     }
   };
 
-  private triggerTone = (
+  private scheduleVoice = (
     freq: number,
     duration = 3.2,
     peakGain = 0.11,
     pan = 0,
-    harmonicMix = 0.25
+    harmonicMix = 0.25,
+    delaySec = 0,
+    softPad = false
   ): void => {
     if (!this.ctx || !this.chimeFilter) return;
-    const now = this.ctx.currentTime;
+    const startAt = this.ctx.currentTime + Math.max(0, delaySec);
 
     const direct = this.sonificationMode === 'direct';
     const osc = this.ctx.createOscillator();
     osc.type = direct ? 'triangle' : 'sine';
-    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.setValueAtTime(freq, startAt);
 
     const overtone = this.ctx.createOscillator();
     overtone.type = 'sine';
-    overtone.frequency.setValueAtTime(freq * (direct ? 1.5 : 2), now);
+    const overtoneRatio = softPad ? 2.002 : direct ? 1.5 : 2;
+    overtone.frequency.setValueAtTime(freq * overtoneRatio, startAt);
     const overGain = this.ctx.createGain();
     overGain.gain.value = direct ? harmonicMix * 0.65 : harmonicMix;
 
     const effDur = direct ? Math.max(0.55, duration * 0.62) : duration;
-    const attack = direct ? 0.032 : 0.11;
+    const attack = softPad ? 0.18 : direct ? 0.032 : 0.11;
     const env = this.ctx.createGain();
-    env.gain.setValueAtTime(0.0001, now);
-    env.gain.exponentialRampToValueAtTime(peakGain, now + attack);
-    env.gain.exponentialRampToValueAtTime(0.0001, now + effDur);
+    env.gain.setValueAtTime(0.0001, startAt);
+    env.gain.exponentialRampToValueAtTime(Math.max(0.0005, peakGain), startAt + attack);
+    env.gain.exponentialRampToValueAtTime(0.0001, startAt + effDur);
 
     const panner = this.ctx.createStereoPanner();
-    panner.pan.value = Math.max(-0.85, Math.min(0.85, pan));
+    panner.pan.value = Math.max(-0.88, Math.min(0.88, pan));
 
     osc.connect(env);
     overtone.connect(overGain);
@@ -405,9 +486,9 @@ export class AmbientSynth {
     env.connect(panner);
     panner.connect(this.chimeFilter);
 
-    osc.start(now);
-    overtone.start(now);
-    const stopAt = now + effDur + 0.08;
+    osc.start(startAt);
+    overtone.start(startAt);
+    const stopAt = startAt + effDur + 0.08;
     osc.stop(stopAt);
     overtone.stop(stopAt);
 
@@ -418,6 +499,40 @@ export class AmbientSynth {
       env.disconnect();
       panner.disconnect();
     };
+  };
+
+  private triggerTone = (
+    freq: number,
+    duration = 3.2,
+    peakGain = 0.11,
+    pan = 0,
+    harmonicMix = 0.25
+  ): void => {
+    this.scheduleVoice(freq, duration, peakGain, pan, harmonicMix, 0, false);
+  };
+
+  private triggerChord = (notes: ChordNoteSpec[], bassHz?: number): void => {
+    if (!this.ctx || !this.chimeFilter) return;
+    const now = this.ctx.currentTime;
+    if (bassHz && Number.isFinite(bassHz) && this.droneOscs[0]) {
+      // Smoothly let the sub-bass drone follow the chord progression root
+      this.droneOscs[0].frequency.setTargetAtTime(bassHz, now, 0.36);
+    }
+    if (notes.length > 0 && this.droneOscs[2]) {
+      const top = notes[notes.length - 1];
+      this.droneOscs[2].frequency.setTargetAtTime(top.freq * 0.5, now, 0.48);
+    }
+    for (const n of notes) {
+      this.scheduleVoice(
+        n.freq,
+        n.duration ?? 3.6,
+        n.peakGain ?? 0.06,
+        n.pan ?? 0,
+        n.harmonicMix ?? 0.16,
+        n.delaySec ?? 0,
+        true
+      );
+    }
   };
 
   private stepSequencer = (): void => {
@@ -439,12 +554,42 @@ export class AmbientSynth {
         motion: this.motion,
         tempo,
         triggerTone: this.triggerTone,
+        triggerChord: this.triggerChord,
         setDronePan: this.setDronePan,
       };
-      const result: StepResult | null =
-        this.natureMod?.stepNatureChaosTone(ctx) ??
-        this.astroMod?.stepAstroQuantumTone(ctx) ??
-        null;
+      const natResult = this.natureMod?.stepNatureChaosTone(ctx) ?? null;
+      let result: StepResult | null = natResult;
+      if (!result && this.sonificationMode === 'harmony') {
+        // Universal prime-factor & distance chord progression for astro/quantum/other models
+        const paramVals = Object.values(v).filter((x) => Number.isFinite(x));
+        const avgParam =
+          paramVals.length > 0
+            ? paramVals.reduce((acc, x) => acc + Math.abs(x), 0) / paramVals.length
+            : 1;
+        const d = Math.abs(Math.sin(stepIndex * 0.618 + avgParam * 0.17));
+        const seed = 2 + ((Math.round(avgParam * 3) + stepIndex * 5) % 48);
+        const plan =
+          stepIndex % 2 === 0
+            ? buildPrimeFactorChord(seed, [2, 4, 6, 8, 12][stepIndex % 5], root, stepIndex, {
+                duration: 3.9,
+              })
+            : buildDistanceChord(d, root, stepIndex, {
+                duration: 3.9,
+                integerSeed: seed,
+              });
+        this.triggerChord(plan.notes, plan.bassHz);
+        this.setDronePan(
+          Math.sin(stepIndex * 0.45) * 0.42,
+          -Math.sin(stepIndex * 0.45) * 0.42
+        );
+        result = {
+          nextMs: tempo(1650),
+          readout: plan.readout,
+        };
+      }
+      if (!result) {
+        result = this.astroMod?.stepAstroQuantumTone(ctx) ?? null;
+      }
       if (result) {
         nextMs = result.nextMs;
         if (result.readout !== undefined) {
@@ -474,6 +619,10 @@ export class AmbientSynth {
   public dispose(): void {
     this.enabled = false;
     this.stopSequencer();
+    if (this.previewFadeTimer !== null) {
+      window.clearTimeout(this.previewFadeTimer);
+      this.previewFadeTimer = null;
+    }
     if (typeof document !== 'undefined') {
       document.removeEventListener(
         'visibilitychange',

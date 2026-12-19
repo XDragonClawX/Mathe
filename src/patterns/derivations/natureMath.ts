@@ -146,6 +146,21 @@ export const NATURE_MATH_DERIVATIONS = {
       { sym: 'Li(x)', meaning: 'Logarithmisches Integral als präzise Näherung für π(x)' },
     ],
   },
+  fibSphere: {
+    keyEquation: 'yᵢ = 1 − 2i / (N − 1),   rᵢ = √(1 − yᵢ²),   θᵢ = i · Δθ',
+    principle: 'Flächentreue Zylinderprojektion kombiniert mit dem Goldenen Winkel',
+    steps: [
+      'Wählt man die Höhe yᵢ gleichmäßig zwischen −1 und +1, besitzt jeder schmale Breitenstreifen derselben Höhe exakt denselben Flächeninhalt auf der Einheitskugel.',
+      'Der zugehörige Kreisradius in Höhe yᵢ ist rᵢ = √(1 − yᵢ²), damit alle Punkte exakt auf x² + y² + z² = 1 liegen.',
+      'Schreitet der Azimutwinkel θᵢ mit dem Goldenen Winkel Δθ = 360° · (1 − 1/φ) ≈ 137,508° fort, entstehen keine radialen Speichen und keine Ballungen an den Polen.',
+      'Schiebt man zum Vergleich auf das Längen-/Breitengrad-Gitter um, schrumpfen die Kreisradien an Nord- und Südpol auf null – die Abstände kollabieren dort sichtbar.',
+    ],
+    symbols: [
+      { sym: 'Δθ', meaning: 'Drehwinkel zwischen zwei aufeinanderfolgenden Punkten (Goldener Winkel ≈ 137,508°)' },
+      { sym: 'yᵢ', meaning: 'Gleichmäßig verteilte Höhe auf der Einheitskugel von +1 bis −1' },
+      { sym: 'rᵢ', meaning: 'Radius des Breitenkreises in Höhe yᵢ' },
+    ],
+  },
   growth: {
     keyEquation: 'E(t) = a e^(kt)   ·   G(t) = a + 3,8kt',
     principle: 'Gleiche Startwerte und verschiedene Zuwächse',
@@ -163,6 +178,6 @@ export const NATURE_MATH_DERIVATIONS = {
     ],
   },
 } satisfies Record<
-  'fibonacci' | 'nautilus' | 'rose' | 'lsystem' | 'barnsley' | 'helix' | 'pi' | 'ulam' | 'sieve' | 'primeCount' | 'growth',
+  'fibonacci' | 'fibSphere' | 'nautilus' | 'rose' | 'lsystem' | 'barnsley' | 'helix' | 'pi' | 'ulam' | 'sieve' | 'primeCount' | 'growth',
   PatternDerivation
 >;

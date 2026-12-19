@@ -167,6 +167,128 @@ export function computeAstroQuantumDrone(
       };
     }
 
+    case 'galaxy':
+    case 'parker':
+    case 'galaxyform':
+    case 'galaxymerge': {
+      const arms = Math.max(2, Math.round(v.arms ?? v.streams ?? 4));
+      const pitch = v.pitch ?? 0.23;
+      return {
+        f0: root * 0.5,
+        f1: root,
+        f2: root * (1.25 + (arms % 4) * 0.08 + pitch * 0.25),
+        cutoff: 440 + Math.min(900, arms * 65 + pitch * 420),
+        chimeCut: 2350,
+        droneLevel: 0.22,
+      };
+    }
+
+    case 'kepler':
+    case 'hohmann':
+    case 'precession':
+    case 'lagrange':
+    case 'threebody':
+    case 'saturnrings':
+    case 'retrograde':
+    case 'eclipse':
+    case 'analemma': {
+      const ecc = Math.max(0, Math.min(0.95, v.eccentricity ?? 0.35));
+      return {
+        f0: root * 0.5,
+        f1: root,
+        f2: root * (1.333 + ecc * 0.22),
+        cutoff: 480 + ecc * 640,
+        chimeCut: 2450,
+        droneLevel: 0.2,
+      };
+    }
+
+    case 'resonance': {
+      const p = Math.max(1, Math.round(v.ratioA ?? 2));
+      const q = Math.max(2, Math.round(v.ratioB ?? 3));
+      return {
+        f0: root * 0.5,
+        f1: root,
+        f2: fitOctave(root * (q / p), root * 1.1, root * 2.2),
+        cutoff: 520 + Math.min(720, (p + q) * 55),
+        chimeCut: 2650,
+        droneLevel: 0.2,
+      };
+    }
+
+    case 'kerr':
+    case 'accretion':
+    case 'gravwaves':
+    case 'bhmerger':
+    case 'timedilation':
+    case 'geodesics':
+    case 'spacetime':
+    case 'roche': {
+      const spin = Math.max(0, Math.min(1, v.spin ?? 0.65));
+      return {
+        f0: root * 0.375,
+        f1: root * 0.75,
+        f2: root * (1.189 + spin * 0.14),
+        cutoff: 320 + spin * 460,
+        chimeCut: 1950,
+        droneLevel: 0.25,
+      };
+    }
+
+    case 'inflation':
+    case 'expansion':
+    case 'friedmann':
+    case 'darkmatter':
+    case 'plummer':
+    case 'cosmicfractal':
+    case 'cmb': {
+      const l = Math.max(1, Math.round(v.degreeL ?? 4));
+      return {
+        f0: root * 0.5,
+        f1: root * 0.998,
+        f2: root * (1.498 + Math.min(0.2, l * 0.015)),
+        cutoff: 360 + Math.min(700, l * 65),
+        chimeCut: 2050,
+        droneLevel: 0.24,
+      };
+    }
+
+    case 'pulsation':
+    case 'lightcurve':
+    case 'pulsar':
+    case 'supernova':
+    case 'planck':
+    case 'hrd': {
+      const har = Math.max(1, Math.round(v.harmonics ?? v.spin ?? 3));
+      return {
+        f0: root * 0.5,
+        f1: root,
+        f2: root * (1.498 + Math.min(0.25, (har - 1) * 0.06)),
+        cutoff: 500 + Math.min(900, har * 110),
+        chimeCut: 2600,
+        droneLevel: 0.19,
+      };
+    }
+
+    case 'nbody':
+    case 'voronoi':
+    case 'montecarlo':
+    case 'gaussian':
+    case 'vectorfield':
+    case 'alfven':
+    case 'kelvinhelmholtz':
+    case 'cme': {
+      const spread = Math.max(0.2, Math.min(2.5, v.sigma ?? v.opacity ?? 0.9));
+      return {
+        f0: root * 0.5,
+        f1: root,
+        f2: root * (1.25 + spread * 0.12),
+        cutoff: 430 + spread * 280,
+        chimeCut: 2300,
+        droneLevel: 0.2,
+      };
+    }
+
     default:
       return null;
   }

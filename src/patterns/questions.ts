@@ -3,6 +3,7 @@ import type { PatternId } from './schema';
 /** Dieselbe Leitfrage begleitet das Modell von der Suche bis zur Erklärung. */
 export const MODEL_QUESTIONS = {
   fibonacci: 'Warum bilden Sonnenblumenkerne Spiralen?',
+  fibSphere: 'Wie verteilt man Punkte möglichst gleichmäßig auf einer Kugel?',
   nautilus: 'Wie wächst ein Schneckenhaus, ohne seine Form zu verlieren?',
   rose: 'Wie bestimmt ein Winkel die Zahl der Blütenblätter?',
   lsystem: 'Wie wird aus einer einzigen Regel ein ganzer Baum?',

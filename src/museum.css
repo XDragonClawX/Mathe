@@ -79,10 +79,10 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
   background-color: rgb(255 255 255 / 7%);
   color: white;
 }
-.museum-links button:first-child, .museum-header button[aria-expanded=true] {
+#phi-model-switcher, .museum-header button[aria-expanded=true] {
   background-color: rgb(255 255 255 / 7%);
 }
-.museum-links button:first-child svg, .museum-header button[aria-expanded=true], .museum-tools button:last-child {color:var(--accent)}
+#phi-model-switcher svg, .museum-header button[aria-expanded=true], .museum-tools button:last-child {color:var(--accent)}
 .museum-tools button:last-child {
   border: 1px solid color-mix(in srgb, var(--panel-glow) 35%, transparent);
   margin-left:6px;
@@ -336,8 +336,8 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
   .museum-brand svg {width:29px;height:29px}
   .museum-header button {height:44px;min-width:44px;padding:0 8px;font-size:13px;gap:6px}
   .museum-tools {gap:0}
-  .museum-tools span,.museum-tools kbd,.museum-header .museum-links button:not(:first-child),
-  .museum-links button:first-child svg:first-child {display:none}
+  .museum-tools span,.museum-tools kbd,.museum-header .museum-links button:not(#phi-model-switcher):not(#phi-learn):not(#phi-map),
+  #phi-model-switcher svg:first-child {display:none}
   .museum-tools button:last-child {border:none;margin:0}
   .exhibit-heading {top:76px;width:calc(100% - 24px);left:50%}
   .exhibit-title {gap:10px;margin:1px 0}
@@ -388,7 +388,7 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
   #phi-share-menu,#phi-view-menu {padding-bottom:var(--floor)}
   .museum-tools button:last-child {display:none}
   .exhibit-question {text-decoration:underline;text-underline-offset:4px;text-decoration-color:#ffffff55}
-  .museum-links button:first-child {height:40px;padding:0 10px}
+  #phi-model-switcher {height:40px;padding:0 10px}
   .journey-overlay aside {padding:8px 12px}
   .journey-overlay [role=tablist] {gap:5px}
   .journey-overlay button:not([role=tab]) {padding-inline:6px}
@@ -451,15 +451,17 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
 .atlas-dialog::backdrop {background:#04060beb}
 .atlas-message {padding:24px}
 .atlas-message button {color:var(--accent);cursor:pointer}
+#phi-learn svg {color:var(--accent)}
 #phi-map svg {color:var(--accent)}
-@media(max-width:1110px) {
-  #phi-map span {display:none}
+@media(max-width:1180px) {
+  #phi-map span,#phi-learn span {display:none}
 }
-@media(min-width:900px) and (max-width:997px) {
+@media(min-width:900px) and (max-width:1040px) {
   .museum-tools button:not(:last-child) span {display:none}
 }
 @media(max-width:899px) {
-  .museum-header .museum-links #phi-map {display:flex}
+  .museum-header .museum-links #phi-map,
+  .museum-header .museum-links #phi-learn {display:flex}
 }
 @media(max-width:820px),(max-height:550px) {
   .atlas-dialog {width:100%;height:100dvh;border:none;border-radius:0}
@@ -470,7 +472,7 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
 }
 @media(max-width:335px) {
   .museum-brand {font-size:15px}
-  .museum-links button:first-child {padding-inline:6px}
+  #phi-model-switcher {padding-inline:6px}
 }
 @media(max-width:389px) {
   .journey-overlay [role=tablist]:has(>:nth-child(8)) {gap:3px}

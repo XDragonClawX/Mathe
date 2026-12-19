@@ -98,7 +98,7 @@ export default function ExperimentPanel({ id, values, formula, seen, onApply, on
       <header>
         <FlaskConical size={18} aria-hidden="true" />
         <h2 id="lab-heading" ref={heading} tabIndex={-1}>Experiment</h2>
-        <span title="In dieser Sitzung entdeckt">{seen.size} / {PATTERNS.length}</span>
+        <span title="Gelöste Experimente">{seen.size} / {PATTERNS.length}</span>
         <button type="button" onClick={onClose} aria-label="Experiment schließen" title="Mit aktuellen Werten weiter"><X size={18}/></button>
       </header>
       <div className="lab-body" ref={body}>

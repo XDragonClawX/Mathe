@@ -20,6 +20,7 @@ export const numberText = (n: number) => Number(n.toFixed(3)).toString().replace
 export function readings(id: PatternId, v: Record<string, number>): Record<string, number> | undefined {
   switch (id) {
     case 'fibonacci': return { 'Winkel nach 8 Schritten (°)': v.angle * 8, Umdrehungen: v.angle * 8 / 360 };
+    case 'fibSphere': return { 'Punktzahl N': v.count, 'Polargitter (%)': Math.round((v.morph ?? 0) * 100) };
     case 'nautilus': return { 'Radiusfaktor pro Runde': Math.exp(v.growth * 2 * Math.PI) };
     case 'rose': return { 'Winkel pro Blatt (°)': 360 / v.petals };
     case 'helix': return { 'Höhe pro Windung (%)': 100 / v.turns };
@@ -65,6 +66,7 @@ export function observation(id: PatternId, values: Record<string, number>): stri
   if (!reading) return;
   const [a, b] = Object.values(reading).map(numberText);
   if (id === 'fibonacci') return `8 Schritte · ${a}° · ${b} Umdrehungen`;
+  if (id === 'fibSphere') return `N = ${a} Punkte · ${b}% Polargitter`;
   if (id === 'kepler') return `Sternabstand · ${a} bis ${b}`;
   if (id === 'euler2d') return `Start · (${a} | ${b})`;
   if (id === 'precession') return `Drehung pro Periode · ${a}°`;

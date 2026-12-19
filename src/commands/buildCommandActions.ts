@@ -34,6 +34,7 @@ export interface CommandHandlers {
   handleToggleCallouts: () => void;
   toggleValues: () => void;
   toggleModelMenu: () => void;
+  openLearn: () => void;
   showShortcuts: () => void;
 }
 
@@ -170,6 +171,14 @@ export function buildCommandActions(
       shortcut: 'H',
       keywords: 'werte regler parameter schieberegler',
       run: a.toggleValues,
+    },
+    {
+      id: 'open-learn',
+      label: 'Lerneinstieg öffnen',
+      detail: 'Anwendung, Relevanz und Lernpfade entdecken',
+      shortcut: 'E',
+      keywords: 'einstieg lernen alltag anwendung relevanz pfad start',
+      run: a.openLearn,
     },
     {
       id: 'toggle-models',

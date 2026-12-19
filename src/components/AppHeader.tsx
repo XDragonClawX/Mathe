@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  BookMarked,
   BookOpen,
   ArrowUpRight,
   RotateCcw,
@@ -51,6 +52,7 @@ interface AppHeaderProps {
   onSelectPattern: (id: PatternId) => void;
   onOpenSection: (tab: LibrarySection) => void;
   onOpenMap: () => void;
+  onOpenLearn: () => void;
   onToggleMenu: (id: HeaderMenuId) => void;
   onOpenSearch?: () => void;
 }
@@ -71,6 +73,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   onSelectPattern,
   onOpenSection,
   onOpenMap,
+  onOpenLearn,
   onToggleMenu,
   onOpenSearch,
 }) => {
@@ -125,6 +128,10 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           <span>PhiRaum</span>
         </div>
         <nav className="museum-links" aria-label="Entdecken">
+          <button type="button" id="phi-learn" aria-label="Lernkonzept öffnen" aria-haspopup="dialog"
+            onClick={onOpenLearn} title="Lernkonzept: Pfade, Wissens-Check, Begriffe & Notizen (E)">
+            <BookMarked size={17} aria-hidden="true" /><span>Einstieg</span>
+          </button>
           {LIBRARY_SECTIONS.map(({ id, label, icon: Icon }) => (
             <button type="button" key={id}
               id={id === 'models' ? 'phi-model-switcher' : 'phi-nav-' + id}

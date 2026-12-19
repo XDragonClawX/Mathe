@@ -14,9 +14,15 @@ export interface RelatedPattern {
 
 export const RELATED_PATTERNS: Record<PatternId, RelatedPattern[]> = {
   fibonacci: [
+    { id: 'fibSphere', reason: 'Derselbe Goldene Winkel auf einer 3D-Kugel' },
     { id: 'nautilus', reason: 'Spiralen beim Wachstum von Pflanzen und Schalen' },
     { id: 'quasicrystal', reason: 'Goldener Schnitt in fünfzähliger Symmetrie' },
     { id: 'galaxy', reason: 'Spiralmuster in Kernreihen und Galaxienarmen' },
+  ],
+  fibSphere: [
+    { id: 'fibonacci', reason: 'Phyllotaxis in der flachen Ebene' },
+    { id: 'buckyball', reason: 'Fünf- und sechseckige Kugelnetze' },
+    { id: 'voronoi', reason: 'Gleichmäßige Zellen und Nachbarschaften' },
   ],
   nautilus: [
     { id: 'fibonacci', reason: 'Spiralen beim Wachstum von Pflanzen und Schalen' },

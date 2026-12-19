@@ -30,6 +30,7 @@ interface UseAppShortcutsOptions {
   showShortcuts: () => void;
   toggleCommandPalette: () => void;
   toggleModelMenu: () => void;
+  openLearn: () => void;
   toggleValues: () => void;
   closeMenus: () => void;
   undoValues: () => void;
@@ -64,6 +65,7 @@ export function useAppShortcuts(opts: UseAppShortcutsOptions): void {
     showShortcuts,
     toggleCommandPalette,
     toggleModelMenu,
+    openLearn,
     toggleValues,
     closeMenus,
     undoValues,
@@ -120,6 +122,7 @@ export function useAppShortcuts(opts: UseAppShortcutsOptions): void {
         showShortcuts();
       } else {
         const actions: Record<string, () => void> = {
+          e: openLearn,
           l: toggleModelMenu,
           h: toggleValues,
           c: handleToggleCallouts,
@@ -182,6 +185,7 @@ export function useAppShortcuts(opts: UseAppShortcutsOptions): void {
     showShortcuts,
     toggleCommandPalette,
     toggleModelMenu,
+    openLearn,
     toggleValues,
     closeMenus,
     undoValues,

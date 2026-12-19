@@ -2,8 +2,17 @@ import * as THREE from 'three';
 import { PaletteConfig } from '../patterns/types';
 import type { ActivePatternObject } from './patternBuilders';
 import { disposeObjectTree } from './builderShared';
+import {
+  buildTwinFlags,
+  listTwinPairs,
+  primeFactorHex,
+  readPrimeFilter,
+  TWIN_GOLD_HEX,
+} from '../patterns/primeFilter';
+import { buildPrimePickItem } from './pickInspector';
 export { buildSieve } from './sieveBuilder';
 export { buildPrimeCount } from './primeCountBuilder';
+export { buildFibSphere } from './fibSphereBuilder';
 
 // Local scratch helpers (avoids circular imports with patternBuilders.ts)
 const _dummy = new THREE.Object3D();
@@ -523,7 +532,7 @@ export function buildUlam(
   initialPalette: PaletteConfig
 ): ActivePatternObject {
   const group = new THREE.Group();
-  const MAX_PRIMES = 600;
+  const MAX_INSTANCES = 1400;
   const pillarGeo = new THREE.BoxGeometry(1, 1, 1);
   pillarGeo.translate(0, 0.5, 0);
 
@@ -534,7 +543,7 @@ export function buildUlam(
     emissive: new THREE.Color(initialPalette.mid),
     emissiveIntensity: 0.28,
   });
-  const pillars = new THREE.InstancedMesh(pillarGeo, pillarMat, MAX_PRIMES);
+  const pillars = new THREE.InstancedMesh(pillarGeo, pillarMat, MAX_INSTANCES);
   pillars.frustumCulled = false;
   group.add(pillars);
 
@@ -545,22 +554,49 @@ export function buildUlam(
   });
   let spiralLine: THREE.Line | null = null;
 
-  interface PrimeMeta {
+  const twinMat = new THREE.LineBasicMaterial({
+    color: new THREE.Color(TWIN_GOLD_HEX),
+    transparent: true,
+    opacity: 0.9,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  let twinLines: THREE.LineSegments | null = null;
+
+  interface CellMeta {
+    n: number;
     x: number;
     z: number;
     dist: number;
     normVal: number;
+    highlight: number; // 0 = dimmed, 1 = normal/match, 2 = featured (p itself or twin)
   }
-  let primeData: PrimeMeta[] = [];
+  let primeData: CellMeta[] = [];
   let cellSize = 0.2;
+  const dimCol = new THREE.Color('#192030');
+  const goldCol = new THREE.Color(TWIN_GOLD_HEX);
+  const whiteCol = new THREE.Color('#ffffff');
+
+  pillars.userData.resolvePick = (instanceId: number | undefined, worldPt: THREE.Vector3) => {
+    if (instanceId === undefined) return null;
+    const item = primeData[instanceId];
+    if (!item) return null;
+    return buildPrimePickItem('ulam', item.n, [worldPt.x, worldPt.y, worldPt.z], {
+      spiralDist: item.dist,
+    });
+  };
 
   function rebuild(values: Record<string, number>, palette: PaletteConfig) {
     const size = Math.max(15, Math.min(51, Math.round(values.size ?? 35)));
     const total = size * size;
     cellSize = 6.2 / size;
     primeData = [];
+    const { mode: filterMode, factor: filterFactor } = readPrimeFilter(values);
+    const twinFlags = filterMode === 2 ? buildTwinFlags(total) : null;
+    const factorCol = new THREE.Color(primeFactorHex(filterFactor));
 
     const linePts: number[] = [];
+    const cellCoords = new Map<number, [number, number]>();
     let x = 0;
     let z = 0;
     let dx = 1;
@@ -574,12 +610,27 @@ export function buildUlam(
       const wz = z * cellSize;
       linePts.push(wx, -0.02, wz);
 
-      if (isPrime(n) && primeData.length < MAX_PRIMES) {
+      if (filterMode === 1) {
+        if (n % filterFactor === 0 && primeData.length < MAX_INSTANCES) {
+          primeData.push({
+            n,
+            x: wx,
+            z: wz,
+            dist: Math.hypot(wx, wz),
+            normVal: n / total,
+            highlight: n === filterFactor ? 2 : 1,
+          });
+        }
+      } else if (isPrime(n) && primeData.length < MAX_INSTANCES) {
+        const isTwin = twinFlags?.[n] === 1;
+        if (isTwin) cellCoords.set(n, [wx, wz]);
         primeData.push({
+          n,
           x: wx,
           z: wz,
           dist: Math.hypot(wx, wz),
           normVal: n / total,
+          highlight: filterMode === 2 ? (isTwin ? 2 : 0) : 1,
         });
       }
 
@@ -605,13 +656,48 @@ export function buildUlam(
     spiralLine = new THREE.Line(geo, spiralLineMat);
     group.add(spiralLine);
 
+    if (twinLines) {
+      twinLines.geometry.dispose();
+      group.remove(twinLines);
+      twinLines = null;
+    }
+    if (filterMode === 2) {
+      const twinPts: number[] = [];
+      for (const [a, b] of listTwinPairs(total)) {
+        const pa = cellCoords.get(a);
+        const pb = cellCoords.get(b);
+        if (!pa || !pb) continue;
+        twinPts.push(pa[0], 0.95 * (values.height ?? 1.15), pa[1]);
+        twinPts.push(pb[0], 0.95 * (values.height ?? 1.15), pb[1]);
+      }
+      if (twinPts.length > 0) {
+        const tGeo = new THREE.BufferGeometry();
+        tGeo.setAttribute('position', new THREE.Float32BufferAttribute(twinPts, 3));
+        twinLines = new THREE.LineSegments(tGeo, twinMat);
+        twinLines.renderOrder = 6;
+        group.add(twinLines);
+      }
+    }
+
     pillars.count = primeData.length;
     for (let i = 0; i < primeData.length; i++) {
-      sampleGrad(1 - primeData[i].normVal * 0.85, palette, _colOut);
+      const item = primeData[i];
+      if (filterMode === 1) {
+        _colOut.copy(factorCol);
+        if (item.highlight === 2) _colOut.lerp(whiteCol, 0.55);
+        else _colOut.lerp(dimCol, item.normVal * 0.25);
+      } else if (filterMode === 2) {
+        if (item.highlight === 2) _colOut.copy(goldCol).lerp(whiteCol, 0.16);
+        else _colOut.copy(dimCol);
+      } else {
+        sampleGrad(1 - item.normVal * 0.85, palette, _colOut);
+      }
       pillars.setColorAt(i, _colOut);
     }
     if (pillars.instanceColor) pillars.instanceColor.needsUpdate = true;
-    pillarMat.emissive.set(palette.mid);
+    pillarMat.emissive.set(
+      filterMode === 1 ? factorCol : filterMode === 2 ? '#594210' : palette.mid
+    );
     spiralLineMat.color.set(palette.wire);
   }
 
@@ -624,10 +710,15 @@ export function buildUlam(
     for (let i = 0; i < primeData.length; i++) {
       const p = primeData[i];
       const wave = 0.5 + 0.5 * Math.sin(p.dist * 1.4 - t * 1.8 * speed);
-      const h = (0.28 + (1 - p.normVal * 0.45) * 0.9 + wave * 0.65) * heightScale;
+      let h = (0.28 + (1 - p.normVal * 0.45) * 0.9 + wave * 0.65) * heightScale;
+      if (p.highlight === 0) {
+        h *= 0.22;
+      } else if (p.highlight === 2) {
+        h = Math.max(h, 1.15 * heightScale) + 0.28 * heightScale;
+      }
       _dummy.position.set(p.x, 0, p.z);
       _dummy.rotation.set(0, p.dist * twist * 0.35, 0);
-      _dummy.scale.set(w, h, w);
+      _dummy.scale.set(p.highlight === 0 ? w * 0.65 : w, h, p.highlight === 0 ? w * 0.65 : w);
       _dummy.updateMatrix();
       pillars.setMatrixAt(i, _dummy.matrix);
     }

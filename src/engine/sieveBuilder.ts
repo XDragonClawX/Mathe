@@ -5,25 +5,21 @@ import {
   disposeObjectTree,
   DragUpdateResult,
 } from './builderShared';
+import {
+  buildTwinFlags,
+  listTwinPairs,
+  primeFactorHex,
+  readPrimeFilter,
+  TWIN_GOLD_HEX,
+} from '../patterns/primeFilter';
+import { buildPrimePickItem } from './pickInspector';
 
 const MAX_N = 400;
 const ATLAS_COLS = 20;
 const CELL_PX = 64;
 
-const FACTOR_COLORS: Array<[number, THREE.Color]> = [
-  [2, new THREE.Color('#5a92ff')],
-  [3, new THREE.Color('#ff6b7a')],
-  [5, new THREE.Color('#ffb54a')],
-  [7, new THREE.Color('#42e3b0')],
-  [11, new THREE.Color('#c084fc')],
-  [13, new THREE.Color('#5de0f5')],
-];
-
 function factorColor(p: number): THREE.Color {
-  for (const [key, col] of FACTOR_COLORS) {
-    if (p === key) return col;
-  }
-  return FACTOR_COLORS[FACTOR_COLORS.length - 1][1];
+  return new THREE.Color(primeFactorHex(p));
 }
 
 function createNumberAtlas(): THREE.CanvasTexture {
@@ -283,6 +279,24 @@ export function buildSieve(
   arcLine.renderOrder = 6;
   group.add(arcLine);
 
+  // Golden twin-prime bridge segments connecting adjacent (p, p+2)
+  const MAX_TWIN_VERTS = 900;
+  const twinPos = new Float32Array(MAX_TWIN_VERTS * 3);
+  const twinGeo = new THREE.BufferGeometry();
+  twinGeo.setAttribute('position', new THREE.BufferAttribute(twinPos, 3));
+  twinGeo.setDrawRange(0, 0);
+  const twinMat = new THREE.LineBasicMaterial({
+    color: TWIN_GOLD_HEX,
+    transparent: true,
+    opacity: 0.92,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const twinLines = new THREE.LineSegments(twinGeo, twinMat);
+  twinLines.frustumCulled = false;
+  twinLines.renderOrder = 6;
+  group.add(twinLines);
+
   // Floating status readout banner
   const banner = makeBannerSprite();
   banner.sprite.position.set(0, 0.9, 4.35);
@@ -299,6 +313,15 @@ export function buildSieve(
   let table = buildSieveTable(100);
   let waveTime = 0;
   let lastActiveHandlePos: [number, number, number] = [0, 0.6, 0];
+
+  tiles.userData.resolvePick = (instanceId: number | undefined, worldPt: THREE.Vector3) => {
+    if (instanceId === undefined) return null;
+    const n = instanceId + 1;
+    if (n < 1 || n > lastLimit) return null;
+    return buildPrimePickItem('sieve', n, [worldPt.x, worldPt.y, worldPt.z], {
+      limit: lastLimit,
+    });
+  };
 
   const dummy = new THREE.Object3D();
   const labelDummy = new THREE.Object3D();
@@ -346,6 +369,10 @@ export function buildSieve(
     const layoutMorph = Math.max(0, Math.min(1, curValues.layout ?? 0));
     const speed = Math.max(0, curValues.speed ?? 0.85);
     const userStep = Math.round(curValues.primeStep ?? 0);
+    const { mode: filterMode, factor: filterFactor } = readPrimeFilter(curValues);
+    const twinFlags = filterMode === 2 ? buildTwinFlags(limit) : null;
+    const filterCol = factorColor(filterFactor);
+    const goldCol = new THREE.Color(TWIN_GOLD_HEX);
     const root = Math.floor(Math.sqrt(limit));
     const primes = table.primesUpToRoot;
 
@@ -361,7 +388,21 @@ export function buildSieve(
     let bannerText = '';
     let bannerHex = curPalette.core;
 
-    if (userStep === 0) {
+    if (filterMode === 1) {
+      activeP = filterFactor;
+      completedCap = 0;
+      waveProg = 1;
+      bannerHex = primeFactorHex(filterFactor);
+      bannerText = `Filter: p = ${filterFactor} · ${Math.floor(limit / filterFactor)} Vielfache bis ${limit}`;
+    } else if (filterMode === 2) {
+      activeP = 0;
+      completedCap = root;
+      waveProg = 1;
+      finished = true;
+      bannerHex = TWIN_GOLD_HEX;
+      const pairCount = listTwinPairs(limit).length;
+      bannerText = `Filter: Zwillinge bis ${limit} · ${pairCount} Paare (p, p + 2)`;
+    } else if (userStep === 0) {
       const perPrimeDur = 2.35;
       const holdDur = 3.2;
       const cycleDur = primes.length * perPrimeDur + holdDur;
@@ -432,6 +473,7 @@ export function buildSieve(
     const damp = 1 - Math.exp(-Math.min(0.08, dt) * 10);
     const pulse = 0.5 + 0.5 * Math.sin((performance.now() / 1000) * 4.2);
     const breathe = 0.5 + 0.5 * Math.sin((performance.now() / 1000) * 2.1);
+    const tileCenters = new Map<number, [number, number, number]>();
 
     let arcCount = 0;
     let lastArcX = 0;
@@ -492,7 +534,49 @@ export function buildSieve(
       let inkG = 0.94;
       let inkB = 0.98;
 
-      if (n === 1) {
+      if (filterMode === 1) {
+        if (n === filterFactor) {
+          targetH = 0.86 + 0.08 * pulse;
+          tmpColor.copy(filterCol).lerp(white, 0.3);
+          inkR = 0.04;
+          inkG = 0.06;
+          inkB = 0.1;
+          inkAlpha = 1;
+          activeRing.visible = true;
+          activeRing.position.set(wx, targetH + 0.04, wz);
+          activeRing.scale.setScalar(cell * (0.95 + 0.1 * pulse));
+          ringMat.color.copy(filterCol);
+          lastActiveHandlePos = [wx, targetH + 0.12, wz];
+          ringPlaced = true;
+          connectArc(wx, targetH + 0.08, wz);
+        } else if (n % filterFactor === 0) {
+          const isPrimeSq = n === filterFactor * filterFactor;
+          targetH = isPrimeSq ? 0.64 : 0.48;
+          tmpColor.copy(filterCol).lerp(white, isPrimeSq ? 0.2 : 0.04);
+          inkR = 0.04;
+          inkG = 0.06;
+          inkB = 0.1;
+          inkAlpha = 1;
+          connectArc(wx, targetH + 0.06, wz);
+        } else {
+          targetH = 0.07;
+          tmpColor.copy(darkBase).multiplyScalar(0.65);
+          inkAlpha = 0.16;
+        }
+      } else if (filterMode === 2) {
+        if (twinFlags?.[n] === 1) {
+          targetH = 0.72 + 0.06 * pulse;
+          tmpColor.copy(goldCol).lerp(white, 0.16 + 0.1 * pulse);
+          inkR = 0.05;
+          inkG = 0.06;
+          inkB = 0.08;
+          inkAlpha = 1;
+        } else {
+          targetH = 0.07;
+          tmpColor.copy(darkBase).multiplyScalar(0.65);
+          inkAlpha = 0.16;
+        }
+      } else if (n === 1) {
         targetH = 0.1;
         tmpColor.copy(oneColor);
         inkAlpha = 0.35;
@@ -563,6 +647,10 @@ export function buildSieve(
       const tiltLift = -wz * 0.04;
       const curH = tileHeights[n] + (targetH - tileHeights[n]) * damp;
       tileHeights[n] = curH;
+      const topY = -0.28 + tiltLift + Math.max(0.06, curH + 0.28);
+      if (filterMode === 2 && twinFlags?.[n] === 1) {
+        tileCenters.set(n, [wx, topY + 0.06, wz]);
+      }
 
       dummy.position.set(wx, -0.28 + tiltLift, wz);
       dummy.rotation.set(0, 0, 0);
@@ -571,7 +659,7 @@ export function buildSieve(
       tiles.setMatrixAt(idx, dummy.matrix);
       tiles.setColorAt(idx, tmpColor);
 
-      labelDummy.position.set(wx, -0.28 + tiltLift + Math.max(0.06, curH + 0.28) + 0.008, wz);
+      labelDummy.position.set(wx, topY + 0.008, wz);
       labelDummy.rotation.set(0, 0, 0);
       labelDummy.scale.set(tileW * 0.82, 1, tileW * 0.82);
       labelDummy.updateMatrix();
@@ -594,6 +682,31 @@ export function buildSieve(
       arcMat.color.copy(activeFactorCol);
       arcGeo.attributes.position.needsUpdate = true;
       arcGeo.setDrawRange(0, arcCount);
+    }
+
+    twinLines.visible = filterMode === 2;
+    if (filterMode === 2) {
+      let tv = 0;
+      for (const [a, b] of listTwinPairs(limit)) {
+        const pa = tileCenters.get(a);
+        const pb = tileCenters.get(b);
+        if (!pa || !pb) continue;
+        const segs = 6;
+        for (let s = 0; s < segs && tv + 2 <= MAX_TWIN_VERTS; s++) {
+          const t1 = s / segs;
+          const t2 = (s + 1) / segs;
+          twinPos[tv * 3] = pa[0] + (pb[0] - pa[0]) * t1;
+          twinPos[tv * 3 + 1] = pa[1] + (pb[1] - pa[1]) * t1 + Math.sin(t1 * Math.PI) * 0.42;
+          twinPos[tv * 3 + 2] = pa[2] + (pb[2] - pa[2]) * t1;
+          tv++;
+          twinPos[tv * 3] = pa[0] + (pb[0] - pa[0]) * t2;
+          twinPos[tv * 3 + 1] = pa[1] + (pb[1] - pa[1]) * t2 + Math.sin(t2 * Math.PI) * 0.42;
+          twinPos[tv * 3 + 2] = pa[2] + (pb[2] - pa[2]) * t2;
+          tv++;
+        }
+      }
+      twinGeo.attributes.position.needsUpdate = true;
+      twinGeo.setDrawRange(0, tv);
     }
 
     banner.setText(bannerText, bannerHex);

@@ -29,6 +29,10 @@ import { MicControls } from './components/MicControls';
 import { ModelSidebar } from './components/ModelSidebar';
 import type { PiHistoryPoint } from './components/PiConvergenceChart';
 import { Presentation } from './components/Presentation';
+import { PointInspector } from './components/PointInspector';
+import { hasTopicLiveChart } from './components/TopicLiveChart';
+import type { PickedItem } from './engine/pickInspector';
+import type { FactorOverlayMode } from './engine/factor3DOverlay';
 import { ImageOptions, ShareMenu } from './components/ShareMenu';
 import { ShortcutHelp } from './components/ShortcutHelp';
 import {
@@ -92,6 +96,21 @@ const PiConvergenceChart = lazy(() =>
     default: m.PiConvergenceChart,
   }))
 );
+const PrimeAnalyticsChart = lazy(() =>
+  import('./components/PrimeAnalyticsChart').then((m) => ({
+    default: m.PrimeAnalyticsChart,
+  }))
+);
+const FibSphereChart = lazy(() =>
+  import('./components/FibSphereChart').then((m) => ({
+    default: m.FibSphereChart,
+  }))
+);
+const TopicLiveChart = lazy(() =>
+  import('./components/TopicLiveChart').then((m) => ({
+    default: m.TopicLiveChart,
+  }))
+);
 import {
   AllPatternValues,
   createDefaultValues,
@@ -127,8 +146,24 @@ import {
   SharedView,
 } from './utils/shareLink';
 
+import { LEARNING_QUIZ_IDS } from './patterns/learningEntry';
+import {
+  clearLearningStorage,
+  loadDiscoveries,
+  loadExploredModels,
+  loadLearningNotes,
+  loadSolvedQuiz,
+  saveDiscoveries,
+  saveExploredModels,
+  saveLearningNotes,
+  saveSolvedQuiz,
+  type LearningNotes,
+} from './utils/learningProgress';
+
 const DEFAULT_PATTERN: PatternId = 'fibonacci';
+
 const KnowledgeMap = lazy(() => import('./components/KnowledgeMap'));
+const LearningEntry = lazy(() => import('./components/LearningEntry'));
 const Walkthrough = lazy(() => import('./components/Walkthrough'));
 const ExperimentPanel = lazy(() => import('./components/ExperimentPanel'));
 const InfoDrawer = lazy(() => import('./components/InfoDrawer').then(m => ({ default: m.InfoDrawer })));
@@ -235,10 +270,69 @@ export default function App() {
   const [labOpen, setLabOpen] = useState(false);
   const seriesBook = useRef<SeriesBook>({});
   const [readingTab, setReadingTab] = useState<KnowledgeTab>('intro');
-  const [discoveries, setDiscoveries] = useState<ReadonlySet<PatternId>>(() => new Set());
+  const [discoveries, setDiscoveries] = useState<ReadonlySet<PatternId>>(() =>
+    loadDiscoveries()
+  );
   const markDiscovered = useCallback((id: PatternId) => {
-    setDiscoveries(prev => prev.has(id) ? prev : new Set([...prev, id]));
+    setDiscoveries((prev) => {
+      if (prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.add(id);
+      saveDiscoveries(next);
+      return next;
+    });
   }, []);
+  const [quizSolved, setQuizSolved] = useState<ReadonlySet<string>>(() =>
+    loadSolvedQuiz(LEARNING_QUIZ_IDS)
+  );
+  const markQuizSolved = useCallback((questionId: string) => {
+    setQuizSolved((prev) => {
+      if (prev.has(questionId)) return prev;
+      const next = new Set(prev);
+      next.add(questionId);
+      saveSolvedQuiz(next);
+      return next;
+    });
+  }, []);
+  const [learningNotes, setLearningNotes] = useState<LearningNotes>(() =>
+    loadLearningNotes()
+  );
+  const saveNote = useCallback((id: PatternId, text: string) => {
+    setLearningNotes((prev) => {
+      const next: LearningNotes = { ...prev };
+      if (text.trim().length > 0) {
+        next[id] = text;
+      } else {
+        delete next[id];
+      }
+      saveLearningNotes(next);
+      return next;
+    });
+  }, []);
+  const [explored, setExplored] = useState<ReadonlySet<PatternId>>(() =>
+    loadExploredModels(initialView.patternId)
+  );
+  const markExplored = useCallback((id: PatternId) => {
+    setExplored((prev) => {
+      if (prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.add(id);
+      saveExploredModels(next);
+      return next;
+    });
+  }, []);
+  const resetLearningProgress = useCallback(() => {
+    clearLearningStorage();
+    const initial = new Set<PatternId>([patternIdRef.current]);
+    saveExploredModels(initial);
+    setExplored(initial);
+    setDiscoveries(new Set());
+    setQuizSolved(new Set());
+    setLearningNotes({});
+  }, []);
+  useEffect(() => {
+    markExplored(patternId);
+  }, [patternId, markExplored]);
   const valuesOpen = desktop ? desktopValues : compactValues;
   const [section, setSection] = useState<LibrarySection>('models');
   const [showChart, setShowChart] = useState(false);
@@ -266,9 +360,11 @@ export default function App() {
   const [showTangent, setShowTangent] = useState<boolean>(false);
   const [showIntegral, setShowIntegral] = useState<boolean>(false);
   const [mapOpen, setMapOpen] = useState(false);
+  const [learnOpen, setLearnOpen] = useState(false);
   const [walk, setWalk] = useState<WalkId | null>(null);
   const walkOrigin = useRef<HTMLElement | null>(null);
   const mapDialog = useRef<HTMLDialogElement>(null);
+  const learnDialog = useRef<HTMLDialogElement>(null);
   const [layerError, setLayerError] = useState('');
   // Keep manually pinned hints after hiding them, but load nothing before the first use.
   const [calloutState, setCalloutsVisible] = useState<boolean | undefined>(undefined);
@@ -361,6 +457,11 @@ export default function App() {
   const [soundReadout, setSoundReadout] = useState<string>('');
   const [sonificationMode, setSonificationMode] =
     useState<SonificationMode>('ambient');
+  const [pickedItem, setPickedItem] = useState<PickedItem | null>(null);
+  const [pickSoundReadout, setPickSoundReadout] = useState<string>('');
+  const [show3DFactorChart, setShow3DFactorChart] = useState<boolean>(false);
+  const [factorChartMode, setFactorChartMode] =
+    useState<FactorOverlayMode>('factors');
   const [bloomProgress, setBloomProgress] = useState<number>(1);
   const [bloomLoop, setBloomLoop] = useState<boolean>(false);
   const [bloomSpeed, setBloomSpeed] = useState<number>(1.0);
@@ -490,6 +591,26 @@ export default function App() {
             onDragStateChange: (state) => {
               setDragHud(state);
             },
+            onPickItem: (item) => {
+              setPickedItem(item);
+              setPickSoundReadout('');
+            },
+            onPickFactorBar: (hit) => {
+              void synthRef.current
+                ?.previewPickSound({
+                  kind: 'prime',
+                  numericValue: hit.barValue,
+                  gapOrDist: hit.isPrime ? 2 : 4,
+                  isPrime: hit.isPrime,
+                })
+                .then((text) => {
+                  if (text) {
+                    setPickSoundReadout(
+                      `${hit.mode === 'factors' ? 'Faktor' : 'Teiler'} ${hit.label} · ${text}`
+                    );
+                  }
+                });
+            },
             onInteractiveUpdate: (update) => {
               const pid = patternIdRef.current;
               if (update.values) {
@@ -587,22 +708,89 @@ export default function App() {
     synthRef.current?.setSonificationMode(mode);
   }, []);
 
+  const handlePlayPickedSound = useCallback(async (item: PickedItem) => {
+    if (!synthRef.current) return;
+    const text = await synthRef.current.previewPickSound({
+      kind: item.kind,
+      numericValue: item.numericValue,
+      gapOrDist: item.gapOrDist,
+      isPrime: item.isPrime,
+    });
+    if (text) setPickSoundReadout(text);
+  }, []);
+
+  useEffect(() => {
+    const ctrl = controllerRef.current;
+    if (!ctrl) return;
+    if (
+      show3DFactorChart &&
+      pickedItem &&
+      pickedItem.numericValue !== undefined &&
+      pickedItem.numericValue >= 2 &&
+      !reading &&
+      !presenting &&
+      !webglError &&
+      !contextLost
+    ) {
+      ctrl.setFactorOverlay({
+        position: pickedItem.position,
+        value: pickedItem.numericValue,
+        mode: factorChartMode,
+        accentHex: activePalette.accentHex,
+      });
+    } else {
+      ctrl.setFactorOverlay(null);
+    }
+  }, [
+    show3DFactorChart,
+    factorChartMode,
+    pickedItem,
+    activePalette.accentHex,
+    reading,
+    presenting,
+    webglError,
+    contextLost,
+  ]);
+
+  useEffect(() => {
+    controllerRef.current?.setMapOpen(mapOpen || learnOpen);
+  }, [mapOpen, learnOpen]);
+
   useLayoutEffect(() => {
     const dialog = mapDialog.current;
     if (!mapOpen || !dialog) return;
-    const controller = controllerRef.current;
     const origin = document.activeElement;
     dialog.showModal();
-    controller?.setMapOpen(true);
     return () => {
       dialog.close();
-      controller?.setMapOpen(false);
-      if (origin instanceof HTMLElement && origin.isConnected) origin.focus({ preventScroll: true });
+      if (!learnDialog.current?.open && origin instanceof HTMLElement && origin.isConnected) {
+        origin.focus({ preventScroll: true });
+      }
     };
   }, [mapOpen]);
 
+  useLayoutEffect(() => {
+    const dialog = learnDialog.current;
+    if (!learnOpen || !dialog) return;
+    const origin = document.activeElement;
+    dialog.showModal();
+    return () => {
+      dialog.close();
+      if (!mapDialog.current?.open && origin instanceof HTMLElement && origin.isConnected) {
+        origin.focus({ preventScroll: true });
+      }
+    };
+  }, [learnOpen]);
+
   const openMap = () => setMapOpen(true);
   const closeMap = () => setMapOpen(false);
+  const openLearn = useCallback(() => {
+    setOpenMenu(null);
+    setModelMenuOpen(false);
+    setPaletteOpen(false);
+    setLearnOpen(true);
+  }, []);
+  const closeLearn = useCallback(() => setLearnOpen(false), []);
 
   const closeMenu = useCallback(() => setOpenMenu(null), []);
 
@@ -1244,6 +1432,7 @@ export default function App() {
           handleToggleCallouts,
           toggleValues,
           toggleModelMenu,
+          openLearn,
           showShortcuts,
         }
       ),
@@ -1269,6 +1458,7 @@ export default function App() {
       has2DAnalysis,
       is2D,
       measurement.active,
+      openLearn,
       playing,
       showIntegral,
       showShortcuts,
@@ -1303,6 +1493,12 @@ export default function App() {
       handleChangeValues({ [key]: value });
     },
     [paramAnimation.stop, handleChangeValues]
+  );
+  const handleSetProbeFromPick = useCallback(
+    (n: number) => {
+      handleUserChangeValue('probe', n);
+    },
+    [handleUserChangeValue]
   );
   // Wertsprünge (Rückgängig, Zurücksetzen, Lesezeichen) beenden das Pendeln,
   // sonst überschreibt es den neuen Wert sofort wieder
@@ -1375,6 +1571,7 @@ export default function App() {
     showShortcuts,
     toggleCommandPalette,
     toggleModelMenu,
+    openLearn,
     toggleValues,
     closeMenus: closeAllMenus,
   });
@@ -1559,7 +1756,15 @@ export default function App() {
             sidebarOpen={leftColumnOpen}
             dockHeight={dockHeight}
             hasRightChart={
-              showChart && !presenting && (patternId === 'fibonacci' || patternId === 'pi')
+              showChart &&
+              !presenting &&
+              (patternId === 'fibonacci' ||
+                patternId === 'pi' ||
+                patternId === 'primeCount' ||
+                patternId === 'sieve' ||
+                patternId === 'ulam' ||
+                patternId === 'fibSphere' ||
+                hasTopicLiveChart(patternId))
             }
             formula={formula}
             modelNote={activePattern.natureNote}
@@ -1602,6 +1807,69 @@ export default function App() {
             onReset={handleResetPi}
           />
         </ChartSlot>
+      )}
+
+      {/* Real-Time Recharts Prime Density / Divisor / Gap Analytics (Prime models) */}
+      {showChart &&
+        !reading &&
+        (patternId === 'primeCount' || patternId === 'sieve' || patternId === 'ulam') &&
+        !presenting &&
+        !webglError &&
+        !contextLost && (
+          <ChartSlot>
+            <PrimeAnalyticsChart
+              patternId={patternId}
+              values={activeValues}
+              palette={activePalette}
+            />
+          </ChartSlot>
+        )}
+
+      {/* Real-Time Recharts Fibonacci-Sphere Nearest-Neighbor & Latitude Density Chart */}
+      {showChart &&
+        !reading &&
+        patternId === 'fibSphere' &&
+        !presenting &&
+        !webglError &&
+        !contextLost && (
+          <ChartSlot>
+            <FibSphereChart
+              values={activeValues}
+              palette={activePalette}
+            />
+          </ChartSlot>
+        )}
+
+      {/* Real-Time Recharts Topic Live Charts (Fourier, Chaos, Quantum, Optics, Kepler, Planck, Wave) */}
+      {showChart &&
+        !reading &&
+        hasTopicLiveChart(patternId) &&
+        !presenting &&
+        !webglError &&
+        !contextLost && (
+          <ChartSlot>
+            <TopicLiveChart
+              patternId={patternId}
+              values={activeValues}
+              palette={activePalette}
+            />
+          </ChartSlot>
+        )}
+
+      {/* Interactive 3D Pick Detail Inspector */}
+      {pickedItem && !reading && !presenting && !webglError && !contextLost && (
+        <PointInspector
+          item={pickedItem}
+          palette={activePalette}
+          lastPlayedReadout={pickSoundReadout}
+          show3DChart={show3DFactorChart}
+          chartMode={factorChartMode}
+          onToggle3DChart={() => setShow3DFactorChart((prev) => !prev)}
+          onChangeChartMode={setFactorChartMode}
+          onPlaySound={handlePlayPickedSound}
+          onSetProbe={pickedItem.patternId === 'primeCount' ? handleSetProbeFromPick : undefined}
+          onClose={() => controllerRef.current?.clearPick()}
+        />
       )}
 
       {layerError && (
@@ -1648,6 +1916,50 @@ export default function App() {
               </ErrorBoundary>
             </dialog>
           )}
+          {learnOpen && (
+            <dialog ref={learnDialog} className="atlas-dialog learn-dialog" aria-labelledby="learn-entry-title"
+              onCancel={e => { e.preventDefault(); closeLearn(); }}
+              onKeyDown={e => e.stopPropagation()}
+              onClick={e => { if (e.target === e.currentTarget) closeLearn(); }}>
+              <ErrorBoundary fallback={<div className="atlas-message" role="alert">
+                Der Lerneinstieg konnte nicht geladen werden. <button onClick={closeLearn}>Schließen</button>
+              </div>}>
+                <Suspense fallback={<div className="atlas-message" role="status">
+                  Lerneinstieg wird geladen … <button onClick={closeLearn}>Schließen</button>
+                </div>}>
+                  <LearningEntry
+                    currentPatternId={patternId}
+                    explored={explored}
+                    discoveries={discoveries}
+                    quizSolved={quizSolved}
+                    notes={learningNotes}
+                    onMarkQuizSolved={markQuizSolved}
+                    onSaveNote={saveNote}
+                    onResetProgress={resetLearningProgress}
+                    onClose={closeLearn}
+                    onOpenModel={(id, openLab) => {
+                      closeLearn();
+                      closeMenu();
+                      setModelMenuOpen(false);
+                      if (id !== patternId) handleSelectPattern(id);
+                      if (openLab) {
+                        setCompactValues(false);
+                        setLabOpen(true);
+                      }
+                    }}
+                    onOpenTour={(tour, index) => {
+                      closeLearn();
+                      handleStartTour(tour, index);
+                    }}
+                    onOpenMap={() => {
+                      closeLearn();
+                      openMap();
+                    }}
+                  />
+                </Suspense>
+              </ErrorBoundary>
+            </dialog>
+          )}
           <AppHeader
             patternId={patternId}
             activePattern={activePattern}
@@ -1670,6 +1982,7 @@ export default function App() {
             onSelectPattern={handleSelectPattern}
             onOpenSection={openSection}
             onOpenMap={openMap}
+            onOpenLearn={openLearn}
             onToggleMenu={toggleMenu}
             onOpenSearch={toggleCommandPalette}
           />
@@ -1789,8 +2102,14 @@ export default function App() {
                 labOpen={labOpen}
                 onExperiment={canExperiment ? (labOpen ? closeMenu : toggleLab) : undefined}
                 onWalk={canExperiment ? startWalk : undefined}
+                experimentSolved={discoveries.has(patternId)}
+                quizSolved={quizSolved}
+                onMarkQuizSolved={markQuizSolved}
+                note={learningNotes[patternId] ?? ''}
+                onSaveNote={(text) => saveNote(patternId, text)}
                 onStartTour={handleStartTour}
                 onOpenMap={openMap}
+                onOpenLearn={openLearn}
                 onClose={closeMenu}
                 onSelectPattern={(id) => { closeMenu(); handleSelectPattern(id); }}
               />
@@ -1804,7 +2123,7 @@ export default function App() {
             <TourOverlay
               tour={activeTour.tour}
               stepIndex={activeTour.stepIndex}
-              autoAdvance={activeTour.autoAdvance && !mapOpen}
+              autoAdvance={activeTour.autoAdvance && !mapOpen && !learnOpen}
               palette={activePalette}
               shiftX={viewShift}
               onStep={handleStepTour}
@@ -1952,7 +2271,15 @@ export default function App() {
             onToggleIntegral={handleToggleIntegral}
             playing={playing}
             soundEnabled={soundEnabled}
-            hasChart={patternId === 'fibonacci' || patternId === 'pi'}
+            hasChart={
+              patternId === 'fibonacci' ||
+              patternId === 'pi' ||
+              patternId === 'primeCount' ||
+              patternId === 'sieve' ||
+              patternId === 'ulam' ||
+              patternId === 'fibSphere' ||
+              hasTopicLiveChart(patternId)
+            }
             showChart={showChart}
             onToggleChart={() => setShowChart((prev) => !prev)}
             wireframe={wireframe}

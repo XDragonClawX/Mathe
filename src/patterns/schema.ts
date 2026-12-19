@@ -1,5 +1,6 @@
 export type PatternId =
   | 'fibonacci'
+  | 'fibSphere'
   | 'nautilus'
   | 'wave'
   | 'lissajous'

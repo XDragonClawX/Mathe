@@ -12,7 +12,7 @@ export const MODEL_CATEGORIES: ModelCategory[] = [
   {
     world: 'garden',
     label: 'Natur & Wachstum',
-    ids: ['fibonacci', 'nautilus', 'rose', 'lsystem', 'barnsley', 'helix'],
+    ids: ['fibonacci', 'fibSphere', 'nautilus', 'rose', 'lsystem', 'barnsley', 'helix'],
   },
   {
     world: 'numbers',

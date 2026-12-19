@@ -8,6 +8,8 @@ function experiment(key: string, target: number, question: string, answer: strin
 export const EXPERIMENTS = {
   fibonacci: experiment('angle', 135, 'Wie viele Speichen entstehen bei 135°?', 'Acht', 'Sechs',
     'Acht Schritte ergeben 1.080°, also genau drei volle Drehungen. Jeder achte Kern liegt wieder auf demselben Strahl. Wechsle zurück zu 137,5° und verfolge die Spiralen.'),
+  fibSphere: experiment('morph', 1, 'Wo ballen sich die Punkte im klassischen Längen-/Breitengrad-Gitter am stärksten?', 'An den Polen', 'Am Äquator',
+    'Die Breitenkreise schrumpfen zu den Polen hin gegen null. Dieselbe Zahl an Längenpunkten drängt sich dort auf winzigem Raum – auf der Fibonacci-Kugel bleibt der Abstand gleichmäßig.'),
   nautilus: experiment('growth', 0.24, 'Die Spirale wächst schneller. Was geschieht mit der letzten Windung?', 'Sie rückt weiter ab', 'Sie rückt näher',
     'Nach einer Runde wird der Radius mit demselben Faktor multipliziert. Je größer die Wachstumsrate, desto stärker öffnet sich die Schale.'),
   wave: experiment('amplitude', 2.5, 'Du hebst einen Wellenberg an. Was nimmt zu?', 'Die Wellenhöhe', 'Die Zahl der Wellen',

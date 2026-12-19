@@ -40,9 +40,22 @@ import type { ParticleField } from './particleField';
 import type { QuantumStormLayer } from './quantumStorm';
 import { AxesCross, createAxesCross } from './axesCross';
 import { createSpatialStage, SpatialStage } from './spatialStage';
+import { buildGenericPickItem, PickedItem } from './pickInspector';
+import {
+  Factor3DOverlay,
+  FactorBarHit,
+  FactorOverlayConfig,
+  FactorOverlayMode,
+} from './factor3DOverlay';
 
 export type CameraPreset = 'default' | 'top' | 'front' | 'side' | 'close';
-export type { MeasurementResult };
+export type {
+  FactorBarHit,
+  FactorOverlayConfig,
+  FactorOverlayMode,
+  MeasurementResult,
+  PickedItem,
+};
 
 export interface BloomConfig {
   enabled: boolean;
@@ -113,6 +126,8 @@ export interface SceneCallbacks {
   onMeasurementChange?: (result: MeasurementResult) => void;
   onInteractiveUpdate?: (update: DragUpdateResult) => void;
   onDragStateChange?: (state: DragHudState | null) => void;
+  onPickItem?: (item: PickedItem | null) => void;
+  onPickFactorBar?: (hit: FactorBarHit) => void;
 }
 
 function detectSoftwareGl(): boolean {
@@ -160,6 +175,12 @@ export class MathSceneController {
   private clipGuideFillMat: THREE.MeshBasicMaterial;
   private clipGuideLineMat: THREE.LineBasicMaterial;
   private measureTool: MeasureTool;
+  private pickRaycaster = new THREE.Raycaster();
+  private pickNdc = new THREE.Vector2();
+  private pickIndicator: THREE.Group;
+  private pickRingMat: THREE.MeshBasicMaterial;
+  private pickCoreMat: THREE.MeshBasicMaterial;
+  private factorOverlay: Factor3DOverlay;
   private pointerDownPos: { x: number; y: number } | null = null;
   private autoOrbit = true;
   private isUserDragging = false;
@@ -416,6 +437,39 @@ export class MathSceneController {
     // Interactive 3D point-to-point distance & angle measurement tool
     this.measureTool = new MeasureTool(this.currentPalette);
     this.scene.add(this.measureTool.group);
+
+    // Subtle glowing selection reticle marking clicked 3D elements
+    this.pickIndicator = new THREE.Group();
+    const pickRingGeo = new THREE.RingGeometry(0.18, 0.24, 32);
+    this.pickRingMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color('#ffd166'),
+      transparent: true,
+      opacity: 0.94,
+      side: THREE.DoubleSide,
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    const pickRing = new THREE.Mesh(pickRingGeo, this.pickRingMat);
+    pickRing.renderOrder = 22;
+    const pickCoreGeo = new THREE.SphereGeometry(0.055, 12, 10);
+    this.pickCoreMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color('#ffffff'),
+      transparent: true,
+      opacity: 0.96,
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    const pickCore = new THREE.Mesh(pickCoreGeo, this.pickCoreMat);
+    pickCore.renderOrder = 23;
+    this.pickIndicator.add(pickRing, pickCore);
+    this.pickIndicator.visible = false;
+    this.scene.add(this.pickIndicator);
+
+    // Interactive floating 3D prime-factor / divisor bar chart above picked point
+    this.factorOverlay = new Factor3DOverlay();
+    this.scene.add(this.factorOverlay.group);
 
     // Subtle distance-invariant highlight ring for interactive 2D/3D drag handles
     this.dragIndicator = new THREE.Group();
@@ -755,6 +809,78 @@ export class MathSceneController {
           this.callbacks.onMeasurementChange?.(this.measureTool.getResult());
           this.requestRender();
         }
+      } else if (moved < 5 && !this.measureTool.isEnabled() && this.activePattern?.group) {
+        const ndc = toNdc(e);
+        if (ndc) {
+          this.pickNdc.set(ndc[0], ndc[1]);
+          this.pickRaycaster.setFromCamera(this.pickNdc, this.camera);
+
+          // Check clicks on interactive floating 3D factor/divisor bars first
+          if (this.factorOverlay.group.visible) {
+            const barHits = this.pickRaycaster.intersectObject(
+              this.factorOverlay.group,
+              true
+            );
+            for (const bh of barHits) {
+              const meta = bh.object.userData?.factorBarHit as FactorBarHit | undefined;
+              if (meta) {
+                this.factorOverlay.highlightBar(meta.barValue);
+                this.callbacks.onPickFactorBar?.(meta);
+                this.requestRender();
+                return;
+              }
+            }
+          }
+
+          const hits = this.pickRaycaster.intersectObject(this.activePattern.group, true);
+          let resolved: PickedItem | null = null;
+          let fallbackPt: THREE.Vector3 | null = null;
+          for (const h of hits) {
+            const resolver = h.object.userData?.resolvePick as
+              | ((instanceId: number | undefined, pt: THREE.Vector3) => PickedItem | null)
+              | undefined;
+            if (typeof resolver === 'function') {
+              const item = resolver(h.instanceId, h.point);
+              if (item) {
+                resolved = item;
+                break;
+              }
+            } else if (
+              !fallbackPt &&
+              (h.object as THREE.Mesh).isMesh &&
+              h.object.visible &&
+              !h.object.userData?.hideInWireframe
+            ) {
+              fallbackPt = h.point.clone();
+            }
+          }
+          if (!resolved && fallbackPt) {
+            resolved = buildGenericPickItem(this.currentPatternId, [
+              fallbackPt.x,
+              fallbackPt.y,
+              fallbackPt.z,
+            ]);
+          }
+          if (resolved) {
+            this.pickIndicator.position.set(
+              resolved.position[0],
+              resolved.position[1],
+              resolved.position[2]
+            );
+            this.pickIndicator.quaternion.copy(this.camera.quaternion);
+            this.pickIndicator.visible = true;
+            this.pickRingMat.color.set(
+              resolved.kind === 'prime' && resolved.isPrime
+                ? '#ffd166'
+                : this.currentPalette.accentHex
+            );
+            this.callbacks.onPickItem?.(resolved);
+          } else {
+            this.pickIndicator.visible = false;
+            this.callbacks.onPickItem?.(null);
+          }
+          this.requestRender();
+        }
       }
     };
 
@@ -1000,6 +1126,7 @@ export class MathSceneController {
     this.hoveredHandleId = null;
     this.controls.enabled = true;
     this.callbacks.onDragStateChange?.(null);
+    this.clearPick();
     if (this.measureTool.isEnabled()) {
       this.measureTool.clear();
       this.callbacks.onMeasurementChange?.(this.measureTool.getResult());
@@ -1007,6 +1134,18 @@ export class MathSceneController {
     this.mountPattern(id, values);
     const pDef = PATTERN_MAP[id];
     this.beginCameraTransition(pDef.cameraPosition, pDef.cameraTarget, true);
+  }
+
+  public clearPick(): void {
+    this.pickIndicator.visible = false;
+    this.factorOverlay.update(null);
+    this.callbacks.onPickItem?.(null);
+    this.requestRender();
+  }
+
+  public setFactorOverlay(config: FactorOverlayConfig | null): void {
+    this.factorOverlay.update(config);
+    this.requestRender();
   }
 
   public updateValues(values: Record<string, number>): void {
@@ -2155,6 +2294,16 @@ export class MathSceneController {
         this.dragIndicator.visible = false;
       }
 
+      if (this.pickIndicator.visible) {
+        const pickDist = this.camera.position.distanceTo(this.pickIndicator.position);
+        this.pickIndicator.quaternion.copy(this.camera.quaternion);
+        this.pickIndicator.scale.setScalar(Math.max(0.45, Math.min(2.2, pickDist * 0.085)));
+      }
+
+      if (this.factorOverlay.tick(delta, this.camera)) {
+        this.requestRender();
+      }
+
       this.drawFrame();
       this.projectCalloutAnchors();
 
@@ -2307,6 +2456,13 @@ export class MathSceneController {
     this.axesCross.dispose();
     this.backdrop.dispose();
     this.measureTool.dispose();
+    this.pickIndicator.traverse((obj) => {
+      const geo = (obj as THREE.Mesh).geometry;
+      if (geo) geo.dispose();
+    });
+    this.pickRingMat.dispose();
+    this.pickCoreMat.dispose();
+    this.factorOverlay.dispose();
     this.dragIndicator.traverse((obj) => {
       const geo = (obj as THREE.Mesh).geometry;
       if (geo) geo.dispose();

@@ -1,9 +1,15 @@
 import { GUIDED_TOURS, type GuidedTour } from '../patterns/tours';
 import { MODEL_CATALOG } from '../patterns/catalog';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { ArrowRight, Compass, Footprints, Orbit, X } from 'lucide-react';
+import { ArrowRight, BookMarked, Check, ChevronDown, Compass, FlaskConical, Footprints, Orbit, X } from 'lucide-react';
 import Knowledge, { type KnowledgeTab } from './Knowledge';
 import { RELATED_PATTERNS } from '../patterns/related';
+import {
+  featuredModelById,
+  natureSpotlightsForModel,
+  quizQuestionsForModel,
+  tracksForModel,
+} from '../patterns/learningEntry';
 import { PATTERN_MAP, type PatternDef, type PatternId } from '../patterns/types';
 
 const tabs = [
@@ -22,20 +28,33 @@ interface InfoDrawerProps {
   labOpen: boolean;
   onStartTour: (tour: GuidedTour, index: number) => void;
   onOpenMap: () => void;
+  onOpenLearn?: () => void;
   onWalk?: () => void;
+  experimentSolved?: boolean;
+  quizSolved?: ReadonlySet<string>;
+  onMarkQuizSolved?: (questionId: string) => void;
+  note?: string;
+  onSaveNote?: (text: string) => void;
   onClose: () => void;
   onSelectPattern: (id: PatternId) => void;
 }
 
 export function InfoDrawer({
-  pattern, formula, values, initialTab, onExperiment, onChangeValue, labOpen, onStartTour, onOpenMap, onWalk, onClose, onSelectPattern,
+  pattern, formula, values, initialTab, onExperiment, onChangeValue, labOpen, onStartTour, onOpenMap, onOpenLearn, onWalk, experimentSolved, quizSolved, onMarkQuizSolved, note, onSaveNote, onClose, onSelectPattern,
 }: InfoDrawerProps) {
   const [tab, setTab] = useState(initialTab);
   const [step, setStep] = useState(0);
+  const [quizIdx, setQuizIdx] = useState(0);
+  const [pickedOption, setPickedOption] = useState<number | null>(null);
   const starting = useRef(values);
   const closeRef = useRef<HTMLButtonElement>(null);
   const stops = MODEL_CATALOG[pattern.id].stops;
   const related = RELATED_PATTERNS[pattern.id];
+  const featured = featuredModelById(pattern.id);
+  const tracks = tracksForModel(pattern.id);
+  const natureExamples = natureSpotlightsForModel(pattern.id);
+  const modelQuestions = quizQuestionsForModel(pattern.id);
+  const activeQuestion = modelQuestions[quizIdx % Math.max(1, modelQuestions.length)];
   useLayoutEffect(() => {
     const origin = document.activeElement;
     closeRef.current?.focus({ preventScroll: true });
@@ -82,6 +101,153 @@ export function InfoDrawer({
           starting={starting.current} onChangeValue={onChangeValue}
           step={step} onStep={setStep} onExperiment={onExperiment} labOpen={labOpen}/>
 
+        {tab === 'intro' && (featured || experimentSolved) && (
+          <section className="rounded-lg bg-white/[0.03] border border-white/[0.08] p-3 space-y-2">
+            {featured && (
+              <>
+                <p className="text-[11px] font-medium text-neutral-400">
+                  Alltagsbezug · {featured.level}
+                  {tracks.length > 0 && ` · Pfad: ${tracks[0].title}`}
+                </p>
+                <p className="text-xs leading-relaxed text-neutral-200">{featured.everyday}</p>
+                <p className="text-[11.5px] leading-relaxed text-neutral-400">{featured.relevance}</p>
+              </>
+            )}
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              {experimentSolved && (
+                <span className="inline-flex items-center gap-1 text-[11.5px] text-[#f3c873]">
+                  <Check size={13} aria-hidden="true" />
+                  Experiment gelöst
+                </span>
+              )}
+              {onExperiment && !labOpen && (
+                <button
+                  type="button"
+                  onClick={onExperiment}
+                  className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-white/90 hover:text-white underline underline-offset-4 cursor-pointer"
+                >
+                  <FlaskConical size={13} aria-hidden="true" />
+                  {experimentSolved ? 'Experiment erneut öffnen' : 'Experiment starten'}
+                </button>
+              )}
+            </div>
+          </section>
+        )}
+
+        {tab === 'intro' && natureExamples.length > 0 && (
+          <details className="symbol-key" open>
+            <summary>
+              Konkrete Naturbeispiele ({natureExamples.length})
+              <ChevronDown size={16} aria-hidden="true" />
+            </summary>
+            <div className="pt-2 space-y-2.5">
+              {natureExamples.map((ex) => (
+                <div key={ex.id} className="space-y-1 border-b border-white/[0.06] pb-2.5 last:border-b-0 last:pb-0">
+                  <p className="text-xs font-semibold text-white">
+                    {ex.organism}
+                    <span className="font-normal text-neutral-400"> · {ex.ruleLabel}</span>
+                  </p>
+                  <p className="text-[11.5px] leading-relaxed text-neutral-300">{ex.summary}</p>
+                  <p className="text-[11px] leading-relaxed text-neutral-400">{ex.comparisonFact}</p>
+                </div>
+              ))}
+            </div>
+          </details>
+        )}
+
+        {activeQuestion && onMarkQuizSolved && (
+          <details className="symbol-key" open={tab === 'intro' && natureExamples.length > 0 ? false : undefined}>
+            <summary>
+              Schnell-Quiz · {modelQuestions.filter((q) => quizSolved?.has(q.id)).length}/{modelQuestions.length} gelöst
+              <ChevronDown size={16} aria-hidden="true" />
+            </summary>
+            <div className="pt-2.5 space-y-2.5">
+              <p className="text-xs font-medium leading-relaxed text-white">
+                {activeQuestion.prompt}
+              </p>
+              <div className="space-y-1.5" role="group" aria-label="Antwort wählen">
+                {activeQuestion.options.map((opt, idx) => {
+                  const answered = pickedOption !== null;
+                  const isPicked = pickedOption === idx;
+                  const isRight = idx === activeQuestion.correctIndex;
+                  const tone = !answered
+                    ? 'bg-white/[0.03] border-white/[0.1] text-neutral-200 hover:bg-white/[0.08]'
+                    : isRight
+                      ? 'bg-[#8ee0b5]/15 border-[#8ee0b5]/60 text-white'
+                      : isPicked
+                        ? 'bg-[#f48080]/15 border-[#f48080]/60 text-[#ffdada]'
+                        : 'bg-white/[0.02] border-white/[0.06] text-neutral-500';
+                  return (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={() => {
+                        setPickedOption(idx);
+                        if (isRight) onMarkQuizSolved(activeQuestion.id);
+                      }}
+                      className={`w-full flex items-start gap-2 rounded-lg border px-2.5 py-2 text-left text-[11.5px] leading-snug transition-colors cursor-pointer ${tone}`}
+                    >
+                      <span className="font-mono text-[10.5px] pt-0.5 shrink-0">
+                        {String.fromCharCode(65 + idx)}
+                      </span>
+                      <span className="flex-1">{opt}</span>
+                      {answered && isRight && <Check size={13} className="shrink-0 text-[#8ee0b5] mt-0.5" aria-hidden="true" />}
+                      {answered && isPicked && !isRight && <X size={13} className="shrink-0 text-[#f48080] mt-0.5" aria-hidden="true" />}
+                    </button>
+                  );
+                })}
+              </div>
+              {pickedOption !== null && (
+                <p className="text-[11.5px] leading-relaxed text-neutral-300" aria-live="polite">
+                  <strong className="text-white">
+                    {pickedOption === activeQuestion.correctIndex ? 'Richtig. ' : 'Nicht ganz. '}
+                  </strong>
+                  {activeQuestion.explanation}
+                </p>
+              )}
+              {modelQuestions.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuizIdx((i) => (i + 1) % modelQuestions.length);
+                    setPickedOption(null);
+                  }}
+                  className="inline-flex items-center gap-1 text-[11.5px] font-medium text-white/90 hover:text-white underline underline-offset-4 cursor-pointer"
+                >
+                  Nächste Frage ({(quizIdx % modelQuestions.length) + 1}/{modelQuestions.length})
+                  <ArrowRight size={13} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          </details>
+        )}
+
+        {onSaveNote && (
+          <details className="symbol-key" open={Boolean(note && note.trim().length > 0)}>
+            <summary>
+              Eigene Notiz {note?.trim() ? '· gespeichert' : ''}
+              <ChevronDown size={16} aria-hidden="true" />
+            </summary>
+            <div className="pt-2 space-y-1.5">
+              <label htmlFor={`note-${pattern.id}`} className="sr-only">
+                Persönliche Lernnotiz zu {pattern.shortLabel}
+              </label>
+              <textarea
+                id={`note-${pattern.id}`}
+                rows={3}
+                value={note ?? ''}
+                onChange={(e) => onSaveNote(e.target.value)}
+                onKeyDown={(e) => e.stopPropagation()}
+                placeholder="Beobachtung, Frage oder Beispiel festhalten …"
+                className="w-full rounded-lg bg-black/40 border border-white/[0.12] px-2.5 py-2 text-xs leading-relaxed text-white placeholder:text-neutral-500 focus:outline-none focus:border-white/40 resize-y"
+              />
+              <p className="text-[11px] text-neutral-500">
+                Wird lokal gespeichert und erscheint im Lernkonzept unter „Begriffe &amp; Notizen“.
+              </p>
+            </div>
+          </details>
+        )}
+
         {stops.map(({ tourId, index }) => {
           const tour = GUIDED_TOURS.find((item) => item.id === tourId);
           if (!tour) return null;
@@ -94,6 +260,13 @@ export function InfoDrawer({
             </button>
           );
         })}
+        {onOpenLearn && (
+          <button type="button" className="journey-link" aria-haspopup="dialog" onClick={onOpenLearn}>
+            <BookMarked size={18} aria-hidden="true"/>
+            <span><small>Pfade, Checks &amp; Begriffe</small>Lernkonzept öffnen</span>
+            <ArrowRight size={16} aria-hidden="true"/>
+          </button>
+        )}
         <button type="button" className="journey-link" aria-haspopup="dialog" onClick={onOpenMap}>
           <Orbit size={19} aria-hidden="true"/>
           <span><small>Verbindungen erkunden</small>Wissenskarte öffnen</span>

@@ -6,6 +6,7 @@ import { EQUATIONS_2D_PATTERNS } from './defs/equations2d';
 import { HYDROGEN_ORBITAL_PATTERNS } from './defs/hydrogenOrbitals';
 import { QUANTUM_BIO_CRYSTAL_PATTERNS } from './defs/quantumBioCrystal';
 import { AllPatternValues, FOURIER_OVERTONE_KEYS, FOURIER_PRESETS, ParamDef, PatternDef, PatternId } from './schema';
+import { PRIME_FILTER_SPECS, supportsPrimeFilter } from './primeFilter';
 
 export * from './schema';
 export * from './palettes';
@@ -37,7 +38,11 @@ const fourierSpecs: ValueSpec[] = [
 ];
 
 export function valueSpecs(id: PatternId): readonly ValueSpec[] {
-  return id === 'fourier' ? fourierSpecs : PATTERN_MAP[id].params;
+  if (id === 'fourier') return fourierSpecs;
+  if (supportsPrimeFilter(id)) {
+    return [...PATTERN_MAP[id].params, ...PRIME_FILTER_SPECS];
+  }
+  return PATTERN_MAP[id].params;
 }
 
 export function isPatternId(value: unknown): value is PatternId {
