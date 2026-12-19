@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, Footprints, Pause, Play, RotateCcw, X } from 'lucide-react';
+import { Volume2, VolumeX, ArrowLeft, ArrowRight, Check, Footprints, Pause, Play, RotateCcw, X } from 'lucide-react';
 import { PATTERN_MAP, sanitizePatternValues } from '../patterns/types';
-import { WALKS, type WalkId } from '../patterns/walkthroughs';
+import { lessonCue, WALKS, type WalkId } from '../patterns/walkthroughs';
 import { numberText, observation } from '../patterns/discovery';
 import { formatExponentialFormula, formatLinearFormula, formatParabolaFormula } from '../utils/formulaParser';
 import './walkthrough.css';
@@ -9,13 +9,16 @@ import './walkthrough.css';
 type Values = Record<string, number>;
 interface Props {
   id: WalkId;
-  onPreview: (id: WalkId, values: Values) => void;
+  onPreview: (id: WalkId, values: Values, notes: number[]) => void;
+  sound: boolean;
+  ambient: boolean;
+  toggleSound: () => void;
   onPlay: (playing: boolean) => void;
   onKeep: (values: Values) => void;
   onExit: () => void;
 }
 
-export default function Walkthrough({ id, onPreview, onPlay, onKeep, onExit }: Props) {
+export default function Walkthrough({ id, sound, ambient, toggleSound, onPreview, onPlay, onKeep, onExit }: Props) {
   const pattern = PATTERN_MAP[id];
   const steps = WALKS[id];
   const [index, setIndex] = useState(0);
@@ -26,6 +29,8 @@ export default function Walkthrough({ id, onPreview, onPlay, onKeep, onExit }: P
   const last = index === steps.length - 1;
   const step = steps[index];
   const example = useMemo(() => sanitizePatternValues(id, step.values), [id, step]);
+  const cue = useMemo(() => lessonCue(id, index, pattern.params,
+    sanitizePatternValues(id, steps[index - 1]?.values), example), [id, index, pattern, steps, example]);
   const result = observation(id, example);
   const formula = id === 'linear2d' ? 'f(x) = ' + formatLinearFormula(example.slope, example.intercept)
     : id === 'exponential2d' ? 'f(x) = ' + formatExponentialFormula(example.initial, example.rate)
@@ -38,17 +43,23 @@ export default function Walkthrough({ id, onPreview, onPlay, onKeep, onExit }: P
     const container = card.parentElement!.parentElement!;
     const measure = () => container.style.setProperty('--walk-h', card.offsetHeight + 'px');
     measure();
-    const observer = new ResizeObserver(measure);
+    // The card height changes the canvas size. Write outside the observer cycle.
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measure);
+    });
     observer.observe(card);
     return () => {
       observer.disconnect();
+      cancelAnimationFrame(frame);
       container.style.removeProperty('--walk-h');
     };
   }, []);
   useLayoutEffect(() => {
-    onPreview(id, example);
+    onPreview(id, example, cue.notes);
     if (panel.current) panel.current.scrollTop = 0;
-  }, [id, example, onPreview]);
+  }, [id, example, cue, onPreview]);
   useEffect(() => { onPlay(moving); }, [moving, onPlay]);
 
   useEffect(() => {
@@ -96,7 +107,11 @@ export default function Walkthrough({ id, onPreview, onPlay, onKeep, onExit }: P
       </button>
     </header>
     <section ref={panel} className="walk-card" aria-label="Schritt für Schritt">
-      <div className="walk-meta"><span>Schritt für Schritt</span><span>{index + 1} / {steps.length}</span></div>
+      <div className="walk-meta"><span>Schritt für Schritt</span>
+        <button type="button" aria-label="Klang zur Erklärung" aria-pressed={sound}
+          title={sound ? 'Klang ausschalten' : 'Klang einschalten'} onClick={toggleSound}>
+          {sound ? <Volume2 size={17}/> : <VolumeX size={17}/>}
+        </button><span>{index + 1} / {steps.length}</span></div>
       <div className="walk-track">
         {steps.map((s, i) => <button key={i} type="button" aria-label={'Schritt ' + (i + 1) + ' · ' + s.title}
           aria-current={i === index ? 'step' : undefined} data-done={i < index} onClick={() => jump(i)} />)}
@@ -112,6 +127,11 @@ export default function Walkthrough({ id, onPreview, onPlay, onKeep, onExit }: P
           })}
         </div>
       </div>
+      {sound && ambient && moving && id !== 'fourier' && (
+        <button type="button" className="walk-listen" onClick={() => onPreview(id, example, cue.notes)}>
+          <RotateCcw size={14}/> Erneut hören · {cue.label}
+        </button>
+      )}
       {result && <output className="walk-result">{result}</output>}
       <code>{formula}</code>
       <div className="walk-actions">

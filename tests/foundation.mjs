@@ -80,7 +80,7 @@ for (const id of ids) {
     assert.deepEqual(data.slice(-metrics.length), expected.map(v => Number(v.toPrecision(12))), id);
   });
 }
-assert.equal(seriesCount, 22);
+assert.equal(seriesCount, 27);
 assert.equal(readings('nbody', { bodies: 10 }).Paare, 45);
 assert.equal(readings('nautilus', { growth: 0 })['Radiusfaktor pro Runde'], 1);
 assert.ok(Math.abs(readings('pi', { polygon: 6 })['Umfang ÷ Durchmesser'] - 3) < 1e-10);

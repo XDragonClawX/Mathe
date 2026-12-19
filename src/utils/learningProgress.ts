@@ -52,12 +52,8 @@ export function saveDiscoveries(ids: ReadonlySet<PatternId>): void {
   writeStorage(DISCOVERIES_STORAGE_KEY, [...ids]);
 }
 
-export function loadSolvedQuiz(validIds: ReadonlySet<string>): Set<string> {
-  const result = new Set<string>();
-  for (const item of readStorageArray(QUIZ_STORAGE_KEY)) {
-    if (validIds.has(item)) result.add(item);
-  }
-  return result;
+export function loadSolvedQuiz(): Set<string> {
+  return new Set(readStorageArray(QUIZ_STORAGE_KEY));
 }
 
 export function saveSolvedQuiz(ids: ReadonlySet<string>): void {

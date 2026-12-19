@@ -642,6 +642,7 @@ export function buildResonance(
 
   const RADII = [1.15, 1.95, 2.75, 3.45];
   let phase = 0;
+  let innerRate = 1;
 
   function rebuild(v: Record<string, number>, pal: PaletteConfig): void {
     const p = Math.max(1, Math.round(v.ratioA ?? 2));
@@ -692,6 +693,7 @@ export function buildResonance(
     planetHalos.count = count;
 
     const omegas = [q / p, 1.0, p / q, (p * 0.65) / q];
+    innerRate = omegas[0];
     for (let i = 0; i < count; i++) {
       const ang = tPhase * omegas[i];
       const r = RADII[i];
@@ -735,6 +737,8 @@ export function buildResonance(
       }
       updatePlanets(v, p, phase);
     },
+    audioInstances: planetsMesh,
+    reportOrbits(emit) { emit(phase, innerRate); },
     dispose() {
       disposeTree(group);
     },

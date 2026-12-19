@@ -52,6 +52,8 @@ export interface ActivePatternObject {
   /** Fibonacci: Erklärmodus „Samen für Samen“ */
   setStepExplain?: (active: boolean) => void;
   getStepExplain?: () => { seed: number; count: number; done: boolean } | null;
+  audioInstances?: THREE.InstancedMesh;
+  reportOrbits?: (emit: (phase: number, innerRate: number) => void) => void;
   getPiStats?: () => PiStats;
   resetPi?: () => void;
   getDesiredCameraView?: () => DesiredCameraView | null;

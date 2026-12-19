@@ -104,6 +104,7 @@ for (const { id, params } of PATTERNS) {
       if (custom) assert.equal(getStoredCustomFormula(id), original);
     }
     if (dragHints[id]) {
+      if (id === 'plotter2d') model.setAnalysis2D({showTangent: true});
       const handle = model.getDragHandles().find(h => h.id === dragHints[id][0]);
       assert.ok(handle, id);
       if (id === 'kepler' || id === 'hyperboloid') {

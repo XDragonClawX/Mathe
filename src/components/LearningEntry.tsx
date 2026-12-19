@@ -245,7 +245,7 @@ export default function LearningEntry({
     [explored]
   );
   const totalExperimentsSolved = discoveries.size;
-  const totalQuizSolved = quizSolved.size;
+  const totalQuizSolved = LEARNING_QUIZ.filter(q => quizSolved.has(q.id)).length;
 
   const overallPercent = useMemo(() => {
     const total = FEATURED_MODELS.length + LEARNING_QUIZ.length;

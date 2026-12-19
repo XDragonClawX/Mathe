@@ -453,6 +453,7 @@ export function buildFibSphere(
         rotor.rotation.x = Math.sin(spinAngle * 0.35) * 0.14;
       }
     },
+    audioInstances: nodes,
     getCalloutAnchors: () => [
       [2.4, 1.3, 1.4],
       [0, 3.05, 0],

@@ -107,7 +107,11 @@ export const liveEquation2DStats: Equation2DStats = {
 export function updateLiveEquation2DStats(
   next: Partial<Equation2DStats>
 ): void {
-  Object.assign(liveEquation2DStats, next);
+  // Analysis fields disappear when an overlay closes or the model changes.
+  Object.assign(liveEquation2DStats, {
+    tangentX: undefined, tangentY: undefined, tangentSlope: undefined,
+    integralA: undefined, integralB: undefined, integralValue: undefined,
+  }, next);
 }
 
 export const EULER_CENTER_X = -1.55;

@@ -18,24 +18,6 @@ import {
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import type { PaletteConfig, PatternId } from '../patterns/types';
 
-export const TOPIC_LIVE_CHART_PATTERNS = new Set<PatternId>([
-  'fourier',
-  'lorenz',
-  'rossler',
-  'pendulum',
-  'doubleslit',
-  'tunneling',
-  'gaussian',
-  'bloch',
-  'kepler',
-  'planck',
-  'wave',
-]);
-
-export function hasTopicLiveChart(id: PatternId): boolean {
-  return TOPIC_LIVE_CHART_PATTERNS.has(id);
-}
-
 interface XYPoint {
   x: number;
   y: number;

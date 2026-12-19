@@ -69,3 +69,5 @@
   .walk-card {top:64px;bottom:auto;left:8px;transform:none;width:302px;max-height:calc(100dvh - 72px)}
   .walk-card p {font-size:13px}
 }
+
+.walk-card .walk-listen {gap:7px;color:var(--accent);font-size:13px;text-align:left;padding:0 4px}

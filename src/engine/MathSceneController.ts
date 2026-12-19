@@ -1,5 +1,6 @@
 import { createWorldBackdrop } from './worldBackdrop';
 import { worldFor } from '../patterns/worlds';
+import { projectSound } from './projectSound';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -117,6 +118,8 @@ export interface SceneCallbacks {
     }>
   ) => void;
   onBloomChange?: (progress: number) => void;
+  onAudioFrame?: () => void;
+  onOrbitPhase?: (phase: number, innerRate: number) => void;
   /** Fibonacci-Erklärmodus: aktueller Samen, null wenn aus */
   onStepExplainChange?: (
     state: { seed: number; count: number; done: boolean } | null
@@ -1134,6 +1137,25 @@ export class MathSceneController {
     this.mountPattern(id, values);
     const pDef = PATTERN_MAP[id];
     this.beginCameraTransition(pDef.cameraPosition, pDef.cameraTarget, true);
+  }
+
+  private readonly soundPoint = new THREE.Vector3();
+  private readonly soundMatrix = new THREE.Matrix4();
+
+  public locateSound(id: string, source: number | readonly number[]) {
+    if (id !== this.currentPatternId) return;
+    const point = this.soundPoint;
+    if (typeof source === 'number') {
+      const mesh = this.activePattern?.audioInstances;
+      if (!mesh || source < 0 || source >= mesh.count) return;
+      mesh.getMatrixAt(source, this.soundMatrix);
+      mesh.updateWorldMatrix(true, false);
+      point.setFromMatrixPosition(this.soundMatrix).applyMatrix4(mesh.matrixWorld);
+    } else {
+      point.set(source[0], source[1], source[2]);
+    }
+    this.camera.updateMatrixWorld();
+    return projectSound(point, this.camera);
   }
 
   public clearPick(): void {
@@ -2306,6 +2328,10 @@ export class MathSceneController {
 
       this.drawFrame();
       this.projectCalloutAnchors();
+      this.callbacks.onAudioFrame?.();
+      if (activePlay && this.callbacks.onOrbitPhase) {
+        this.activePattern?.reportOrbits?.(this.callbacks.onOrbitPhase);
+      }
 
       if (this.activePattern?.getBloomProgress && this.callbacks.onBloomChange) {
         const bp = this.activePattern.getBloomProgress();

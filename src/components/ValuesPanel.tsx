@@ -33,7 +33,10 @@ import { SpiralControls, SpiralSettings } from './SpiralControls';
 import { PrimeFilterControls } from './PrimeFilterControls';
 import { supportsSpiralGuide } from '../patterns/categories';
 import { supportsPrimeFilter } from '../patterns/primeFilter';
-import { SonificationMode } from '../audio/AmbientSynth';
+import type { ProfileControls } from '../audio/preferences';
+import { ErrorBoundary } from './ErrorBoundary';
+
+const SoundPanel = React.lazy(() => import('./SoundPanel'));
 
 const VALUES_OPEN_ID = 'phi-values-open';
 const VALUES_CLOSE_ID = 'phi-values-close';
@@ -54,9 +57,8 @@ interface ValuesPanelProps {
   /** The model list uses the same column while it is open */
   hidden: boolean;
   soundEnabled: boolean;
-  soundVolume: number;
+  profiles: ProfileControls;
   soundReadout: string;
-  sonificationMode: SonificationMode;
   bloomProgress: number;
   bloomLoop: boolean;
   bloomSpeed: number;
@@ -79,8 +81,6 @@ interface ValuesPanelProps {
   onToggleAnimate: (key: string) => void;
   onResetPi: () => void;
   onToggleOpen: () => void;
-  onChangeVolume: (volume: number) => void;
-  onChangeSonificationMode: (mode: SonificationMode) => void;
   onChangeBloomProgress: (progress: number) => void;
   onReplayBloom: () => void;
   onToggleBloomLoop: () => void;
@@ -103,9 +103,8 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
   open,
   hidden,
   soundEnabled,
-  soundVolume,
+  profiles,
   soundReadout,
-  sonificationMode,
   bloomProgress,
   bloomLoop,
   bloomSpeed,
@@ -133,8 +132,6 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
   onToggleAnimate,
   onResetPi,
   onToggleOpen,
-  onChangeVolume,
-  onChangeSonificationMode,
   onChangeBloomProgress,
   onReplayBloom,
   onToggleBloomLoop,
@@ -357,6 +354,13 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
           </section>
         )}
 
+        {soundEnabled && (
+          <ErrorBoundary fallback={<p role="status">Klangeinstellungen nicht verfügbar.</p>}>
+            <React.Suspense fallback={<p role="status">Klangwelt wird geladen …</p>}>
+              <SoundPanel id={activePattern.id} accent={palette.accentHex} readout={soundReadout} {...profiles}/>
+            </React.Suspense>
+          </ErrorBoundary>
+        )}
         <div className="live-formula"><span>Formel</span><code>{formula}</code></div>
         {activePattern.id !== 'fibonacci' && canWalk && (
           <button type="button" className="walk-start" onClick={onStartStep}>
@@ -570,82 +574,6 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
           />
         )}
 
-        {/* Subtle Ambient Audio Strip when Enabled */}
-        {soundEnabled && (
-          <div className="pt-2.5 border-t border-white/[0.08] space-y-2">
-            <div className="space-y-0.5 min-w-0">
-              <div className="flex items-center gap-2 text-[11px] text-neutral-400 min-w-0">
-                <span className="whitespace-nowrap shrink-0">Klang</span>
-                <span aria-hidden="true">·</span>
-                <span
-                  className="font-mono-math truncate"
-                  style={{ color: palette.accentHex }}
-                >
-                  {soundReadout || 'Aktiv'}
-                </span>
-              </div>
-              {sonificationMode === 'harmony' && (
-                <div className="text-[10px] font-mono-math text-neutral-400 leading-tight truncate">
-                  Primfaktoren → Klangfarbe · Δ → Akkordstufe
-                </div>
-              )}
-            </div>
-
-            <div className="flex items-center gap-1 rounded-lg bg-white/[0.04] p-0.5 border border-white/[0.08]">
-              {(
-                [
-                  ['ambient', 'Ambient', 'Ruhige Klangflächen passend zum Modell'],
-                  ['direct', 'Daten', 'Direkte Daten-Sonifikation der Messwerte'],
-                  [
-                    'harmony',
-                    'Akkorde',
-                    'Übersetzt Primfaktoren und Abstände harmonisch in Akkordfolgen',
-                  ],
-                ] as const
-              ).map(([mode, label, tip]) => {
-                const active = sonificationMode === mode;
-                return (
-                  <button
-                    key={mode}
-                    type="button"
-                    aria-pressed={active}
-                    title={tip}
-                    onClick={() => onChangeSonificationMode(mode)}
-                    className={`flex-1 py-1 px-1.5 rounded-md text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-white/[0.14] text-white'
-                        : 'text-neutral-400 hover:text-neutral-200'
-                    }`}
-                    style={
-                      active
-                        ? { boxShadow: `inset 0 0 0 1px ${palette.accentHex}55` }
-                        : undefined
-                    }
-                  >
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div>
-              <NumericParamControl
-                id="slider-ambient-volume"
-                label="Lautstärke"
-                value={soundVolume}
-                min={0}
-                max={1}
-                step={0.01}
-                decimals={0}
-                displayScale={100}
-                allowExactDecimals={false}
-                unit="%"
-                accentHex={palette.accentHex}
-                onChange={onChangeVolume}
-              />
-            </div>
-          </div>
-        )}
       </div>
     </aside>
   );

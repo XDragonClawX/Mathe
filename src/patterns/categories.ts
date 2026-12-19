@@ -155,3 +155,21 @@ export function supportsCustomFormula(id: PatternId): boolean {
 export function supports2DAnalysis(id: PatternId): boolean {
   return supportsCustomFormula(id);
 }
+
+export const TOPIC_LIVE_CHART_PATTERNS = new Set<PatternId>([
+  'fourier',
+  'lorenz',
+  'rossler',
+  'pendulum',
+  'doubleslit',
+  'tunneling',
+  'gaussian',
+  'bloch',
+  'kepler',
+  'planck',
+  'wave',
+]);
+
+export function hasTopicLiveChart(id: PatternId): boolean {
+  return TOPIC_LIVE_CHART_PATTERNS.has(id);
+}

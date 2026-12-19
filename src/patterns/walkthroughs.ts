@@ -133,11 +133,11 @@ export const WALKS: Record<WalkId, WalkStep[]> = {
   ],
   plotter2d: [
     step({rangeX: 6, rangeY: 4.5}, 'Funktion erkunden',
-      'Wechsle oben in den Vorlagen zwischen Polynom, gedämpfter Schwingung und Glockenkurve.'),
+      'Folge der Kurve von links nach rechts. Wo steigt sie, wo fällt sie?'),
     step({rangeX: 8, rangeY: 5}, 'Tangente und Ableitung prüfen',
-      'Schalte unten Tangente ein, um die Ableitungskurve f′(x) und die Steigung live am Punkt x₀ abzulesen.'),
-    step({rangeX: 8, rangeY: 5}, 'Flächenbilanz betrachten',
-      'Mit Integral siehst du positive und negative Flächenanteile zwischen a und b direkt im Bild.'),
+      'Stell dir eine Gerade vor, die der Kurve an einem Punkt folgt. Ihre Steigung ist die Ableitung an dieser Stelle. Probiere danach die Tangente aus.'),
+    step({rangeX: 10, rangeY: 5}, 'Flächenbilanz betrachten',
+      'Der größere Ausschnitt zeigt mehr von der Kurve. Aktiviere nach der Erklärung das Integral, um die Flächen oberhalb und unterhalb der x-Achse zu vergleichen.'),
   ],
   euler2d: [
     step({phaseDeg: 0, freq: 1}, 'Einen Schatten verfolgen',
@@ -746,3 +746,20 @@ export const WALKS: Record<WalkId, WalkStep[]> = {
       'Weitere Schalen zeigen die Ordnung über größere Abstände. Ein idealer Quasikristall hat dabei keine einzelne Zelle, die sich durch bloßes Verschieben endlos wiederholt.'),
   ],
 };
+
+// Compare adjacent lesson snapshots, even when arriving via a shortcut.
+export function lessonCue(id: WalkId, index: number, params: import('./schema').ParamDef[],
+  before: Record<string, number>, after: Record<string, number>) {
+  if (!index) return { notes: [0, 7, 12], label: 'Auftakt' };
+  let best = 0, label = '';
+  for (const p of params) {
+    const delta = (after[p.key] - before[p.key]) / (p.max - p.min);
+    if (!Number.isFinite(delta) || Math.abs(delta) <= Math.abs(best)) continue;
+    best = delta;
+    label = p.label;
+  }
+  const jump = [2, 4, 7, 9, 12][Math.min(4, Math.floor(Math.sqrt(Math.abs(best)) * 5))];
+  const notes = [12, 12 + Math.sign(best) * jump];
+  if (index === WALKS[id].length - 1) notes.push(0);
+  return { notes, label: best ? label + (best > 0 ? ' steigt ↗' : ' sinkt ↘') : 'Gleiche Tonhöhe' };
+}

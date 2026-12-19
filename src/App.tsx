@@ -17,11 +17,11 @@ import {
   type RefObject,
 } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { AmbientSynth, SonificationMode } from './audio/AmbientSynth';
+import { loadSound, storageKey } from './audio/preferences';
+import { AmbientSynth } from './audio/AmbientSynth';
 import { micModel } from './audio/micMapping';
 import { AppHeader, HeaderMenuId } from './components/AppHeader';
-import { CommandAction, CommandPalette } from './components/CommandPalette';
-import { GoldenSpiralOverlay } from './components/GoldenSpiralOverlay';
+import type { CommandAction } from './components/CommandPalette';
 import type { KnowledgeTab } from './components/Knowledge';
 import type { SeriesBook } from './patterns/series';
 import { MeasureOverlay } from './components/MeasureOverlay';
@@ -29,8 +29,7 @@ import { MicControls } from './components/MicControls';
 import { ModelSidebar } from './components/ModelSidebar';
 import type { PiHistoryPoint } from './components/PiConvergenceChart';
 import { Presentation } from './components/Presentation';
-import { PointInspector } from './components/PointInspector';
-import { hasTopicLiveChart } from './components/TopicLiveChart';
+import { hasTopicLiveChart } from './patterns/categories';
 import type { PickedItem } from './engine/pickInspector';
 import type { FactorOverlayMode } from './engine/factor3DOverlay';
 import { ImageOptions, ShareMenu } from './components/ShareMenu';
@@ -146,7 +145,6 @@ import {
   SharedView,
 } from './utils/shareLink';
 
-import { LEARNING_QUIZ_IDS } from './patterns/learningEntry';
 import {
   clearLearningStorage,
   loadDiscoveries,
@@ -162,8 +160,11 @@ import {
 
 const DEFAULT_PATTERN: PatternId = 'fibonacci';
 
+const CommandPalette = lazy(() => import('./components/CommandPalette').then(m => ({ default: m.CommandPalette })));
 const KnowledgeMap = lazy(() => import('./components/KnowledgeMap'));
 const LearningEntry = lazy(() => import('./components/LearningEntry'));
+const PointInspector = lazy(() => import('./components/PointInspector').then(m => ({ default: m.PointInspector })));
+const GoldenSpiralOverlay = lazy(() => import('./components/GoldenSpiralOverlay').then(m => ({ default: m.GoldenSpiralOverlay })));
 const Walkthrough = lazy(() => import('./components/Walkthrough'));
 const ExperimentPanel = lazy(() => import('./components/ExperimentPanel'));
 const InfoDrawer = lazy(() => import('./components/InfoDrawer').then(m => ({ default: m.InfoDrawer })));
@@ -283,7 +284,7 @@ export default function App() {
     });
   }, []);
   const [quizSolved, setQuizSolved] = useState<ReadonlySet<string>>(() =>
-    loadSolvedQuiz(LEARNING_QUIZ_IDS)
+    loadSolvedQuiz()
   );
   const markQuizSolved = useCallback((questionId: string) => {
     setQuizSolved((prev) => {
@@ -453,10 +454,10 @@ export default function App() {
     loadBookmarks()
   );
   const [soundEnabled, setSoundEnabled] = useState<boolean>(false);
-  const [soundVolume, setSoundVolume] = useState<number>(0.55);
+  const [prefs, change] = useState(loadSound);
+  const [storageError, setStorageError] = useState(false);
   const [soundReadout, setSoundReadout] = useState<string>('');
-  const [sonificationMode, setSonificationMode] =
-    useState<SonificationMode>('ambient');
+  const sonificationMode = prefs.mixes[prefs.selected].mode;
   const [pickedItem, setPickedItem] = useState<PickedItem | null>(null);
   const [pickSoundReadout, setPickSoundReadout] = useState<string>('');
   const [show3DFactorChart, setShow3DFactorChart] = useState<boolean>(false);
@@ -541,8 +542,13 @@ export default function App() {
         paletteId: initialPalette,
         playing: true,
       },
-      (text) => setSoundReadout(text)
+      setSoundReadout,
+      () => {
+        setSoundEnabled(false);
+        setLayerError('Klang konnte nicht gestartet werden. Bitte erneut einschalten.');
+      }
     );
+    synth.locate = (id, source) => controllerRef.current?.locateSound(id, source);
     synthRef.current = synth;
 
     const container = mountRef.current;
@@ -565,7 +571,10 @@ export default function App() {
             onBloomChange: (progress) => {
               setBloomProgress(progress);
             },
+            onAudioFrame: () => synth.trackSources(),
+            onOrbitPhase: (phase, rate) => synth.orbitPhase(phase, rate),
             onStepExplainChange: (state) => {
+              synth.seedStep(state);
               setStepExplain(state);
             },
             onMeasurementChange: (result) => {
@@ -623,7 +632,7 @@ export default function App() {
                   [pid]: merged,
                 };
                 setAllValues(allValuesRef.current);
-                synthRef.current?.updateState({ values: merged });
+                synthRef.current?.experiment(merged, PATTERN_MAP[pid].params);
               }
               if (update.customFormula !== undefined && supportsCustomFormula(pid)) {
                 const targetId = pid as CustomFormulaId;
@@ -654,6 +663,10 @@ export default function App() {
       synthRef.current = null;
     };
   }, [initialView]);
+
+  useEffect(() => {
+    synthRef.current?.setScenePaused(mapOpen || learnOpen || contextLost || webglError || Boolean(patternError));
+  }, [mapOpen, learnOpen, contextLost, webglError, patternError]);
 
   // Mount layers after the controller effect has populated controllerRef.
   const [particlesVisible, handleToggleParticles] = useSceneLayer(controllerRef, 'particles', setLayerError);
@@ -688,9 +701,7 @@ export default function App() {
     // The microphone would hear the app itself
     if (target) stopMic();
     setSoundEnabled(target);
-    synthRef.current?.setEnabled(target).then((active) => {
-      if (!active && target) setSoundEnabled(false);
-    });
+    void synthRef.current?.setEnabled(target);
   }, [soundEnabled, stopMic]);
 
   const handleStartMic = useCallback(() => {
@@ -698,19 +709,26 @@ export default function App() {
     startMic();
   }, [soundEnabled, handleToggleSound, startMic]);
 
-  const handleChangeVolume = useCallback((volume: number) => {
-    setSoundVolume(volume);
-    synthRef.current?.setVolume(volume);
-  }, []);
-
-  const handleChangeSonificationMode = useCallback((mode: SonificationMode) => {
-    setSonificationMode(mode);
-    synthRef.current?.setSonificationMode(mode);
-  }, []);
+  useEffect(() => {
+    synthRef.current?.applyProfile(prefs.mixes[prefs.selected], prefs.volume);
+    const save = () => {
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(prefs));
+        setStorageError(false);
+      } catch { setStorageError(true); }
+    };
+    const timer = window.setTimeout(save, 250);
+    window.addEventListener('pagehide', save);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('pagehide', save);
+    };
+  }, [prefs]);
 
   const handlePlayPickedSound = useCallback(async (item: PickedItem) => {
     if (!synthRef.current) return;
     const text = await synthRef.current.previewPickSound({
+      position: item.position,
       kind: item.kind,
       numericValue: item.numericValue,
       gapOrDist: item.gapOrDist,
@@ -1005,7 +1023,7 @@ export default function App() {
       allValuesRef.current = { ...allValuesRef.current, [patternId]: next };
       setAllValues(allValuesRef.current);
       controllerRef.current?.updateValues(next);
-      synthRef.current?.updateState({ values: next });
+      synthRef.current?.experiment(next, PATTERN_MAP[patternId].params);
     },
     [cancelTween, patternId]
   );
@@ -1623,10 +1641,10 @@ export default function App() {
     controller.applyCameraPreset('top');
   }, [autoOrbit, playing]);
 
-  const previewStep = useCallback((id: WalkId, values: Record<string, number>) => {
+  const previewStep = useCallback((id: WalkId, values: Record<string, number>, notes: number[]) => {
     if (patternIdRef.current !== id) return;
     controllerRef.current?.showExample(id, values, true);
-    synthRef.current?.updateState({ values });
+    synthRef.current?.lesson(values, notes);
   }, []);
   const playStep = useCallback((active: boolean) => {
     controllerRef.current?.playExample(active);
@@ -1647,7 +1665,7 @@ export default function App() {
       const current = patternIdRef.current;
       const values = allValuesRef.current[current];
       controllerRef.current?.showExample(walk, values, false);
-      synthRef.current?.updateState({ values, playing });
+      synthRef.current?.lesson(values, null, playing);
       requestAnimationFrame(() => {
         const origin = walkOrigin.current;
         if (origin?.isConnected) origin.focus({ preventScroll: true });
@@ -1727,7 +1745,8 @@ export default function App() {
       {walk && (
         <ErrorBoundary fallback={<button className="walk-fallback" onClick={endWalk}>Erklärung nicht verfügbar · Zurück</button>}>
           <Suspense fallback={<button className="walk-fallback" onClick={endWalk}>Lade Erklärung … Abbrechen</button>}>
-            <Walkthrough id={walk} onPreview={previewStep} onPlay={playStep} onExit={endWalk}
+            <Walkthrough id={walk} sound={soundEnabled} toggleSound={handleToggleSound}
+              ambient={sonificationMode === 'ambient'} onPreview={previewStep} onPlay={playStep} onExit={endWalk}
               onKeep={values => { applyExperiment(values); endWalk(); }}/>
           </Suspense>
         </ErrorBoundary>
@@ -1775,13 +1794,12 @@ export default function App() {
       )}
 
       {/* Optional 2D Golden Ratio Logarithmic Spiral Overlay */}
-      <GoldenSpiralOverlay
-        visible={spiralShown && !webglError && !contextLost}
-        palette={activePalette}
-        dockHeight={dockHeight}
-        shiftX={viewShift}
-        settings={spiralSettings}
-      />
+      {spiralShown && !webglError && !contextLost && (
+        <OptionalPanel label="Spirale" onClose={() => setSpiralGuideVisible(false)}>
+          <GoldenSpiralOverlay visible palette={activePalette} dockHeight={dockHeight}
+            shiftX={viewShift} settings={spiralSettings} />
+        </OptionalPanel>
+      )}
 
       {/* Real-Time Recharts Exponential Growth & Golden Ratio Divergence Graph (Fibonacci only) */}
       {showChart && !reading && patternId === 'fibonacci' && !presenting && !stepExplain && !webglError && !contextLost && (
@@ -1858,18 +1876,20 @@ export default function App() {
 
       {/* Interactive 3D Pick Detail Inspector */}
       {pickedItem && !reading && !presenting && !webglError && !contextLost && (
-        <PointInspector
-          item={pickedItem}
-          palette={activePalette}
-          lastPlayedReadout={pickSoundReadout}
-          show3DChart={show3DFactorChart}
-          chartMode={factorChartMode}
-          onToggle3DChart={() => setShow3DFactorChart((prev) => !prev)}
-          onChangeChartMode={setFactorChartMode}
-          onPlaySound={handlePlayPickedSound}
-          onSetProbe={pickedItem.patternId === 'primeCount' ? handleSetProbeFromPick : undefined}
-          onClose={() => controllerRef.current?.clearPick()}
-        />
+        <OptionalPanel label="Punktdetails" onClose={() => controllerRef.current?.clearPick()}>
+          <PointInspector
+            item={pickedItem}
+            palette={activePalette}
+            lastPlayedReadout={pickSoundReadout}
+            show3DChart={show3DFactorChart}
+            chartMode={factorChartMode}
+            onToggle3DChart={() => setShow3DFactorChart((prev) => !prev)}
+            onChangeChartMode={setFactorChartMode}
+            onPlaySound={handlePlayPickedSound}
+            onSetProbe={pickedItem.patternId === 'primeCount' ? handleSetProbeFromPick : undefined}
+            onClose={() => controllerRef.current?.clearPick()}
+          />
+        </OptionalPanel>
       )}
 
       {layerError && (
@@ -2223,9 +2243,8 @@ export default function App() {
             open={valuesOpen}
             hidden={modelMenuOpen || labOpen}
             soundEnabled={soundEnabled}
-            soundVolume={soundVolume}
+            profiles={{ prefs, change, storageError }}
             soundReadout={soundReadout}
-            sonificationMode={sonificationMode}
             bloomProgress={bloomProgress}
             bloomLoop={bloomLoop}
             bloomSpeed={bloomSpeed}
@@ -2248,8 +2267,6 @@ export default function App() {
             }}
             onResetPi={handleResetPi}
             onToggleOpen={toggleValues}
-            onChangeVolume={handleChangeVolume}
-            onChangeSonificationMode={handleChangeSonificationMode}
             onChangeBloomProgress={handleChangeBloomProgress}
             onReplayBloom={handleReplayBloom}
             onToggleBloomLoop={handleToggleBloomLoop}
@@ -2314,18 +2331,22 @@ export default function App() {
             onHeightChange={setDockHeight}
           />
 
-          <CommandPalette
-            open={paletteOpen}
-            activePatternId={patternId}
-            activePalette={activePalette}
-            favorites={favorites}
-            actions={commandActions}
-            onToggleFavorite={handleToggleFavorite}
-            onSelectPattern={(id) => handleSelectPattern(id)}
-            onSelectPalette={handleSelectPalette}
-            onStartTour={handleStartTour}
-            onClose={() => setPaletteOpen(false)}
-          />
+          {paletteOpen && (
+            <OptionalPanel label="Suche" onClose={() => setPaletteOpen(false)}>
+              <CommandPalette
+                open={paletteOpen}
+                activePatternId={patternId}
+                activePalette={activePalette}
+                favorites={favorites}
+                actions={commandActions}
+                onToggleFavorite={handleToggleFavorite}
+                onSelectPattern={(id) => handleSelectPattern(id)}
+                onSelectPalette={handleSelectPalette}
+                onStartTour={handleStartTour}
+                onClose={() => setPaletteOpen(false)}
+              />
+            </OptionalPanel>
+          )}
 
           {dragHud && !webglError && !contextLost && (
             <div

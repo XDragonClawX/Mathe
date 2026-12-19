@@ -880,6 +880,7 @@ export function buildFibonacci(
       spiralMode = mode;
       applyLayout(lastValues, lastPalette, phase);
     },
+    audioInstances: seeds,
     setStepExplain(active: boolean) {
       stepActive = active;
       stepTime = 0;

@@ -750,6 +750,21 @@ export function computeNatureChaosDrone(
   }
 }
 
+// A fixed reference makes signed quantities comparable across models.
+// Compress large magnitudes smoothly into one octave on either side.
+function compareValue(play: StepContext['triggerChord'], label: string, value: number): StepResult {
+  const hz = 330 * 2 ** (Math.atan(value) * 2 / Math.PI);
+  play([
+    { freq: 330, duration: .38, peakGain: .058 },
+    { freq: hz, duration: .7, peakGain: .088, delaySec: .26 },
+  ]);
+  const number = Number(value.toPrecision(4)).toString().replace('.', ',');
+  return {
+    nextMs: 880,
+    readout: label + ' = ' + number + ' · 330 → ' + Math.round(hz) + ' Hz',
+  };
+}
+
 export function stepNatureChaosTone(ctx: StepContext): StepResult | null {
   const {
     patternId,
@@ -763,6 +778,17 @@ export function stepNatureChaosTone(ctx: StepContext): StepResult | null {
     triggerChord,
     setDronePan,
   } = ctx;
+
+  if (sonificationMode === 'direct' && (patternId === 'linear2d' ||
+      patternId === 'exponential2d' || patternId === 'parabola2d' || patternId === 'plotter2d')) {
+    const { tangentSlope, integralValue, y } = liveEquation2DStats;
+    if (Number.isFinite(tangentSlope) && (!Number.isFinite(integralValue) || i % 2 === 0)) {
+      return compareValue(triggerChord, 'Steigung f′', tangentSlope!);
+    }
+    if (Number.isFinite(integralValue)) return compareValue(triggerChord, 'Integral', integralValue!);
+    if (Number.isFinite(y)) return compareValue(triggerChord, 'Höhe f(x)', y);
+    return { nextMs: 440, readout: 'Kein endlicher Funktionswert' };
+  }
 
   if (sonificationMode === 'harmony' && !HARMONY_SPECIALIZED_PATTERNS.has(patternId)) {
     return null;
@@ -825,8 +851,8 @@ export function stepNatureChaosTone(ctx: StepContext): StepResult | null {
       const morph = v.morph ?? 0;
       const angle = v.angle ?? GOLDEN_ANGLE;
       const isGolden = Math.abs(angle - GOLDEN_ANGLE) < 0.8 && morph < 0.05;
-      if (sonificationMode === 'harmony') {
-        const prevIdx = ((Math.max(0, i - 1)) * 7) % n;
+      if (sonificationMode !== 'ambient') {
+        const prevIdx = i === 0 && sonificationMode === "direct" ? n - 7 : (Math.max(0, i - 1) * 7) % n;
         const radAngle = (angle * Math.PI) / 180;
         const pt = (k: number): [number, number, number] => {
           const yy = 1 - (k / Math.max(1, n - 1)) * 2;
@@ -843,6 +869,9 @@ export function stepNatureChaosTone(ctx: StepContext): StepResult | null {
         const a = pt(idx);
         const b = pt(prevIdx);
         const dist = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+        if (sonificationMode === 'direct') {
+          return compareValue(triggerChord, 'Sehne ' + prevIdx + ' → ' + idx, dist);
+        }
         const d01 = Math.min(1, dist / 2);
         const plan = buildDistanceChord(d01, root, i, {
           duration: 3.9,
@@ -1202,6 +1231,15 @@ export function stepNatureChaosTone(ctx: StepContext): StepResult | null {
       if (filtered) return filtered;
       const nMax = Math.max(40, Math.min(180, Math.round(v.limit ?? 100)));
       const pVal = Math.round(v.probe ?? 0);
+      if (sonificationMode === 'direct' && pVal < 2) {
+        const primes = primesUpTo(nMax);
+        const j = i % (primes.length - 1);
+        const a = primes[j], b = primes[j + 1];
+        const gap = b - a;
+        const hz = 330 * 2 ** (gap / 12);
+        triggerChord([{ freq: 330, duration: .38 }, { freq: hz, delaySec: .26, duration: .7 }]);
+        return { nextMs: 880, readout: a + ' → ' + b + ' · Lücke ' + gap + ' · ' + gap + ' Halbtonschritte' };
+      }
       const cur = pVal >= 2 ? Math.min(nMax, pVal) : (i % (nMax - 1)) + 2;
       const { prim, readout } = triggerPrimeOrChord(cur, nMax, root, triggerTone);
       return {
@@ -1499,3 +1537,5 @@ export function stepNatureChaosTone(ctx: StepContext): StepResult | null {
       return null;
   }
 }
+
+export { buildDistanceChord, buildPrimeFactorChord };
