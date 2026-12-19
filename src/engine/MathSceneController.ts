@@ -1,3 +1,5 @@
+import { createWorldBackdrop } from './worldBackdrop';
+import { worldFor } from '../patterns/worlds';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -30,8 +32,8 @@ import {
 } from './celestialRadiance';
 import { detectDeviceQuality, DeviceQualityProfile } from './deviceTier';
 import { MeasurementResult, MeasureTool } from './measureTool';
-import { createParticleField, ParticleField } from './particleField';
-import { createQuantumStorm, QuantumStormLayer } from './quantumStorm';
+import type { ParticleField } from './particleField';
+import type { QuantumStormLayer } from './quantumStorm';
 import { createSpatialStage, SpatialStage } from './spatialStage';
 
 export type CameraPreset = 'default' | 'top' | 'front' | 'side' | 'close';
@@ -132,9 +134,9 @@ export class MathSceneController {
   private camera: THREE.PerspectiveCamera;
   private controls: OrbitControls;
   private stage: SpatialStage;
-  private particles: ParticleField;
+  private particles?: ParticleField;
   private celestialRadiance: CelestialRadianceRig;
-  private quantumStorm: QuantumStormLayer;
+  private quantumStorm?: QuantumStormLayer;
   private keyLight: THREE.DirectionalLight;
   private rimLight: THREE.DirectionalLight;
 
@@ -169,6 +171,11 @@ export class MathSceneController {
   private lastPiEmitTotal = -1;
   private last2DEmitTime = 0;
   private gridVisibleFlag = true;
+  private mapOpen = false;
+  private examplePlaying: boolean | null = null;
+  private backdrop: ReturnType<typeof createWorldBackdrop>;
+  private backdropVisible = true;
+  private worldBloom = 1;
   private userOverrode2DZoom = false;
   private defaultFog = new THREE.FogExp2(0x07090e, 0.022);
 
@@ -278,7 +285,8 @@ export class MathSceneController {
     const height = Math.max(1, container.clientHeight);
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x07090e);
+    this.backdrop = createWorldBackdrop(this.quality.tier === 'eco');
+    this.backdrop.resize(width / height);
     this.scene.fog = is2DPattern(initialPattern) ? null : this.defaultFog;
 
     this.camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 120);
@@ -357,31 +365,15 @@ export class MathSceneController {
     this.scene.add(fillLight);
 
     // Architectural spatial reference stage
-    this.stage = createSpatialStage(this.quality.dustScale);
+    this.stage = createSpatialStage();
     this.stage.updatePalette(this.currentPalette.wire);
     this.scene.add(this.stage.group);
-    this.scene.add(this.stage.ambientDust);
-
-    // Reactive two-layer mathematical particle field
-    this.particles = createParticleField(
-      this.currentPalette,
-      this.quality.particleScale
-    );
-    this.scene.add(this.particles.group);
 
     // Dynamic center point lights & volumetric god-rays for celestial models
     this.celestialRadiance = createCelestialRadianceRig(this.currentPalette);
     this.scene.add(this.celestialRadiance.coreLight);
     this.scene.add(this.celestialRadiance.coronaLight);
     this.scene.add(this.celestialRadiance.godRayGroup);
-
-    // Interactive quantum entanglement web & particle storm reactive to 3D pointer velocity
-    this.quantumStorm = createQuantumStorm(
-      this.currentPalette,
-      this.renderer.getPixelRatio(),
-      this.quality.quantumScale
-    );
-    this.scene.add(this.quantumStorm.group);
 
     // 3D cross-section guide plane
     this.clipGuideGroup = new THREE.Group();
@@ -512,7 +504,7 @@ export class MathSceneController {
       clientY: number,
       isTouch: boolean
     ): DragHandleSpec | null => {
-      if (this.measureTool.isEnabled()) return null;
+      if (this.measureTool.isEnabled() || this.examplePlaying !== null) return null;
       const handles = this.activePattern?.getDragHandles?.();
       if (!handles || handles.length === 0) return null;
       const rect = this.renderer.domElement.getBoundingClientRect();
@@ -635,8 +627,8 @@ export class MathSceneController {
 
       const ndc = toNdc(e);
       if (ndc) {
-        this.quantumStorm.onPointerMove(ndc[0], ndc[1], this.camera, this.controls.target);
-        if (this.quantumStorm.isEnabled() && !this.prefersReducedMotion) {
+        this.quantumStorm?.onPointerMove(ndc[0], ndc[1], this.camera, this.controls.target);
+        if (this.quantumStorm && !this.prefersReducedMotion) {
           this.requestRender();
         }
       }
@@ -716,8 +708,8 @@ export class MathSceneController {
       }
       const ndc = toNdc(e);
       if (ndc) {
-        this.quantumStorm.onPointerImpulse(ndc[0], ndc[1], this.camera, this.controls.target);
-        if (this.quantumStorm.isEnabled() && !this.prefersReducedMotion) {
+        this.quantumStorm?.onPointerImpulse(ndc[0], ndc[1], this.camera, this.controls.target);
+        if (this.quantumStorm && !this.prefersReducedMotion) {
           this.requestRender();
         }
       }
@@ -753,7 +745,7 @@ export class MathSceneController {
 
     this.handlePointerLeave = () => {
       this.pointerDownPos = null;
-      this.quantumStorm.onPointerLeave();
+      this.quantumStorm?.onPointerLeave();
       if (!this.activeDragHandle && this.hoveredHandleId) {
         this.hoveredHandleId = null;
         this.renderer.domElement.style.cursor = this.measureTool.isEnabled()
@@ -860,6 +852,10 @@ export class MathSceneController {
   private installMountedPattern(pattern: ActivePatternObject): void {
     this.detachPattern();
     this.activePattern = pattern;
+    if (this.examplePlaying !== null) {
+      pattern.setExample?.(true);
+      if (pattern.setExample) pattern.updateGeometry(this.currentValues, this.currentPalette);
+    }
     this.activePattern.setBloomLoop?.(this.bloomLoop);
     this.activePattern.setBloomSpeed?.(this.bloomSpeed);
     this.activePattern.setSpiralMode?.(this.spiralMode);
@@ -873,6 +869,11 @@ export class MathSceneController {
   private mountPattern(id: PatternId, values: Record<string, number>): void {
     const token = ++this.mountToken;
     this.currentPatternId = id;
+    const world = worldFor(id);
+    this.scene.background = this.backdrop.select(world, this.backdropVisible);
+    this.keyLight.intensity = world.key;
+    this.rimLight.intensity = world.rim;
+    this.worldBloom = world.bloom;
     this.currentValues = sanitizePatternValues(id, values);
     this.userOverrode2DZoom = false;
     this.scene.fog = is2DPattern(id) ? null : this.defaultFog;
@@ -947,7 +948,25 @@ export class MathSceneController {
     this.scheduleNextFrame();
   }
 
-  public setPattern(id: PatternId, values: Record<string, number>): void {
+  public setMapOpen(open: boolean): void {
+    this.mapOpen = open;
+    if (open) this.stopLoop();
+    else {
+      this.lastTime = performance.now();
+      this.requestRender();
+    }
+  }
+
+  public setBackdropVisible(visible: boolean): void {
+    this.backdropVisible = visible;
+    this.scene.background = this.backdrop.select(worldFor(this.currentPatternId), visible);
+    this.requestRender();
+  }
+
+  public setPattern(id: PatternId, values: Record<string, number>, paletteId?: PaletteId): void {
+    this.examplePlaying = null;
+    this.activePattern?.setExample?.(false);
+    if (paletteId) this.applyPalette(paletteId, id === this.currentPatternId);
     if (id === this.currentPatternId) {
       this.updateValues(values);
       return;
@@ -1001,7 +1020,7 @@ export class MathSceneController {
    * animating, so geometry is only rebuilt when the plate figure changes.
    */
   public setLiveValues(id: PatternId, values: Record<string, number>): void {
-    if (id !== this.currentPatternId) return;
+    if (id !== this.currentPatternId || this.examplePlaying !== null) return;
     const live = sanitizePatternValues(id, values);
     const figureChanged =
       live.modeN !== this.currentValues.modeN ||
@@ -1015,18 +1034,23 @@ export class MathSceneController {
   }
 
   public setPalette(paletteId: PaletteId): void {
+    this.applyPalette(paletteId, true);
+  }
+
+  private applyPalette(paletteId: PaletteId, updateModel: boolean): void {
     if (this.currentPalette === PALETTES[paletteId]) return;
     this.currentPalette = PALETTES[paletteId];
     this.keyLight.color.setHex(this.currentPalette.keyLight);
     this.rimLight.color.setHex(this.currentPalette.rimLight);
     this.stage.updatePalette(this.currentPalette.wire);
-    this.particles.updatePalette(this.currentPalette);
+    this.particles?.updatePalette(this.currentPalette);
     this.celestialRadiance.updatePalette(this.currentPalette);
-    this.quantumStorm.updatePalette(this.currentPalette);
+    this.quantumStorm?.updatePalette(this.currentPalette);
     this.clipGuideFillMat.color.set(this.currentPalette.accentHex);
     this.clipGuideLineMat.color.set(this.currentPalette.accentHex);
     this.dragRingMat.color.set(this.currentPalette.accentHex);
     this.measureTool.updatePalette(this.currentPalette);
+    if (!updateModel) return;
     this.guardPattern('updatePalette', (p) =>
       p.updatePalette(this.currentPalette, this.currentValues)
     );
@@ -1111,6 +1135,21 @@ export class MathSceneController {
     });
   }
 
+  public showExample(id: PatternId, values: Record<string, number>, active: boolean): void {
+    if (id !== this.currentPatternId || this.disposed) return;
+    if (!active && this.examplePlaying === null) return;
+    this.examplePlaying = active ? (this.examplePlaying ?? true) : null;
+    this.hoveredHandleId = null;
+    this.activePattern?.setExample?.(active);
+    this.updateValues(values);
+  }
+
+  public playExample(playing: boolean): void {
+    if (this.examplePlaying === null) return;
+    this.examplePlaying = playing;
+    this.requestRender();
+  }
+
   public setPlaying(playing: boolean): void {
     this.playing = playing;
     this.fpsAccumTime = 0;
@@ -1124,8 +1163,29 @@ export class MathSceneController {
     this.requestRender();
   }
 
-  public setParticlesVisible(visible: boolean): void {
-    this.particles.setVisible(visible);
+  // Only allocate buffers and textures while the layer is requested. A quick
+  // second toggle can cancel the request before the module finishes loading.
+  public async mountLayer(key: 'particles' | 'quantumStorm', signal: AbortSignal): Promise<void> {
+    if (key === 'particles') {
+      const { createParticleField } = await import('./particleField');
+      if (signal.aborted || this.disposed || this.particles) return;
+      this.particles = createParticleField(this.currentPalette, this.quality.particleScale);
+    } else {
+      const { createQuantumStorm } = await import('./quantumStorm');
+      if (signal.aborted || this.disposed || this.quantumStorm) return;
+      this.quantumStorm = createQuantumStorm(
+        this.currentPalette, this.renderer.getPixelRatio(), this.quality.quantumScale
+      );
+    }
+    const layer = this[key]!;
+    this.scene.add(layer.group);
+    signal.addEventListener('abort', () => {
+      if (this.disposed || this[key] !== layer) return;
+      this.scene.remove(layer.group);
+      this[key] = undefined;
+      layer.dispose();
+      this.requestRender();
+    }, { once: true });
     this.requestRender();
   }
 
@@ -1136,11 +1196,6 @@ export class MathSceneController {
 
   public setGodRayColorShift(enabled: boolean): void {
     this.celestialRadiance.setColorShiftEnabled(enabled);
-    this.requestRender();
-  }
-
-  public setQuantumWebEnabled(enabled: boolean): void {
-    this.quantumStorm.setEnabled(enabled);
     this.requestRender();
   }
 
@@ -1527,6 +1582,7 @@ export class MathSceneController {
     const width = Math.max(1, this.container.clientWidth);
     const height = Math.max(1, this.container.clientHeight);
     this.applyViewShift(this.viewShift);
+    this.backdrop.resize(width / height);
     this.renderer.setSize(width, height);
     if (this.composer) {
       this.composer.setPixelRatio(this.renderer.getPixelRatio());
@@ -1652,7 +1708,7 @@ export class MathSceneController {
   }
 
   private scheduleNextFrame(): void {
-    if (this.disposed || this.contextLost || this.tabHidden || this.frameScheduled) return;
+    if (this.disposed || this.contextLost || this.tabHidden || this.mapOpen || this.frameScheduled) return;
     this.frameScheduled = true;
     if (this.isSoftwareGl) {
       this.afterDraw(this.tick);
@@ -1663,7 +1719,7 @@ export class MathSceneController {
 
   private projectCalloutAnchors(): void {
     const cb = this.callbacks.onProjectAnchors;
-    if (!cb) return;
+    if (!cb || !this.calloutAnchors.length) return;
     const width = this.container.clientWidth;
     const height = this.container.clientHeight;
     if (width <= 0 || height <= 0) return;
@@ -1742,7 +1798,7 @@ export class MathSceneController {
   private setRenderScale(pixelRatio: number): void {
     this.renderer.setPixelRatio(pixelRatio);
     this.composer?.setPixelRatio(pixelRatio);
-    this.quantumStorm.setPixelRatio(pixelRatio);
+    this.quantumStorm?.setPixelRatio(pixelRatio);
   }
 
   /**
@@ -1782,7 +1838,6 @@ export class MathSceneController {
       this.bloomPass?.setSize(size.x * screenRatio, size.y * screenRatio);
       if (transparent) {
         hide(this.stage.group);
-        hide(this.stage.ambientDust);
         this.scene.background = new THREE.Color(0x000000);
       }
       this.drawFrame();
@@ -1863,7 +1918,7 @@ export class MathSceneController {
   private tick = (): void => {
     if (this.disposed) return;
     this.frameScheduled = false;
-    if (this.contextLost || this.tabHidden) return;
+    if (this.contextLost || this.tabHidden || this.mapOpen) return;
 
     this.isTicking = true;
     this.renderRequested = false;
@@ -1874,7 +1929,7 @@ export class MathSceneController {
       const delta = Math.min(0.05, frameSeconds);
       this.lastTime = now;
 
-      const activePlay = this.playing && !this.prefersReducedMotion;
+      const activePlay = (this.examplePlaying ?? this.playing) && !this.prefersReducedMotion;
       if (activePlay) {
         this.elapsed += delta;
 
@@ -1904,7 +1959,7 @@ export class MathSceneController {
         this.stepCameraSpring(delta);
       } else if (
         activePlay &&
-        this.autoOrbit &&
+        this.examplePlaying === null && this.autoOrbit &&
         !this.isUserDragging &&
         !is2DPattern(this.currentPatternId)
       ) {
@@ -1949,8 +2004,7 @@ export class MathSceneController {
       if (!this.camTransitionActive) {
         controlsChanged = this.controls.update();
       }
-      this.stage.update(this.elapsed);
-      this.particles.update(
+      this.particles?.update(
         this.elapsed,
         delta,
         this.currentPatternId,
@@ -2032,7 +2086,7 @@ export class MathSceneController {
         delta,
         activePlay
       );
-      this.quantumStorm.update(
+      this.quantumStorm?.update(
         this.elapsed,
         delta,
         this.camera,
@@ -2085,7 +2139,7 @@ export class MathSceneController {
         }
       }
 
-      const wantedBloom = this.activePattern?.getBloomScale?.() ?? 1;
+      const wantedBloom = this.activePattern?.getBloomScale?.() ?? this.worldBloom;
       if (Math.abs(wantedBloom - this.patternBloomScale) > 0.004) {
         this.patternBloomScale = wantedBloom;
         if (this.bloomPass) this.bloomPass.strength = this.effectiveBloomStrength();
@@ -2125,7 +2179,7 @@ export class MathSceneController {
           wasViewShifting ||
           this.viewShift !== this.viewShiftGoal ||
           controlsChanged ||
-          this.quantumStorm.isActive() ||
+          this.quantumStorm?.isActive() ||
           this.renderRequested);
 
       if (needsAnotherFrame) {
@@ -2215,10 +2269,11 @@ export class MathSceneController {
       this.handleContextRestored
     );
     this.detachPattern();
-    this.particles.dispose();
+    this.particles?.dispose();
     this.celestialRadiance.dispose();
-    this.quantumStorm.dispose();
+    this.quantumStorm?.dispose();
     this.stage.dispose();
+    this.backdrop.dispose();
     this.measureTool.dispose();
     this.dragIndicator.traverse((obj) => {
       const geo = (obj as THREE.Mesh).geometry;

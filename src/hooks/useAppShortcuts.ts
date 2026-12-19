@@ -66,6 +66,7 @@ export function useAppShortcuts(opts: UseAppShortcutsOptions): void {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (document.querySelector('[data-walk]')) return;
       if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         if (!helpOpen) toggleCommandPalette();

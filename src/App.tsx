@@ -1,3 +1,5 @@
+import { worldFor } from './patterns/worlds';
+import type { WalkId } from './patterns/walkthroughs';
 import type { LibrarySection } from './components/librarySections';
 import { dragHints } from './patterns/discovery';
 import {
@@ -6,11 +8,13 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AmbientSynth, SonificationMode } from './audio/AmbientSynth';
@@ -18,7 +22,8 @@ import { micModel } from './audio/micMapping';
 import { AppHeader, HeaderMenuId } from './components/AppHeader';
 import { CommandAction, CommandPalette } from './components/CommandPalette';
 import { GoldenSpiralOverlay } from './components/GoldenSpiralOverlay';
-import { InfoDrawer } from './components/InfoDrawer';
+import type { KnowledgeTab } from './components/Knowledge';
+import type { SeriesBook } from './patterns/series';
 import { MeasureOverlay } from './components/MeasureOverlay';
 import { MicControls } from './components/MicControls';
 import { ModelSidebar } from './components/ModelSidebar';
@@ -30,17 +35,10 @@ import {
   DEFAULT_SPIRAL_SETTINGS,
   SpiralSettings,
 } from './components/SpiralControls';
-import { TechCallouts, TechCalloutsHandle } from './components/TechCallouts';
+import type { TechCalloutsHandle } from './components/TechCallouts';
 import { TourOverlay } from './components/TourOverlay';
 import { ValuesPanel } from './components/ValuesPanel';
 import { ViewBar } from './components/ViewBar';
-import {
-  CameraMenu,
-  ClipMenu,
-  LookMenu,
-  ShowMenu,
-  ViewMenu,
-} from './components/ViewMenu';
 import {
   BloomConfig,
   CameraPreset,
@@ -63,7 +61,6 @@ import { StepExplainCard } from './components/StepExplainCard';
 import type { SpiralMode } from './patterns/phyllotaxis';
 import { useAppShortcuts } from './hooks/useAppShortcuts';
 import { useMicrophone } from './hooks/useMicrophone';
-import { PATTERN_CALLOUTS } from './patterns/callouts';
 import {
   is2DPattern,
   supportsCustomFormula,
@@ -122,13 +119,37 @@ import {
 } from './utils/exportImage';
 import {
   buildHash,
-  DEFAULT_PALETTE,
   parseHash,
   SharedView,
 } from './utils/shareLink';
 
 const DEFAULT_PATTERN: PatternId = 'fibonacci';
+const KnowledgeMap = lazy(() => import('./components/KnowledgeMap'));
+const Walkthrough = lazy(() => import('./components/Walkthrough'));
 const ExperimentPanel = lazy(() => import('./components/ExperimentPanel'));
+const InfoDrawer = lazy(() => import('./components/InfoDrawer').then(m => ({ default: m.InfoDrawer })));
+const TechCallouts = lazy(() => import('./components/TechCallouts').then(m => ({ default: m.TechCallouts })));
+const loadViewMenus = () => import('./components/ViewMenu');
+const ViewMenu = lazy(() => loadViewMenus().then(m => ({ default: m.ViewMenu })));
+const LookMenu = lazy(() => loadViewMenus().then(m => ({ default: m.LookMenu })));
+const ClipMenu = lazy(() => loadViewMenus().then(m => ({ default: m.ClipMenu })));
+const CameraMenu = lazy(() => loadViewMenus().then(m => ({ default: m.CameraMenu })));
+const ShowMenu = lazy(() => loadViewMenus().then(m => ({ default: m.ShowMenu })));
+
+function OptionalPanel({ children, onClose, label }: {
+  children: ReactNode;
+  onClose: () => void;
+  label: string;
+}) {
+  const notice = 'fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-neutral-900 p-3 text-sm text-white shadow-xl';
+  return (
+    <ErrorBoundary fallback={<button className={notice} onClick={onClose}>{label} nicht verfügbar · Schließen</button>}>
+      <Suspense fallback={<button className={notice} onClick={onClose}>{label} wird geladen … Abbrechen</button>}>
+        {children}
+      </Suspense>
+    </ErrorBoundary>
+  );
+}
 
 const COLUMN_MIN = 900;
 const desktopMedia = window.matchMedia('(min-width: 900px)');
@@ -165,9 +186,31 @@ function readSharedView(): SharedView {
     parseHash(window.location.hash) ?? {
       patternId: DEFAULT_PATTERN,
       values: sanitizePatternValues(DEFAULT_PATTERN),
-      paletteId: DEFAULT_PALETTE,
+      paletteId: worldFor(DEFAULT_PATTERN).paletteId,
+      worldColors: true,
     }
   );
+}
+
+function useSceneLayer(
+  controller: RefObject<MathSceneController | null>,
+  key: 'particles' | 'quantumStorm',
+  onError: (message: string) => void
+) {
+  const [enabled, setEnabled] = useState(false);
+  const toggle = useCallback(() => setEnabled(value => !value), []);
+  useEffect(() => {
+    if (!enabled || !controller.current) return;
+    const request = new AbortController();
+    controller.current.mountLayer(key, request.signal).catch(error => {
+      if (request.signal.aborted) return;
+      console.error('[PhiRaum]', key, error);
+      setEnabled(false);
+      onError(key === 'particles' ? 'Partikel konnten nicht geladen werden.' : 'Das Quantennetz konnte nicht geladen werden.');
+    });
+    return () => request.abort();
+  }, [enabled, controller, key, onError]);
+  return [enabled, toggle] as const;
 }
 
 export default function App() {
@@ -185,6 +228,8 @@ export default function App() {
   const [desktopValues, setDesktopValues] = useState(true);
   const [compactValues, setCompactValues] = useState(false);
   const [labOpen, setLabOpen] = useState(false);
+  const seriesBook = useRef<SeriesBook>({});
+  const [readingTab, setReadingTab] = useState<KnowledgeTab>('intro');
   const [discoveries, setDiscoveries] = useState<ReadonlySet<PatternId>>(() => new Set());
   const markDiscovered = useCallback((id: PatternId) => {
     setDiscoveries(prev => prev.has(id) ? prev : new Set([...prev, id]));
@@ -205,12 +250,22 @@ export default function App() {
   const allValuesRef = useRef<AllPatternValues>(allValues);
   allValuesRef.current = allValues;
   const [paletteId, setPaletteId] = useState<PaletteId>(initialView.paletteId);
+  const [worldColors, setWorldColors] = useState(initialView.worldColors === true);
+  const worldColorsRef = useRef(worldColors);
+  const [backdrop, setBackdrop] = useState(true);
   const paletteIdRef = useRef<PaletteId>(paletteId);
   paletteIdRef.current = paletteId;
   const [playing, setPlaying] = useState<boolean>(true);
   const [gridVisible, setGridVisible] = useState<boolean>(true);
-  const [particlesVisible, setParticlesVisible] = useState<boolean>(true);
-  const [calloutsVisible, setCalloutsVisible] = useState<boolean>(false);
+  const [mapOpen, setMapOpen] = useState(false);
+  const [walk, setWalk] = useState<WalkId | null>(null);
+  const walkOrigin = useRef<HTMLElement | null>(null);
+  const mapDialog = useRef<HTMLDialogElement>(null);
+  const [layerError, setLayerError] = useState('');
+  const [particlesVisible, handleToggleParticles] = useSceneLayer(controllerRef, 'particles', setLayerError);
+  // Keep manually pinned hints after hiding them, but load nothing before the first use.
+  const [calloutState, setCalloutsVisible] = useState<boolean | undefined>(undefined);
+  const calloutsVisible = calloutState === true;
   const [spiralGuideVisible, setSpiralGuideVisible] = useState<boolean>(false);
   const [wireframe, setWireframe] = useState<boolean>(false);
   const [autoOrbit, setAutoOrbit] = useState<boolean>(true);
@@ -220,7 +275,7 @@ export default function App() {
   });
   const [godRaysEnabled, setGodRaysEnabled] = useState<boolean>(true);
   const [godRayColorShift, setGodRayColorShift] = useState<boolean>(true);
-  const [quantumWebEnabled, setQuantumWebEnabled] = useState<boolean>(true);
+  const [quantumWebEnabled, handleToggleQuantumWeb] = useSceneLayer(controllerRef, 'quantumStorm', setLayerError);
   const [clippingConfig, setClippingConfig] = useState<ClippingConfig>({
     ...DEFAULT_CLIPPING_CONFIG,
   });
@@ -238,10 +293,10 @@ export default function App() {
   const [openMenu, setOpenMenu] = useState<MenuId | null>(null);
   // Werden nach ihrer Definition weiter unten gesetzt; die Hooks brauchen sie früher
   const selectPatternRef = useRef<
-    (id: PatternId, updateUrl?: boolean, clearTour?: boolean) => void
+    (id: PatternId, updateUrl?: boolean, clearTour?: boolean, tourColor?: PaletteId) => void
   >(() => {});
-  const selectPaletteRef = useRef<(id: PaletteId) => void>(() => {});
   const sceneStatus = useSceneStatus();
+  const { patternError } = sceneStatus;
   const {
     contextLost,
     webglError,
@@ -280,7 +335,6 @@ export default function App() {
     setAllValues,
     controllerRef,
     selectPatternRef,
-    selectPaletteRef,
     onStart: () => {
       setLabOpen(false);
       setOpenMenu(null);
@@ -357,9 +411,10 @@ export default function App() {
   const activePattern = PATTERN_MAP[patternId];
   const activeValues = allValues[patternId];
   const activePalette = PALETTES[paletteId];
-  const activeCallouts = PATTERN_CALLOUTS[patternId];
   const is2D = is2DPattern(patternId);
-  const leftColumnOpen = desktop && !presenting && (valuesOpen || modelMenuOpen || labOpen);
+  const leftColumnOpen = desktop && !walk && !presenting && (valuesOpen || modelMenuOpen || labOpen);
+  const reading = openMenu === 'info' && !presenting;
+  const canExperiment = !activeTour && !stepExplain && !measurement.active && !webglError && !contextLost && !patternError;
   const spiralShown = spiralGuideVisible && supportsSpiralGuide(patternId);
 
   const mic = useMicrophone(patternId, allValuesRef, controllerRef);
@@ -461,9 +516,6 @@ export default function App() {
             },
           }
         );
-        ctrl.setCalloutAnchors(
-          PATTERN_CALLOUTS[initialPattern].map((c) => c.anchor(values))
-        );
         setBloomConfig(ctrl.getBloomConfig());
         controllerRef.current = ctrl;
       } catch {
@@ -487,19 +539,16 @@ export default function App() {
     controllerRef.current?.setGuidedHandle(labOpen ? dragHints[patternId]?.[0] ?? null : null);
   }, [labOpen, patternId]);
 
-  // Keep 3D callout anchor world coordinates synced with pattern & parameter changes
-  useEffect(() => {
-    controllerRef.current?.setCalloutAnchors(
-      activeCallouts.map((c) => c.anchor(activeValues))
-    );
-  }, [activeCallouts, activeValues]);
+  const updateAnchors = useCallback((points: Array<[number, number, number]>) => {
+    controllerRef.current?.setCalloutAnchors(points);
+  }, []);
 
   // Center the model in the space next to the left column
   useEffect(() => {
     const update = () => {
       const width = window.innerWidth;
       const shift =
-        leftColumnOpen && width >= COLUMN_MIN
+        leftColumnOpen && !reading && width >= COLUMN_MIN
           ? Math.round(Math.min(modelMenuOpen || labOpen ? 184 : 158, width * 0.17))
           : 0;
       setViewShift(shift);
@@ -508,7 +557,7 @@ export default function App() {
     update();
     window.addEventListener('resize', update);
     return () => window.removeEventListener('resize', update);
-  }, [leftColumnOpen, modelMenuOpen, labOpen]);
+  }, [leftColumnOpen, modelMenuOpen, labOpen, reading]);
 
   const handleToggleSound = useCallback(() => {
     const target = !soundEnabled;
@@ -535,6 +584,23 @@ export default function App() {
     synthRef.current?.setSonificationMode(mode);
   }, []);
 
+  useLayoutEffect(() => {
+    const dialog = mapDialog.current;
+    if (!mapOpen || !dialog) return;
+    const controller = controllerRef.current;
+    const origin = document.activeElement;
+    dialog.showModal();
+    controller?.setMapOpen(true);
+    return () => {
+      dialog.close();
+      controller?.setMapOpen(false);
+      if (origin instanceof HTMLElement && origin.isConnected) origin.focus({ preventScroll: true });
+    };
+  }, [mapOpen]);
+
+  const openMap = () => setMapOpen(true);
+  const closeMap = () => setMapOpen(false);
+
   const closeMenu = useCallback(() => setOpenMenu(null), []);
 
   const toggleValues = useCallback(() => {
@@ -559,6 +625,7 @@ export default function App() {
   }, [modelMenuOpen, openSection]);
 
   const toggleMenu = useCallback((id: MenuId) => {
+    if (id === 'info') setReadingTab('intro');
     setOpenMenu((prev) => (prev === id ? null : id));
     setModelMenuOpen(false);
     setCompactValues(false);
@@ -665,7 +732,11 @@ export default function App() {
   );
 
   const handleSelectPattern = useCallback(
-    (id: PatternId, updateUrl = true, clearTour = true) => {
+    (id: PatternId, updateUrl = true, clearTour = true, tourColor?: PaletteId) => {
+      setWalk(null);
+      const nextPalette = worldColorsRef.current
+        ? tourColor ?? worldFor(id).paletteId
+        : paletteIdRef.current;
       setLabOpen(false);
       cancelTween();
       if (clearTour) setActiveTour(null);
@@ -674,7 +745,8 @@ export default function App() {
           buildHash({
             patternId: target,
             values: allValuesRef.current[target],
-            paletteId: paletteIdRef.current,
+            paletteId: target === id ? nextPalette : paletteIdRef.current,
+            worldColors: worldColorsRef.current,
             formula: supportsCustomFormula(target)
               ? customFormulasRef.current[target as 'linear2d' | 'exponential2d']
               : undefined,
@@ -702,8 +774,10 @@ export default function App() {
           polygonN: Math.max(3, Math.round(currentVals?.polygon ?? 10)),
         });
       }
-      controllerRef.current?.setPattern(id, currentVals);
-      synthRef.current?.updateState({ patternId: id, values: currentVals });
+      paletteIdRef.current = nextPalette;
+      setPaletteId(nextPalette);
+      controllerRef.current?.setPattern(id, currentVals, nextPalette);
+      synthRef.current?.updateState({ patternId: id, values: currentVals, paletteId: nextPalette });
     },
     [cancelTween, setActiveTour, setPatternError]
   );
@@ -868,7 +942,10 @@ export default function App() {
     [patternId]
   );
 
-  const handleSelectPalette = useCallback((id: PaletteId) => {
+  const handleSelectPalette = useCallback((id: PaletteId, automatic = false) => {
+    worldColorsRef.current = automatic;
+    setWorldColors(automatic);
+    paletteIdRef.current = id;
     setPaletteId(id);
     controllerRef.current?.setPalette(id);
     synthRef.current?.updateState({ paletteId: id });
@@ -877,8 +954,11 @@ export default function App() {
   // Browser back/forward and hand-edited URLs
   useEffect(() => {
     const onPopState = () => {
+      setMapOpen(false);
       const view = readSharedView();
-      handleSelectPalette(view.paletteId);
+      worldColorsRef.current = view.worldColors === true;
+      setWorldColors(worldColorsRef.current);
+      paletteIdRef.current = view.paletteId;
       allValuesRef.current = {
         ...allValuesRef.current,
         [view.patternId]: view.values,
@@ -901,16 +981,27 @@ export default function App() {
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, [handleSelectPalette, handleSelectPattern]);
+  }, [handleSelectPattern]);
+
+  const scenery = {
+    worldColors,
+    toggleColors: () => handleSelectPalette(worldColors ? paletteId : worldFor(patternId).paletteId, !worldColors),
+    backdrop,
+    toggleBackdrop: () => {
+      controllerRef.current?.setBackdropVisible(!backdrop);
+      setBackdrop(!backdrop);
+    },
+  };
 
   const hash = useMemo(() => buildHash({
     patternId,
     values: activeValues,
     paletteId,
+    worldColors,
     formula: supportsCustomFormula(patternId)
       ? customFormulas[patternId as 'linear2d' | 'exponential2d']
       : undefined,
-  }), [patternId, activeValues, paletteId, customFormulas]);
+  }), [patternId, activeValues, paletteId, worldColors, customFormulas]);
 
   // Keep the address bar current without filling the browser history
   useEffect(() => {
@@ -941,7 +1032,6 @@ export default function App() {
   };
 
   selectPatternRef.current = handleSelectPattern;
-  selectPaletteRef.current = handleSelectPalette;
 
   const handleTogglePlaying = useCallback(() => {
     setPlaying((prev) => {
@@ -956,14 +1046,6 @@ export default function App() {
     setGridVisible((prev) => {
       const next = !prev;
       controllerRef.current?.setGridVisible(next);
-      return next;
-    });
-  }, []);
-
-  const handleToggleParticles = useCallback(() => {
-    setParticlesVisible((prev) => {
-      const next = !prev;
-      controllerRef.current?.setParticlesVisible(next);
       return next;
     });
   }, []);
@@ -1012,14 +1094,6 @@ export default function App() {
     setGodRayColorShift((prev) => {
       const next = !prev;
       controllerRef.current?.setGodRayColorShift(next);
-      return next;
-    });
-  }, []);
-
-  const handleToggleQuantumWeb = useCallback(() => {
-    setQuantumWebEnabled((prev) => {
-      const next = !prev;
-      controllerRef.current?.setQuantumWebEnabled(next);
       return next;
     });
   }, []);
@@ -1287,6 +1361,57 @@ export default function App() {
     controller.applyCameraPreset('top');
   }, [autoOrbit, playing]);
 
+  const previewStep = useCallback((id: WalkId, values: Record<string, number>) => {
+    if (patternIdRef.current !== id) return;
+    controllerRef.current?.showExample(id, values, true);
+    synthRef.current?.updateState({ values });
+  }, []);
+  const playStep = useCallback((active: boolean) => {
+    controllerRef.current?.playExample(active);
+    synthRef.current?.updateState({ playing: active });
+  }, []);
+  const endWalk = useCallback(() => setWalk(null), []);
+  useLayoutEffect(() => {
+    if (!walk) return;
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        endWalk();
+      }
+    };
+    window.addEventListener('keydown', escape);
+    return () => {
+      window.removeEventListener('keydown', escape);
+      const current = patternIdRef.current;
+      const values = allValuesRef.current[current];
+      controllerRef.current?.showExample(walk, values, false);
+      synthRef.current?.updateState({ values, playing });
+      requestAnimationFrame(() => {
+        const origin = walkOrigin.current;
+        if (origin?.isConnected) origin.focus({ preventScroll: true });
+        else document.querySelector<HTMLButtonElement>('.exhibit-question')?.focus({ preventScroll: true });
+      });
+    };
+  }, [walk, endWalk, playing]);
+  useEffect(() => {
+    if (webglError || contextLost || patternError) endWalk();
+  }, [webglError, contextLost, patternError, endWalk]);
+  const startWalk = () => {
+    walkOrigin.current = document.activeElement as HTMLElement | null;
+    cancelTween();
+    stopParamAnimation();
+    if (micStatus !== 'off') stopMic();
+    setOpenMenu(null);
+    setLabOpen(false);
+    setModelMenuOpen(false);
+    if (patternId === 'fibonacci') {
+      setCompactValues(false);
+      handleStartStepExplain();
+    } else {
+      setWalk(patternId);
+    }
+  };
+
   const handleExitStepExplain = useCallback(() => {
     controllerRef.current?.setStepExplain(false);
     controllerRef.current?.applyCameraPreset('default');
@@ -1314,7 +1439,9 @@ export default function App() {
 
   return (
     <div
-      data-controls={(labOpen || compactValues) && !desktop && !presenting && !modelMenuOpen && !measurement.active && !stepExplain && !activeTour && (labOpen || !spiralShown) ? 'compact' : undefined}
+      data-walk={walk ?? undefined}
+      data-reading={reading ? (leftColumnOpen ? 'both' : 'right') : undefined}
+      data-controls={(labOpen || compactValues) && !reading && !desktop && !presenting && !modelMenuOpen && !measurement.active && !stepExplain && !activeTour && (labOpen || !spiralShown) ? 'compact' : undefined}
       className="relative w-full h-full overflow-hidden bg-[#07090e] select-none"
       style={
         {
@@ -1335,34 +1462,47 @@ export default function App() {
         aria-label={`Interaktive 3D-Ansicht: ${activePattern.title}`}
       />
 
+      {walk && (
+        <ErrorBoundary fallback={<button className="walk-fallback" onClick={endWalk}>Erklärung nicht verfügbar · Zurück</button>}>
+          <Suspense fallback={<button className="walk-fallback" onClick={endWalk}>Lade Erklärung … Abbrechen</button>}>
+            <Walkthrough id={walk} onPreview={previewStep} onPlay={playStep} onExit={endWalk}
+              onKeep={values => { applyExperiment(values); endWalk(); }}/>
+          </Suspense>
+        </ErrorBoundary>
+      )}
       {/* Dynamic 3D-Tracked Callout Boxes */}
-      <TechCallouts
-        ref={calloutsRef}
-        specs={activeCallouts}
-        values={{
-          ...shownValues,
-          _bloom: bloomProgress,
-          _piEst: piStats.estimate,
-          _piTotal: piStats.total,
-          _piInside: piStats.inside,
-          _eqX: eqStats.x,
-          _eqY: eqStats.y,
-          _eqSlope: eqStats.slope,
-          _eqTheta: eqStats.theta,
-          _eqRadius: eqStats.radius,
-        }}
-        palette={activePalette}
-        visible={calloutsVisible && !activeTour && !stepExplain && !webglError && !contextLost}
-        sidebarOpen={leftColumnOpen}
-        dockHeight={dockHeight}
-        hasRightChart={
-          showChart && !presenting && (patternId === 'fibonacci' || patternId === 'pi')
-        }
-        formula={formula}
-        modelNote={activePattern.natureNote}
-        patternId={patternId}
-        onFocusAnchor={handleFocusAnchor}
-      />
+      {calloutState !== undefined && (
+        <OptionalPanel label="Hinweisansicht" onClose={() => setCalloutsVisible(undefined)}>
+          <TechCallouts
+            ref={calloutsRef}
+            anchorValues={activeValues}
+            onAnchorsChange={updateAnchors}
+            values={{
+              ...shownValues,
+              _bloom: bloomProgress,
+              _piEst: piStats.estimate,
+              _piTotal: piStats.total,
+              _piInside: piStats.inside,
+              _eqX: eqStats.x,
+              _eqY: eqStats.y,
+              _eqSlope: eqStats.slope,
+              _eqTheta: eqStats.theta,
+              _eqRadius: eqStats.radius,
+            }}
+            palette={activePalette}
+            visible={calloutsVisible && !walk && !reading && !activeTour && !stepExplain && !webglError && !contextLost}
+            sidebarOpen={leftColumnOpen}
+            dockHeight={dockHeight}
+            hasRightChart={
+              showChart && !presenting && (patternId === 'fibonacci' || patternId === 'pi')
+            }
+            formula={formula}
+            modelNote={activePattern.natureNote}
+            patternId={patternId}
+            onFocusAnchor={handleFocusAnchor}
+          />
+        </OptionalPanel>
+      )}
 
       {/* Optional 2D Golden Ratio Logarithmic Spiral Overlay */}
       <GoldenSpiralOverlay
@@ -1374,7 +1514,7 @@ export default function App() {
       />
 
       {/* Real-Time Recharts Exponential Growth & Golden Ratio Divergence Graph (Fibonacci only) */}
-      {showChart && patternId === 'fibonacci' && !presenting && !stepExplain && !webglError && !contextLost && (
+      {showChart && !reading && patternId === 'fibonacci' && !presenting && !stepExplain && !webglError && !contextLost && (
         <ChartSlot>
           <FibonacciGrowthChart
             bloomProgress={bloomProgress}
@@ -1387,7 +1527,7 @@ export default function App() {
       )}
 
       {/* Real-Time Recharts Continuous Pi Convergence Graph (Pi only) */}
-      {showChart && patternId === 'pi' && !presenting && !webglError && !contextLost && (
+      {showChart && !reading && patternId === 'pi' && !presenting && !webglError && !contextLost && (
         <ChartSlot>
           <PiConvergenceChart
             stats={piStats}
@@ -1399,6 +1539,10 @@ export default function App() {
         </ChartSlot>
       )}
 
+      {layerError && (
+        <button className="fixed top-20 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-neutral-900 p-3 text-sm text-white"
+          onClick={() => setLayerError('')}>{layerError} · Schließen</button>
+      )}
       <SceneNotices
         patternId={patternId}
         status={sceneStatus}
@@ -1416,6 +1560,29 @@ export default function App() {
         />
       ) : (
         <>
+          {mapOpen && (
+            <dialog ref={mapDialog} className="atlas-dialog" aria-label="Wissenskarte"
+              onCancel={e => { e.preventDefault(); closeMap(); }}
+              onKeyDown={e => e.stopPropagation()}
+              onClick={e => { if (e.target === e.currentTarget) closeMap(); }}>
+              <ErrorBoundary fallback={<div className="atlas-message" role="alert">
+                Die Karte konnte nicht geladen werden. <button onClick={closeMap}>Schließen</button>
+              </div>}>
+                <Suspense fallback={<div className="atlas-message" role="status">
+                  Wissenskarte wird geladen … <button onClick={closeMap}>Schließen</button>
+                </div>}>
+                  <KnowledgeMap start={patternId} onClose={closeMap}
+                    onOpen={id => {
+                      closeMap();
+                      closeMenu();
+                      setModelMenuOpen(false);
+                      if (id !== patternId) handleSelectPattern(id);
+                    }}
+                    onTour={(tour, index) => { closeMap(); handleStartTour(tour, index); }}/>
+                </Suspense>
+              </ErrorBoundary>
+            </dialog>
+          )}
           <AppHeader
             patternId={patternId}
             activePattern={activePattern}
@@ -1437,123 +1604,135 @@ export default function App() {
             openMenu={openMenu}
             onSelectPattern={handleSelectPattern}
             onOpenSection={openSection}
+            onOpenMap={openMap}
             onToggleMenu={toggleMenu}
             onOpenSearch={toggleCommandPalette}
           />
 
-          {openMenu === 'view' && (
-            <ViewMenu
-              paletteId={paletteId}
-              wireframe={wireframe}
-              particlesVisible={particlesVisible}
-              gridVisible={gridVisible}
-              calloutsVisible={calloutsVisible}
-              autoOrbit={autoOrbit}
-              bloomConfig={bloomConfig}
-              godRaysEnabled={godRaysEnabled}
-              godRayColorShift={godRayColorShift}
-              quantumWebEnabled={quantumWebEnabled}
-              clippingConfig={clippingConfig}
-              measureEnabled={measurement.active}
-              onChangeClippingConfig={handleChangeClippingConfig}
-              onToggleMeasure={handleToggleMeasure}
-              onSelectPalette={handleSelectPalette}
-              onToggleWireframe={handleToggleWireframe}
-              onToggleParticles={handleToggleParticles}
-              onToggleGrid={handleToggleGrid}
-              onToggleCallouts={handleToggleCallouts}
-              onToggleAutoOrbit={handleToggleAutoOrbit}
-              onChangeBloomConfig={handleChangeBloomConfig}
-              onToggleGodRays={handleToggleGodRays}
-              onToggleGodRayColorShift={handleToggleGodRayColorShift}
-              onToggleQuantumWeb={handleToggleQuantumWeb}
-              onApplyCameraPreset={handleApplyCameraPreset}
-              is2D={is2D}
-              onReset2DGrowth={handleResetGrowth}
-              onResetCamera={handleResetCamera}
-              fullscreen={fullscreen}
-              presentation={presentation}
-              onToggleFullscreen={toggleFullscreen}
-              onChangePresentation={setPresentation}
-              onStartPresentation={startPresentation}
-              onClose={closeMenu}
-            />
-          )}
+          <OptionalPanel key={openMenu} label={reading ? 'Erklärung' : 'Menü'} onClose={closeMenu}>
+            {openMenu === 'view' && (
+              <ViewMenu
+                paletteId={paletteId}
+                wireframe={wireframe}
+                particlesVisible={particlesVisible}
+                gridVisible={gridVisible}
+                calloutsVisible={calloutsVisible}
+                autoOrbit={autoOrbit}
+                bloomConfig={bloomConfig}
+                godRaysEnabled={godRaysEnabled}
+                godRayColorShift={godRayColorShift}
+                quantumWebEnabled={quantumWebEnabled}
+                clippingConfig={clippingConfig}
+                measureEnabled={measurement.active}
+                onChangeClippingConfig={handleChangeClippingConfig}
+                onToggleMeasure={handleToggleMeasure}
+                scenery={scenery}
+                onSelectPalette={handleSelectPalette}
+                onToggleWireframe={handleToggleWireframe}
+                onToggleParticles={handleToggleParticles}
+                onToggleGrid={handleToggleGrid}
+                onToggleCallouts={handleToggleCallouts}
+                onToggleAutoOrbit={handleToggleAutoOrbit}
+                onChangeBloomConfig={handleChangeBloomConfig}
+                onToggleGodRays={handleToggleGodRays}
+                onToggleGodRayColorShift={handleToggleGodRayColorShift}
+                onToggleQuantumWeb={handleToggleQuantumWeb}
+                onApplyCameraPreset={handleApplyCameraPreset}
+                is2D={is2D}
+                onReset2DGrowth={handleResetGrowth}
+                onResetCamera={handleResetCamera}
+                fullscreen={fullscreen}
+                presentation={presentation}
+                onToggleFullscreen={toggleFullscreen}
+                onChangePresentation={setPresentation}
+                onStartPresentation={startPresentation}
+                onClose={closeMenu}
+              />
+            )}
 
-          {openMenu === 'look' && (
-            <LookMenu
-              paletteId={paletteId}
-              bloomConfig={bloomConfig}
-              godRaysEnabled={godRaysEnabled}
-              godRayColorShift={godRayColorShift}
-              quantumWebEnabled={quantumWebEnabled}
-              onSelectPalette={handleSelectPalette}
-              onChangeBloomConfig={handleChangeBloomConfig}
-              onToggleGodRays={handleToggleGodRays}
-              onToggleGodRayColorShift={handleToggleGodRayColorShift}
-              onToggleQuantumWeb={handleToggleQuantumWeb}
-              onClose={closeMenu}
-            />
-          )}
+            {openMenu === 'look' && (
+              <LookMenu
+                paletteId={paletteId}
+                bloomConfig={bloomConfig}
+                godRaysEnabled={godRaysEnabled}
+                godRayColorShift={godRayColorShift}
+                quantumWebEnabled={quantumWebEnabled}
+                scenery={scenery}
+                onSelectPalette={handleSelectPalette}
+                onChangeBloomConfig={handleChangeBloomConfig}
+                onToggleGodRays={handleToggleGodRays}
+                onToggleGodRayColorShift={handleToggleGodRayColorShift}
+                onToggleQuantumWeb={handleToggleQuantumWeb}
+                onClose={closeMenu}
+              />
+            )}
 
-          {!is2D && openMenu === 'clip' && (
-            <ClipMenu
-              paletteId={paletteId}
-              config={clippingConfig}
-              onChange={handleChangeClippingConfig}
-              onClose={closeMenu}
-            />
-          )}
+            {!is2D && openMenu === 'clip' && (
+              <ClipMenu
+                paletteId={paletteId}
+                config={clippingConfig}
+                onChange={handleChangeClippingConfig}
+                onClose={closeMenu}
+              />
+            )}
 
-          {!is2D && openMenu === 'camera' && (
-            <CameraMenu
-              paletteId={paletteId}
-              autoOrbit={autoOrbit}
-              onToggleAutoOrbit={handleToggleAutoOrbit}
-              onSelectPreset={handleApplyCameraPreset}
-              onClose={closeMenu}
-            />
-          )}
+            {!is2D && openMenu === 'camera' && (
+              <CameraMenu
+                paletteId={paletteId}
+                autoOrbit={autoOrbit}
+                onToggleAutoOrbit={handleToggleAutoOrbit}
+                onSelectPreset={handleApplyCameraPreset}
+                onClose={closeMenu}
+              />
+            )}
 
-          {openMenu === 'show' && (
-            <ShowMenu
-              presentation={presentation}
-              onChangePresentation={setPresentation}
-              onStartPresentation={startPresentation}
-              onClose={closeMenu}
-            />
-          )}
+            {openMenu === 'show' && (
+              <ShowMenu
+                presentation={presentation}
+                onChangePresentation={setPresentation}
+                onStartPresentation={startPresentation}
+                onClose={closeMenu}
+              />
+            )}
 
-          {openMenu === 'share' && (
-            <ShareMenu
-              link={`${window.location.origin}${window.location.pathname}${hash}`}
-              palette={activePalette}
-              options={imageOptions}
-              onChangeOptions={setImageOptions}
-              onSaveImage={handleSaveImage}
-              onClose={closeMenu}
-            />
-          )}
+            {openMenu === 'share' && (
+              <ShareMenu
+                link={`${window.location.origin}${window.location.pathname}${hash}`}
+                palette={activePalette}
+                options={imageOptions}
+                onChangeOptions={setImageOptions}
+                onSaveImage={handleSaveImage}
+                onClose={closeMenu}
+              />
+            )}
+
+            {openMenu === 'info' && (
+              <InfoDrawer
+                key={patternId}
+                pattern={activePattern}
+                formula={formula}
+                initialTab={readingTab}
+                values={shownValues}
+                onChangeValue={micStatus === 'off' && !activeTour && !stepExplain ? handleUserChangeValue : undefined}
+                labOpen={labOpen}
+                onExperiment={canExperiment ? (labOpen ? closeMenu : toggleLab) : undefined}
+                onWalk={canExperiment ? startWalk : undefined}
+                onStartTour={handleStartTour}
+                onOpenMap={openMap}
+                onClose={closeMenu}
+                onSelectPattern={(id) => { closeMenu(); handleSelectPattern(id); }}
+              />
+            )}
+
+          </OptionalPanel>
 
           {helpOpen && <ShortcutHelp onClose={() => setHelpOpen(false)} />}
-
-          {openMenu === 'info' && (
-            <InfoDrawer
-              key={patternId}
-              pattern={activePattern}
-              formula={formula}
-              palette={activePalette}
-              onStartTour={handleStartTour}
-              onClose={closeMenu}
-              onSelectPattern={(id) => { closeMenu(); handleSelectPattern(id); }}
-            />
-          )}
 
           {activeTour && !webglError && !contextLost && (
             <TourOverlay
               tour={activeTour.tour}
               stepIndex={activeTour.stepIndex}
-              autoAdvance={activeTour.autoAdvance}
+              autoAdvance={activeTour.autoAdvance && !mapOpen}
               palette={activePalette}
               shiftX={viewShift}
               onStep={handleStepTour}
@@ -1611,6 +1790,8 @@ export default function App() {
             <ErrorBoundary fallback={<p role="status" className="fixed top-20 left-4 z-20 text-white">Experiment konnte nicht geladen werden.</p>}>
               <Suspense fallback={null}>
                 <ExperimentPanel key={patternId} id={patternId} values={activeValues}
+                  book={seriesBook.current}
+                  onExplain={() => { setReadingTab('math'); setOpenMenu('info'); }}
                   formula={patternId === 'linear2d' || patternId === 'exponential2d' ? customFormulas[patternId] : undefined}
                   seen={discoveries} onComplete={markDiscovered}
                   onApply={applyExperiment} onClose={closeLab}
@@ -1685,7 +1866,8 @@ export default function App() {
             spiralMode={spiralMode}
             onChangeSpiralMode={handleChangeSpiralMode}
             stepActive={stepExplain !== null}
-            onStartStep={handleStartStepExplain}
+            canWalk={canExperiment}
+            onStartStep={startWalk}
           />
 
           <ViewBar
@@ -1702,7 +1884,7 @@ export default function App() {
             fullscreen={fullscreen}
             valuesOpen={valuesOpen}
             labOpen={labOpen}
-            onToggleLab={!activeTour && !stepExplain && !measurement.active && !webglError && !contextLost ? toggleLab : undefined}
+            onToggleLab={canExperiment ? toggleLab : undefined}
             viewMenuOpen={openMenu === 'view'}
             lookMenuOpen={openMenu === 'look'}
             showMenuOpen={openMenu === 'show'}

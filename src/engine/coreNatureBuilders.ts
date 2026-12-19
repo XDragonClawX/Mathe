@@ -597,14 +597,29 @@ export function buildLorenz(
     roughness: 0.3,
     metalness: 0.65,
     transparent: true,
-    opacity: 0.42,
+    opacity: 0.32,
+    depthWrite: false,
   });
   const tubeMesh = new THREE.Mesh(new THREE.BufferGeometry(), tubeMat);
   tubeMesh.userData.wireOpacity = 0.8;
   group.add(tubeMesh);
 
-  const STREAM_COUNT = 28;
-  const pGeo = new THREE.SphereGeometry(0.085, 12, 12);
+  // Each fading tail follows integration samples. Stop at index zero to avoid a chord
+  // across the attractor when an animated marker wraps to the start.
+  const STREAM_COUNT = 18;
+  const TAIL = 18;
+  const trailGeo = new THREE.BufferGeometry();
+  const trailPos = new THREE.BufferAttribute(new Float32Array(STREAM_COUNT * TAIL * 6), 3);
+  trailPos.setUsage(THREE.DynamicDrawUsage);
+  const trailColor = new THREE.BufferAttribute(new Float32Array(trailPos.array.length), 3);
+  trailGeo.setAttribute('position', trailPos);
+  trailGeo.setAttribute('color', trailColor);
+  const tails = new THREE.LineSegments(trailGeo, new THREE.LineBasicMaterial({
+    vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+  }));
+  tails.frustumCulled = false;
+  group.add(tails);
+  const pGeo = new THREE.SphereGeometry(0.066, 10, 8);
   const pMat = new THREE.MeshBasicMaterial({ color: initialPalette.core });
   const stream = new THREE.InstancedMesh(pGeo, pMat, STREAM_COUNT);
   stream.frustumCulled = false;
@@ -666,11 +681,11 @@ export function buildLorenz(
 
       pos.setXYZ(i, px, py, pz);
 
-      const speedMag = Math.min(1, Math.hypot(k2x, k2y, k2z) / 95);
+      const speedMag = Math.min(1, Math.hypot(k2x, k2y, k2z) / 315);
       sampleGradient(1 - speedMag * 0.85, palette, _colOut);
       col.setXYZ(i, _colOut.r, _colOut.g, _colOut.b);
 
-      if (i % 7 === 0 && tubePts.length < 240) {
+      if (i % 4 === 0 || i === STEPS - 1) {
         tubePts.push(new THREE.Vector3(px, py, pz));
       }
     }
@@ -681,15 +696,20 @@ export function buildLorenz(
 
     if (tubePts.length > 6) {
       const curve = new THREE.CatmullRomCurve3(tubePts);
-      const newTube = new THREE.TubeGeometry(curve, 220, 0.038, 6, false);
+      curve.arcLengthDivisions = STEPS;
+      const segments = 720;
+      const newTube = new THREE.TubeGeometry(curve, segments, 0.019, 4, false);
       const tPos = newTube.attributes.position as THREE.BufferAttribute;
       const tCols = new Float32Array(tPos.count * 3);
-      for (let i = 0; i < tPos.count; i++) {
-        const yNorm = THREE.MathUtils.clamp((tPos.getY(i) + 2.8) / 5.6, 0, 1);
-        sampleGradient(1 - yNorm, palette, _colOut);
-        tCols[i * 3] = _colOut.r;
-        tCols[i * 3 + 1] = _colOut.g;
-        tCols[i * 3 + 2] = _colOut.b;
+      for (let ring = 0; ring <= segments; ring++) {
+        const t = curve.getUtoTmapping(ring / segments, 0);
+        const sample = Math.round(t * (STEPS - 1));
+        for (let side = 0; side < 5; side++) {
+          const base = (ring * 5 + side) * 3;
+          tCols[base] = col.getX(sample);
+          tCols[base + 1] = col.getY(sample);
+          tCols[base + 2] = col.getZ(sample);
+        }
       }
       newTube.setAttribute('color', new THREE.BufferAttribute(tCols, 3));
       tubeMesh.geometry.dispose();
@@ -697,6 +717,12 @@ export function buildLorenz(
     }
 
     pMat.color.set(palette.core);
+    for (let i = 0; i < trailColor.count; i++) {
+      const age = (Math.floor(i / 2) % TAIL + (i % 2)) / TAIL;
+      _colOut.set(palette.core).multiplyScalar(1.6 * (1 - age) ** 2);
+      trailColor.setXYZ(i, _colOut.r, _colOut.g, _colOut.b);
+    }
+    trailColor.needsUpdate = true;
   }
 
   function updateParticles(t: number) {
@@ -708,7 +734,13 @@ export function buildLorenz(
       _dummy.scale.setScalar(0.65 + (i % 3) * 0.25);
       _dummy.updateMatrix();
       stream.setMatrixAt(i, _dummy.matrix);
+      for (let j = 0; j < TAIL; j++) {
+        const vert = (i * TAIL + j) * 2;
+        trailPos.copyAt(vert, pos, Math.max(0, idx - j));
+        trailPos.copyAt(vert + 1, pos, Math.max(0, idx - j - 1));
+      }
     }
+    trailPos.needsUpdate = true;
     stream.instanceMatrix.needsUpdate = true;
     stream.computeBoundingSphere();
   }
@@ -729,8 +761,8 @@ export function buildLorenz(
       if (playing) {
         phase += delta * Math.max(0, values.speed);
         group.rotation.y += delta * 0.14 * (0.4 + values.speed * 0.4);
+        updateParticles(phase);
       }
-      updateParticles(phase);
     },
     dispose() {
       disposeObjectTree(group);
@@ -1920,8 +1952,8 @@ export function buildHelix(
   const baseMat = new THREE.MeshPhysicalMaterial({
     color: 0xffffff,
     roughness: 0.28,
-    metalness: 0.52,
-    clearcoat: 0.72,
+    metalness: 0.16,
+    clearcoat: 0.28,
   });
   const purines = new THREE.InstancedMesh(purineGeo, baseMat, MAX_RUNGS);
   const pyrimidines = new THREE.InstancedMesh(pyrGeo, baseMat, MAX_RUNGS);
@@ -2220,6 +2252,10 @@ export function buildHelix(
         _dummy.updateMatrix();
         pyrimidines.setMatrixAt(i, _dummy.matrix);
       }
+      if (palette.id === 'aurora') {
+        colPurine.set(isGC ? '#00999c' : '#7363bd');
+        colPyr.set(isGC ? '#e89442' : '#cf547d');
+      }
       purines.setColorAt(i, colPurine);
       pyrimidines.setColorAt(i, colPyr);
 
@@ -2265,8 +2301,8 @@ export function buildHelix(
     glycosidicBonds.computeBoundingSphere();
     hBonds.computeBoundingSphere();
 
-    strandMatA.color.set(palette.core);
-    strandMatB.color.set(palette.mid);
+    strandMatA.color.set(palette.id === 'aurora' ? '#47cbba' : palette.core);
+    strandMatB.color.set(palette.id === 'aurora' ? '#9972ec' : palette.mid);
     phosphateMat.color.set(palette.core);
     phosphateMat.emissive.set(palette.mid);
     oxyMat.color.set(palette.outer);

@@ -3,6 +3,7 @@ import {
   Bookmark,
   ChevronDown,
   ChevronLeft,
+  Footprints,
   Plus,
   Repeat,
   Redo2,
@@ -85,6 +86,7 @@ interface ValuesPanelProps {
   spiralMode: SpiralMode;
   onChangeSpiralMode: (mode: SpiralMode) => void;
   stepActive: boolean;
+  canWalk: boolean;
   onStartStep: () => void;
 }
 
@@ -108,6 +110,7 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
   spiralMode,
   onChangeSpiralMode,
   stepActive,
+  canWalk,
   onStartStep,
   bookmarks,
   onSaveBookmark,
@@ -353,6 +356,11 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
         )}
 
         <div className="live-formula"><span>Formel</span><code>{formula}</code></div>
+        {activePattern.id !== 'fibonacci' && canWalk && (
+          <button type="button" className="walk-start" onClick={onStartStep}>
+            <Footprints size={16} aria-hidden="true"/> Schritt für Schritt
+          </button>
+        )}
         {/* Core Individual Parameter Sliders with Direct Keyboard Input */}
         <div className="grid grid-cols-2 min-[480px]:grid-cols-1 gap-x-5 gap-y-3">
           {activePattern.params.map((param) => {
@@ -382,7 +390,7 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
         {/* Fibonacci-Specific Bloom Phase & Speed Controls */}
         {activePattern.id === 'fibonacci' && (
           <div className="pt-2.5 border-t border-white/[0.08] space-y-2.5">
-            <FibonacciExplainControls
+            {(canWalk || stepActive) && <FibonacciExplainControls
               count={values.count ?? 520}
               angle={values.angle ?? 137.5}
               accentHex={palette.accentHex}
@@ -390,7 +398,7 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
               onChangeSpiralMode={onChangeSpiralMode}
               stepActive={stepActive}
               onStartStep={onStartStep}
-            />
+            />}
             <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"

@@ -30,8 +30,8 @@ export const GUIDED_TOURS: GuidedTour[] = [
         patternId: 'fibonacci',
         headline: '1. Der magische Winkel 137,5°',
         story:
-          'Drehst du jedes neue Samenkorn um 137,5°, entstehen lückenlose Spiralen ganz ohne Überlappung. Schon eine Abweichung um 1° lässt die Ordnung in schmale Speichen zerfallen.',
-        highlightParam: 'Teste den Regler „Divergenzwinkel“ zwischen 136° und 139°.',
+          'Bei etwa 137,5° verteilen sich die Kerne auf viele Richtungen. Folge den sichtbaren Reihen einmal nach links und einmal nach rechts.',
+        highlightParam: 'Wechsle mit dem Regler „Winkel“ zwischen 137,5° und 135°.',
         values: { angle: 137.5, count: 520, dome: 0.85 },
         paletteId: 'amber',
         cameraPreset: 'default',
@@ -40,7 +40,7 @@ export const GUIDED_TOURS: GuidedTour[] = [
         patternId: 'nautilus',
         headline: '2. Selbstähnliches Wachstum',
         story:
-          'Der Nautilus vergrößert jede neue Kammer um denselben Faktor. So behält seine Schale lebenslang genau dieselbe Form – eine logarithmische Spirale.',
+          'Im Modell wächst der Radius pro Runde um denselben Faktor. Eine logarithmische Spirale beschreibt die Form vieler Schalen näherungsweise.',
         highlightParam: 'Beobachte mit der Schnitt-Ebene (Taste S) die inneren Kammern.',
         values: { growth: 0.176, turns: 3.3, pitch: 0.45 },
         paletteId: 'ocean',
@@ -313,6 +313,105 @@ export const GUIDED_TOURS: GuidedTour[] = [
         highlightParam: 'Erkunde das Innere mit der Schnitt-Ebene (S).',
         paletteId: 'aurora',
         cameraPreset: 'default',
+      },
+    ],
+  },
+  {
+    id: 'spirals-across-scales',
+    title: 'Von der Blüte zur Galaxie',
+    subtitle: 'Welche Spiralen sehen nur ähnlich aus, welche folgen derselben Regel?',
+    level: 'Einsteiger · 5 Stationen',
+    stops: [
+      {
+        patternId: 'fibonacci', headline: 'Reihen aus einzelnen Kernen',
+        story: 'Jeder Kern bekommt seinen eigenen Platz. Erst dein Auge verbindet benachbarte Kerne zu gebogenen Reihen.',
+        highlightParam: 'Vergleiche 137,5° mit 135°. Wann entstehen gerade Speichen?',
+      },
+      {
+        patternId: 'nautilus', headline: 'Eine Schale wächst',
+        story: 'Bei der Schale kannst du einer durchgehenden Kurve folgen. In diesem Modell wächst der Radius bei jeder vollen Runde um denselben Faktor.',
+        highlightParam: 'Erhöhe das Wachstum. Was geschieht mit der äußeren Windung?',
+      },
+      {
+        patternId: 'galaxy', headline: 'Eine Formel auf anderer Skala',
+        story: 'Eine logarithmische Spirale kann auch einen Galaxienarm annähern. Sie beschreibt seine Form. Warum sich dort Sterne sammeln, ist eine andere Frage.',
+        highlightParam: 'Verändere die Steigung b. Wie eng wickeln sich die Arme um den Kern?',
+      },
+      {
+        patternId: 'galaxyform', headline: 'Aus der Wolke zur Scheibe',
+        story: 'Die Gravitation zieht Materie zusammen. Während die Wolke schrumpft, spielt ihre Drehung eine immer größere Rolle. Das Modell zeigt eine mögliche Entwicklung.',
+        highlightParam: 'Erhöhe den Kollapsgrad langsam und beobachte die Scheibe von der Seite.',
+      },
+      {
+        patternId: 'nbody', headline: 'Viele Körper, eine Wechselwirkung',
+        story: 'Hier bewegen sich die Körper unter ihrer gegenseitigen Anziehung. Schon wenige Körper können Bahnen erzeugen, die sich kaum wiederholen.',
+        highlightParam: 'Ändere G. Vergleiche die Ablenkung bei nahen Begegnungen.',
+      },
+    ],
+  },
+  {
+    id: 'waves-to-orbitals',
+    title: 'Vom Klang zum Atom',
+    subtitle: 'Was haben eine schwingende Platte und ein Wasserstoffatom gemeinsam?',
+    level: 'Vertiefung · 5 Stationen',
+    stops: [
+      {
+        patternId: 'fourier', headline: 'Eine Welle aus vielen Tönen',
+        story: 'Addierst du Schwingungen, können sich ihre Ausschläge verstärken oder ausgleichen. So entstehen aus einfachen Wellen komplexe Formen.',
+        highlightParam: 'Ändere den Grundton und verfolge die Abstände der Wellenberge.',
+      },
+      {
+        patternId: 'wave', headline: 'Vom Verlauf zur Fläche',
+        story: 'Auch auf einer Fläche wandern Wellenberge und Täler. Stell dir vor, eine zweite Welle kommt ihnen entgegen.',
+        highlightParam: 'Erhöhe die Amplitude. Was ändert sich an der Höhe, was am Abstand?',
+      },
+      {
+        patternId: 'chladni', headline: 'Wo die Platte still bleibt',
+        story: 'Bei einer stehenden Welle bleiben manche Stellen in Ruhe. Sand auf einer schwingenden Platte sammelt sich entlang dieser Knotenlinien.',
+        highlightParam: 'Wechsle den Modus n. Wo bilden sich neue Linien?',
+      },
+      {
+        patternId: 'orbitals', headline: 'Knoten im Raum',
+        story: 'Auch eine quantenmechanische Wellenfunktion kann Knoten haben. Dort verschwindet die Aufenthaltswahrscheinlichkeitsdichte des Elektrons.',
+        highlightParam: 'Wähle n = 2 und vergleiche l = 0 mit l = 1.',
+      },
+      {
+        patternId: 'orbital_p', headline: 'Die Lücke zwischen zwei Lappen',
+        story: 'Beim dargestellten reellen p-Orbital verläuft eine Knotenebene durch den Kern. Die Punkte sind Stichproben aus einer Verteilung.',
+        highlightParam: 'Erhöhe die Punktdichte und drehe die Ansicht. Bleibt die Lücke?',
+      },
+    ],
+  },
+  {
+    id: 'order-in-matter',
+    title: 'Von der DNA zum Kristall',
+    subtitle: 'Wie viel Wiederholung braucht eine geordnete Struktur?',
+    level: 'Entdecken · 5 Stationen',
+    stops: [
+      {
+        patternId: 'helix', headline: 'Drehen und verschieben',
+        story: 'Folge einem Strang der Doppelhelix. Seine Form wiederholt sich nach einer Umdrehung ein Stück weiter entlang der Achse.',
+        highlightParam: 'Ändere die Windungszahl. Wie eng liegen die Windungen?',
+      },
+      {
+        patternId: 'protein', headline: 'Eine Kette, zwei Faltungen',
+        story: 'Auch Abschnitte einer Proteinkette können eine Helix bilden. Bei einem Faltblatt liegen gestreckte Abschnitte nebeneinander.',
+        highlightParam: 'Vergleiche die beiden Enden des Reglers für Helix und Faltblatt.',
+      },
+      {
+        patternId: 'buckyball', headline: 'Vom Käfig zur Fläche',
+        story: 'Hier bestimmt die Anordnung der Kohlenstoffatome die Form. Fünfecke zwischen Sechsecken helfen dabei, den Käfig zu schließen.',
+        highlightParam: 'Wechsle von C₆₀ zu Graphen. Wo findest du nur noch Sechsecke?',
+      },
+      {
+        patternId: 'bravais', headline: 'Ein Baustein genügt',
+        story: 'Das regelmäßige Muster von Graphen lässt sich in zwei Richtungen fortsetzen. Ein räumliches Kristallgitter besitzt drei unabhängige Verschiebungsrichtungen.',
+        highlightParam: 'Erhöhe die Zahl der Elementarzellen und suche denselben Baustein wieder.',
+      },
+      {
+        patternId: 'quasicrystal', headline: 'Ordnung ohne Wiederholung',
+        story: 'Ein Quasikristall hat Ordnung über große Entfernungen. Dennoch lässt sich das gesamte Muster durch keine Verschiebung um eine positive Strecke auf sich selbst legen.',
+        highlightParam: 'Ändere die Projektion und suche fünfzählige Symmetrien.',
       },
     ],
   },

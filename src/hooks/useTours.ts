@@ -19,9 +19,8 @@ interface Options {
   setAllValues: (values: AllPatternValues) => void;
   controllerRef: React.MutableRefObject<MathSceneController | null>;
   selectPatternRef: React.MutableRefObject<
-    (id: PatternId, updateUrl?: boolean, clearTour?: boolean) => void
+    (id: PatternId, updateUrl?: boolean, clearTour?: boolean, tourColor?: PaletteId) => void
   >;
-  selectPaletteRef: React.MutableRefObject<(id: PaletteId) => void>;
   /** Menü schließen, wenn eine Tour startet */
   onStart: () => void;
 }
@@ -32,7 +31,6 @@ export function useTours({
   setAllValues,
   controllerRef,
   selectPatternRef,
-  selectPaletteRef,
   onStart,
 }: Options) {
   const [activeTour, setActiveTour] = useState<ActiveTour | null>(null);
@@ -45,9 +43,6 @@ export function useTours({
     (tour: GuidedTour, idx: number) => {
       const stop = tour.stops[idx];
       if (!stop) return;
-      if (stop.paletteId) {
-        selectPaletteRef.current(stop.paletteId);
-      }
       if (stop.values) {
         const merged = sanitizePatternValues(stop.patternId, {
           ...allValuesRef.current[stop.patternId],
@@ -59,7 +54,7 @@ export function useTours({
         };
         setAllValues(allValuesRef.current);
       }
-      selectPatternRef.current(stop.patternId, false, false);
+      selectPatternRef.current(stop.patternId, false, false, stop.paletteId);
       if (stop.cameraPreset && stop.cameraPreset !== 'default') {
         const preset = stop.cameraPreset;
         requestAnimationFrame(() => {
@@ -67,7 +62,7 @@ export function useTours({
         });
       }
     },
-    [allValuesRef, setAllValues, controllerRef, selectPatternRef, selectPaletteRef]
+    [allValuesRef, setAllValues, controllerRef, selectPatternRef]
   );
 
   const handleStartTour = useCallback(

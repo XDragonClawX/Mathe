@@ -2,16 +2,21 @@ import { PatternDerivation } from './types';
 
 export const ASTRO_ORBITAL_DERIVATIONS = {
   kepler: {
-    keyEquation: 'r(ν) = a(1 − e²) / (1 + e·cos ν),   M = E − e·sin E',
-    principle: 'Lösung des Zweikörper-Zentralkraftproblems mit Drehimpulserhaltung',
+    keyEquation: 'ΔA/Δt → ½ r² · dν/dt = h/2',
+    principle: 'Gleiche Flächen in gleichen Zeiten',
     steps: [
-      'Im 1/r²-Gravitationsfeld bleiben Energie E_ges und spezifischer Drehimpuls h = r²·ν̇ erhalten ⇒ konstanter Flächensatz dA/dt = ½h.',
-      'Substitution u = 1/r überführt die Bewegungsgleichung in d²u/dν² + u = GM/h², deren Lösung ein Kegelschnitt mit Brennpunkt im Massezentrum ist.',
-      'Die Zeitabhängigkeit verknüpft die Keplergleichung M = E − e·sin E zwischen mittlerer und exzentrischer Anomalie.',
+      'Die Schwerkraft zeigt entlang der Verbindung zum Stern. Sie übt deshalb kein Drehmoment um ihn aus. Der Drehimpuls pro Masseneinheit h bleibt konstant.',
+      'In sehr kurzer Zeit überstreicht der Radius r ein schmales Dreieck. Seine Fläche ist ungefähr ½ · r · rΔν. Teile durch Δt und lasse die Zeitspanne gegen null gehen.',
+      'Das Ergebnis ist ½r² · dν/dt = h/2. Der Anteil der Geschwindigkeit quer zur Verbindungslinie beträgt h/r. Bei kleinerem Abstand ist er größer.',
+      'Auf der Ellipse gilt r = a(1 − e²)/(1 + e cos ν). Bei ν = 0 liegt der nächste Punkt bei a(1 − e), gegenüber der fernste bei a(1 + e). Dort steht die Bewegung jeweils quer zur Verbindungslinie.',
+      'Für die Position zur Zeit t löst das Modell die Kepler-Gleichung M = E − e sin E. Der Winkel M wächst gleichmäßig. Erst die Umrechnung über E ergibt die ungleichmäßige Bewegung auf der Ellipse.',
     ],
     symbols: [
-      { sym: 'a, e', meaning: 'Große Halbachse und numerische Exzentrizität' },
-      { sym: 'ν, E', meaning: 'Wahre bzw. exzentrische Anomalie' },
+      { sym: 'ΔA, Δt', meaning: 'Überstrichene Fläche und vergangene Zeit' },
+      { sym: 'h', meaning: 'Drehimpuls pro Masseneinheit' },
+      { sym: 'a, e', meaning: 'Große Halbachse und Exzentrizität' },
+      { sym: 'r, ν', meaning: 'Sternabstand und Winkel ab dem sternnächsten Punkt' },
+      { sym: 'M, E', meaning: 'Mittlere und exzentrische Anomalie, zwei Hilfswinkel der Kepler-Gleichung' },
     ],
   },
   threebody: {
@@ -66,16 +71,20 @@ export const ASTRO_ORBITAL_DERIVATIONS = {
     ],
   },
   precession: {
-    keyEquation: 'Δφ = 6πGM / (a c² (1 − e²))   pro Umlauf (Einstein 1915)',
-    principle: 'Relativistische Raumzeitkrümmung hebt die Geschlossenheit der Kepler-Ellipse auf',
+    keyEquation: 'r(θ) = p / (1 + e cos((1 − s)θ))',
+    principle: 'Warum sich die Richtung der Bahnspitze dreht',
     steps: [
-      'In Newtons 1/r-Potenzial fallen azimutale und radiale Schwingungsfrequenz zusammen — Ellipsen schließen sich exakt.',
-      'In der Schwarzschild-Metrik entsteht ein zusätzlicher −GMh²/(c²r³)-Term im effektiven Potenzial, der die radiale Frequenz leicht verringert.',
-      'Folglich legt der Planet pro Perihel-zu-Perihel-Zyklus etwas mehr als 360° zurück und malt eine vorwärts wandernde Rosettenbahn.',
+      'Der Abstand r ist am kleinsten, wenn der Nenner am größten ist. Das ist bei cos((1 − s)θ) = 1 der Fall.',
+      'Zwischen zwei solchen Punkten wächst das Argument des Kosinus um 2π. Also dreht sich der Radiusvektor um 2π/(1 − s).',
+      'Ziehe eine volle Runde ab. Die zusätzliche Drehung ist 2πs/(1 − s) im Bogenmaß oder 360° · s/(1 − s) in Grad.',
+      'Das ist die geometrische Modellregel. Bei einem schwachen relativistischen Effekt um eine kugelförmige Masse M gilt näherungsweise Δφ ≈ 6πGM/(pc²). Die Szene verstärkt den Effekt und begrenzt große Radien.',
     ],
     symbols: [
-      { sym: 'Δφ', meaning: 'Periheldrehung pro vollständigem Umlauf' },
-      { sym: 'c', meaning: 'Vakuumlichtgeschwindigkeit' },
+      { sym: 'p', meaning: 'Bahnparameter der Ellipse, p = a(1 − e²) mit großer Halbachse a' },
+      { sym: 's', meaning: 'Dimensionsloser Regler für die Drehung' },
+      { sym: 'e', meaning: 'Exzentrizität der Bahn' },
+      { sym: 'θ', meaning: 'Winkel seit dem Start' },
+      { sym: 'G, c', meaning: 'Gravitationskonstante und Lichtgeschwindigkeit' },
     ],
   },
   hohmann: {

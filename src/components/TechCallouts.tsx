@@ -6,8 +6,9 @@ import React, {
   useState,
 } from 'react';
 import { ChevronDown, ChevronUp, Crosshair, Pin, RotateCcw } from 'lucide-react';
-import { CalloutSpec } from '../patterns/callouts';
-import { PaletteConfig } from '../patterns/types';
+import { PATTERN_CALLOUTS } from '../patterns/callouts';
+import { resolveCalloutText } from '../patterns/callouts/types';
+import type { PaletteConfig, PatternId } from '../patterns/types';
 
 export interface ProjectedAnchor {
   x: number;
@@ -24,7 +25,8 @@ export interface TechCalloutsHandle {
 }
 
 interface TechCalloutsProps {
-  specs: CalloutSpec[];
+  anchorValues: Record<string, number>;
+  onAnchorsChange: (anchors: Array<[number, number, number]>) => void;
   values: Record<string, number>;
   palette: PaletteConfig;
   visible: boolean;
@@ -39,7 +41,7 @@ interface TechCalloutsProps {
   /** Short model note displayed when a box is expanded */
   modelNote?: string;
   /** Model identifier to reset transient UI state on model change */
-  patternId?: string;
+  patternId: PatternId;
   /** Smoothly flies the 3D camera onto the chosen callout anchor */
   onFocusAnchor?: (anchor: [number, number, number]) => void;
 }
@@ -80,7 +82,8 @@ const fmtCoord = (n: number | undefined): string => {
 export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
   (
     {
-      specs,
+      anchorValues,
+      onAnchorsChange,
       values,
       palette,
       visible,
@@ -94,6 +97,14 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
     },
     ref
   ) => {
+    const specs = PATTERN_CALLOUTS[patternId];
+    useEffect(() => {
+      if (visible) onAnchorsChange(specs.map(spec => spec.anchor(anchorValues)));
+    }, [visible, specs, anchorValues, onAnchorsChange]);
+    useEffect(() => {
+      if (visible) return () => onAnchorsChange([]);
+    }, [visible, onAnchorsChange]);
+
     const svgRef = useRef<SVGSVGElement | null>(null);
     const lineRefs = useRef<Array<SVGPolylineElement | null>>([]);
     const edgeDotRefs = useRef<Array<SVGCircleElement | null>>([]);
@@ -789,20 +800,12 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
                       className="font-mono-math text-[11.5px] leading-snug break-words font-medium"
                       style={{ color: palette.accentHex }}
                     >
-                      {spec.subFormula
-                        ? typeof spec.subFormula === 'function'
-                          ? spec.subFormula(values)
-                          : spec.subFormula
-                        : formula}
+                      {resolveCalloutText(spec.subFormula, values) ?? formula}
                     </div>
                   )}
                   {(spec.note || modelNote) && (
                     <p className="text-[11.5px] leading-relaxed text-neutral-200">
-                      {spec.note
-                        ? typeof spec.note === 'function'
-                          ? spec.note(values)
-                          : spec.note
-                        : modelNote}
+                      {resolveCalloutText(spec.note, values) ?? modelNote}
                     </p>
                   )}
                   <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-white/10 text-[10.5px] font-mono-math text-neutral-400">

@@ -1,32 +1,41 @@
 import { PatternId } from './types';
 
+import type { WorldId } from './worlds';
+
 export interface ModelCategory {
+  world: WorldId;
   label: string;
   ids: PatternId[];
 }
 
 export const MODEL_CATEGORIES: ModelCategory[] = [
   {
+    world: 'garden',
     label: 'Natur & Wachstum',
     ids: ['fibonacci', 'nautilus', 'rose', 'lsystem', 'barnsley', 'helix'],
   },
   {
+    world: 'numbers',
     label: 'Zahlen & Funktionen',
     ids: ['pi', 'ulam', 'growth'],
   },
   {
+    world: 'plane',
     label: '2D-Gleichungen & Kreisbewegung',
     ids: ['linear2d', 'exponential2d', 'euler2d'],
   },
   {
+    world: 'chaos',
     label: 'Chaos & Fraktale',
     ids: ['lorenz', 'rossler', 'aizawa', 'pendulum', 'mandelbrot', 'cosmicfractal'],
   },
   {
+    world: 'wave',
     label: 'Wellen & Kurven',
     ids: ['wave', 'fourier', 'chladni', 'lissajous', 'spirograph'],
   },
   {
+    world: 'shape',
     label: 'Formen & Topologie',
     ids: [
       'torusknot',
@@ -39,6 +48,7 @@ export const MODEL_CATEGORIES: ModelCategory[] = [
     ],
   },
   {
+    world: 'orbits',
     label: 'Himmelsmechanik & Bahnen',
     ids: [
       'kepler',
@@ -52,42 +62,52 @@ export const MODEL_CATEGORIES: ModelCategory[] = [
     ],
   },
   {
+    world: 'gravity',
     label: 'Relativität & Schwarze Löcher',
     ids: ['geodesics', 'kerr', 'accretion', 'gravwaves', 'bhmerger', 'timedilation'],
   },
   {
+    world: 'galaxies',
     label: 'Galaxien & Strukturen',
     ids: ['galaxy', 'galaxyform', 'galaxymerge', 'darkmatter', 'plummer', 'voronoi'],
   },
   {
+    world: 'space',
     label: 'Kosmologie & Raumzeit',
     ids: ['inflation', 'expansion', 'friedmann', 'spacetime', 'cmb'],
   },
   {
+    world: 'stars',
     label: 'Sterne & Strahlung',
     ids: ['pulsar', 'supernova', 'pulsation', 'planck', 'hrd', 'gaussian', 'montecarlo'],
   },
   {
+    world: 'planets',
     label: 'Planetensysteme',
     ids: ['saturnrings', 'retrograde', 'eclipse', 'analemma', 'lightcurve'],
   },
   {
+    world: 'plasma',
     label: 'Plasma & Magnetfelder',
     ids: ['parker', 'vectorfield', 'alfven', 'kelvinhelmholtz', 'cme'],
   },
   {
+    world: 'quantum',
     label: 'Quantenmechanik & Atomphysik',
     ids: ['orbitals', 'doubleslit', 'bloch', 'tunneling'],
   },
   {
+    world: 'orbitals',
     label: 'Wasserstoff-Orbitale (s, p, d, f)',
     ids: ['orbital_s', 'orbital_p', 'orbital_d', 'orbital_f'],
   },
   {
+    world: 'biology',
     label: 'Biologie & Biophysik',
     ids: ['protein', 'mitosis', 'axon'],
   },
   {
+    world: 'crystal',
     label: 'Kristallografie & Festkörper',
     ids: ['bravais', 'buckyball', 'quasicrystal'],
   },

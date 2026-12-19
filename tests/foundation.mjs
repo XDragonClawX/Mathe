@@ -1,14 +1,18 @@
+import { bridge, connections, connectionCount, knowledgePath, routeTour } from '../src/patterns/knowledgeGraph.ts';
+import { worldFor, WORLDS } from '../src/patterns/worlds.ts';
 import assert from 'node:assert/strict';
 import { MODEL_CATALOG } from '../src/patterns/catalog.ts';
 import { MODEL_QUESTIONS } from '../src/patterns/questions.ts';
 import { EXPERIMENTS } from '../src/patterns/experiments.ts';
-import { nextDiscovery, observation } from '../src/patterns/discovery.ts';
+import { observation, readings } from '../src/patterns/discovery.ts';
+import { LESSONS } from '../src/patterns/lessons.ts';
+import { seriesCsv } from '../src/patterns/series.ts';
 import { MODEL_CATEGORIES, PATTERN_ORDER, adjacentPattern } from '../src/patterns/categories.ts';
 import { MODEL_PACKS } from '../src/patterns/modelPacks.ts';
 import { PATTERN_CALLOUTS } from '../src/patterns/callouts.ts';
 import { resolveCalloutText } from '../src/patterns/callouts/types.ts';
 import { PATTERN_DERIVATIONS } from '../src/patterns/derivations.ts';
-import { RELATED_PATTERNS } from '../src/patterns/related.ts';
+import { nextDiscovery, RELATED_PATTERNS } from '../src/patterns/related.ts';
 import { GUIDED_TOURS } from '../src/patterns/tours.ts';
 import { PATTERNS, PALETTES, isPatternId, sanitizePatternValues, valueSpecs } from '../src/patterns/types.ts';
 import { advanceMotions, startMotion } from '../src/patterns/parameterMotion.ts';
@@ -17,6 +21,71 @@ import { loadBookmarks } from '../src/utils/bookmarks.ts';
 import { loadFavorites } from '../src/utils/favorites.ts';
 
 const ids = PATTERNS.map(p => p.id).sort();
+// Check all directed journeys against independent all-pairs distances.
+const distances = ids.map(a => ids.map(b => a === b ? 0 : bridge(a,b) ? 1 : Infinity));
+for (let k = 0; k < ids.length; k++) {
+  for (const row of distances) {
+    for (let j = 0; j < ids.length; j++) row[j] = Math.min(row[j], row[k] + distances[k][j]);
+  }
+}
+for (const [i, from] of ids.entries()) {
+  const edges = connections(from);
+  assert.equal(new Set(edges.map(e => e.id)).size, edges.length);
+  for (const e of edges) {
+    assert.ok(e.id !== from && e.reason.trim() && bridge(e.id, from), from);
+  }
+  for (const [j, to] of ids.entries()) {
+    const path = knowledgePath(from, to);
+    assert.equal(path[0], from);
+    assert.equal(path.at(-1), to);
+    assert.equal(path.length - 1, distances[i][j]);
+    if (i === j) continue;
+    const { stops } = routeTour(path);
+    assert.deepEqual(stops.map(s => s.patternId), path);
+    assert.ok(stops.every(s => s.headline && s.story && s.highlightParam && !s.values));
+  }
+}
+for (const tour of GUIDED_TOURS.filter(t => ['spirals-across-scales', 'waves-to-orbitals', 'order-in-matter'].includes(t.id))) {
+  assert.ok(tour.stops.every((s, i) => !i || bridge(tour.stops[i - 1].patternId, s.patternId)), tour.id);
+}
+console.log(`${connectionCount} Verbindungen und ${ids.length * (ids.length - 1)} Reisewege geprüft.`);
+assert.deepEqual(Object.keys(LESSONS).sort(), ids);
+assert.equal(new Set(Object.values(LESSONS).flat()).size, 2 * ids.length);
+let seriesCount = 0;
+for (const id of ids) {
+  const { key, target } = EXPERIMENTS[id];
+  const def = PATTERN_DERIVATIONS[id];
+  assert.ok(LESSONS[id].every(text => text.trim().length > 32), id);
+  assert.ok(def.steps.length >= 2 && def.steps.every(step => step.trim()), id);
+  assert.ok(def.symbols.length && def.symbols.every(s => s.sym && s.meaning), id);
+  const rows = [sanitizePatternValues(id), sanitizePatternValues(id, { [key]: target })];
+  const csv = seriesCsv(id, rows);
+  const result = readings(id, rows[0]);
+  if (!result) {
+    assert.equal(csv, '', id);
+    continue;
+  }
+  seriesCount++;
+  const [header, ...lines] = csv.trim().split('\r\n');
+  assert.equal(lines.length, 2, id);
+  const columns = header.split(';');
+  const metrics = Object.keys(result);
+  assert.deepEqual(columns.slice(-metrics.length), metrics.map(k => '"' + k + '"'));
+  lines.forEach((line, i) => {
+    const data = line.split(';').map(v => Number(v.replace(',', '.')));
+    assert.equal(data.length, columns.length, id);
+    assert.ok(data.every(Number.isFinite), id);
+    assert.equal(data[0], i + 1);
+    const expected = Object.values(readings(id, rows[i]));
+    assert.deepEqual(data.slice(-metrics.length), expected.map(v => Number(v.toPrecision(12))), id);
+  });
+}
+assert.equal(seriesCount, 22);
+assert.equal(readings('nbody', { bodies: 10 }).Paare, 45);
+assert.equal(readings('nautilus', { growth: 0 })['Radiusfaktor pro Runde'], 1);
+assert.ok(Math.abs(readings('pi', { polygon: 6 })['Umfang ÷ Durchmesser'] - 3) < 1e-10);
+assert.match(PATTERN_DERIVATIONS.buckyball.keyEquation, /3E = 2K/);
+console.log(`${ids.length} Erklärungen und ${seriesCount} Versuchsreihen samt CSV geprüft.`);
 assert.deepEqual(Object.keys(EXPERIMENTS).sort(), ids);
 const seen = new Set();
 let discovery = 'fibonacci';
@@ -31,6 +100,21 @@ assert.match(observation('kepler', { semiMajor: 3, eccentricity: 0 }), /3 bis 3/
 assert.match(observation('precession', { shift: 0.2 }), /90°/);
 assert.equal(new Set(ids).size, ids.length, 'Doppelte Modell-ID');
 assert.deepEqual([...PATTERN_ORDER].sort(), ids, 'Kategorie fehlt oder ist doppelt');
+assert.deepEqual(MODEL_CATEGORIES.map(c => c.world).sort(), Object.keys(WORLDS).sort());
+for (const id of ids) {
+  const look = worldFor(id);
+  assert.ok(PALETTES[look.paletteId] && look.bloom > 0 && look.key > 0 && look.rim > 0, id);
+  const automatic = parseHash('#/' + id);
+  assert.equal(automatic.paletteId, look.paletteId);
+  assert.equal(automatic.worldColors, true);
+  assert.equal(buildHash(automatic), '#/' + id);
+  const manual = parseHash('#/' + id + '?farbe=amber');
+  assert.equal(manual.paletteId, 'amber');
+  assert.equal(buildHash(manual), '#/' + id + '?farbe=amber');
+}
+assert.equal(parseHash('#/galaxy?farbe=invalid').paletteId, 'indigo');
+assert.equal(parseHash('#/rose').paletteId, 'rose');
+console.log('Themenfarben und fest gewählte Farben in allen Modelllinks geprüft.');
 assert.deepEqual(MODEL_PACKS.flatMap(g => g.ids).sort(), ids, 'Paketzuordnung');
 assert.equal(new Set(GUIDED_TOURS.map(t => t.id)).size, GUIDED_TOURS.length);
 for (const table of [MODEL_CATALOG, MODEL_QUESTIONS, PATTERN_DERIVATIONS, PATTERN_CALLOUTS, RELATED_PATTERNS]) {

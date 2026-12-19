@@ -47,13 +47,13 @@ export const StepExplainCard: React.FC<StepExplainCardProps> = ({
   if (done) {
     body = (
       <p>
-        Fertig: {count} Samen, alle nach derselben Regel. Jeder neue Samen fällt
-        in die größte Lücke zwischen den alten. Nur beim goldenen Winkel bleibt
-        dabei keine Fläche frei, und es entstehen die Spiralen.
+        Alle {count} Samen liegen nach derselben Regel. Bei {fmt(angle, 2)}° pro Schritt
+        entstehen charakteristische Reihen. Vergleiche 135° mit 137,5° und zähle
+        die Richtungen, in denen sich die Samen anordnen.
       </p>
     );
   } else if (seed === 1) {
-    body = <p>Der erste Samen sitzt in der Mitte. Gleich dreht sich der Arm weiter.</p>;
+    body = <p>Der erste Samen sitzt nahe der Mitte. Gleich dreht sich der Arm weiter.</p>;
   } else if (early) {
     body = (
       <>
@@ -67,8 +67,8 @@ export const StepExplainCard: React.FC<StepExplainCardProps> = ({
           )}
         </p>
         <p>
-          Drehen, setzen, ein Stück nach außen: Der Abstand zur Mitte wächst mit
-          √{seed}.
+          Nach jeder Drehung geht es ein Stück nach außen. Der Abstand zur Mitte
+          ist hier proportional zu √{fmt(seed - 0.5)}.
         </p>
       </>
     );

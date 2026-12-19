@@ -2,6 +2,7 @@ import { MODEL_CATALOG } from '../patterns/catalog';
 import { LIBRARY_SECTIONS, type LibrarySection } from './librarySections';
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Orbit,
   AlertCircle,
   ChevronDown,
   ChevronLeft,
@@ -47,6 +48,7 @@ interface AppHeaderProps {
   openMenu: HeaderMenuId | null;
   onSelectPattern: (id: PatternId) => void;
   onOpenSection: (tab: LibrarySection) => void;
+  onOpenMap: () => void;
   onToggleMenu: (id: HeaderMenuId) => void;
   onOpenSearch?: () => void;
 }
@@ -66,6 +68,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   openMenu,
   onSelectPattern,
   onOpenSection,
+  onOpenMap,
   onToggleMenu,
   onOpenSearch,
 }) => {
@@ -127,6 +130,8 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               {id === 'models' && <ChevronDown size={14} aria-hidden="true" />}
             </button>
           ))}
+          <button type="button" id="phi-map" aria-label="Wissenskarte" aria-haspopup="dialog"
+            onClick={onOpenMap} title="Wissenskarte"><Orbit size={19} aria-hidden="true"/><span>Wissenskarte</span></button>
         </nav>
         <div className="museum-tools">
           <button type="button" onClick={onOpenSearch} aria-label="Schnellsuche öffnen" title="Schnellsuche (Strg+K)">

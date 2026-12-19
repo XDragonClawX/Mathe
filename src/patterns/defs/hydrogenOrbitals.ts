@@ -43,8 +43,8 @@ export const HYDROGEN_ORBITAL_PATTERNS: PatternDef[] = [
       const n = Math.max(1, Math.min(4, Math.round(v.n ?? 3)));
       return `ψ(${n},0,0) · Orbital ${n}s · Kugelsymmetrisch (Y₀⁰) · Radiale Knoten: ${n - 1}`;
     },
-    cameraPosition: [5.0, 3.3, 5.6],
-    cameraTarget: [0, 0, 0],
+    cameraPosition: [7.6, 5.0, 8.5],
+    cameraTarget: [0, 0.48, 0],
   },
   {
     id: 'orbital_p',
@@ -65,8 +65,8 @@ export const HYDROGEN_ORBITAL_PATTERNS: PatternDef[] = [
       const m = Math.max(-1, Math.min(1, Math.round(v.m ?? 0)));
       return `ψ(${n},1,${m}) · ${n}${P_NAMES[m]} · 1 Winkelknoten + ${n - 2} radiale Knoten`;
     },
-    cameraPosition: [5.2, 3.4, 5.8],
-    cameraTarget: [0, 0, 0],
+    cameraPosition: [7.6, 5.0, 8.5],
+    cameraTarget: [0, 0.48, 0],
   },
   {
     id: 'orbital_d',
@@ -87,8 +87,8 @@ export const HYDROGEN_ORBITAL_PATTERNS: PatternDef[] = [
       const m = Math.max(-2, Math.min(2, Math.round(v.m ?? 0)));
       return `ψ(${n},2,${m}) · ${n}${D_NAMES[m]} · 2 Winkelknoten + ${n - 3} radiale Knoten`;
     },
-    cameraPosition: [5.4, 3.6, 6.0],
-    cameraTarget: [0, 0, 0],
+    cameraPosition: [7.6, 5.0, 8.5],
+    cameraTarget: [0, 0.48, 0],
   },
   {
     id: 'orbital_f',
@@ -109,7 +109,7 @@ export const HYDROGEN_ORBITAL_PATTERNS: PatternDef[] = [
       const m = Math.max(-3, Math.min(3, Math.round(v.m ?? 0)));
       return `ψ(${n},3,${m}) · ${n}${F_NAMES[m]} · 3 Winkelknoten + ${n - 4} radiale Knoten`;
     },
-    cameraPosition: [5.6, 3.8, 6.4],
-    cameraTarget: [0, 0, 0],
+    cameraPosition: [7.6, 5.0, 8.5],
+    cameraTarget: [0, 0.48, 0],
   },
 ];

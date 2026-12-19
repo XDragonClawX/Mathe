@@ -51,7 +51,7 @@ export const CORE_MATH_PATTERNS: PatternDef[] = [
     ],
     formatFormula: (v) =>
       `θₙ = n · ${v.angle.toFixed(2)}°   rₙ = c · √n   n ≤ ${Math.round(v.count)}`,
-    cameraPosition: [0, 15, 14.4],
+    cameraPosition: [0, 16.4, 15.7],
     cameraTarget: [0, 0.1, 0],
   },
   {
@@ -101,7 +101,7 @@ export const CORE_MATH_PATTERNS: PatternDef[] = [
       },
     ],
     formatFormula: (v) =>
-      `r(θ) = a · e^(${v.growth.toFixed(3)}·θ)   φ ≈ 1.618`,
+      `r(θ) = r₀ · e^(${v.growth.toFixed(3)}·θ)`,
     cameraPosition: [8.8, 7.6, 10.2],
     cameraTarget: [0, 0.3, 0],
   },
@@ -258,8 +258,8 @@ export const CORE_MATH_PATTERNS: PatternDef[] = [
     ],
     formatFormula: (v) =>
       `σ=${v.sigma.toFixed(1)}   ρ=${v.rho.toFixed(1)}   β=${v.beta.toFixed(2)}`,
-    cameraPosition: [0.5, 4.6, 13.8],
-    cameraTarget: [0, 0.3, 0],
+    cameraPosition: [0.5, 5.3, 16.6],
+    cameraTarget: [0, 0.65, 0],
   },
   {
     id: 'rose',
@@ -308,7 +308,7 @@ export const CORE_MATH_PATTERNS: PatternDef[] = [
       },
     ],
     formatFormula: (v) =>
-      `r(θ) = cos(${Math.round(v.petals)}·θ)   ${Math.round(v.layers)} Schichten   Δφ=${v.twist.toFixed(2)}`,
+      `u(θ) = |cos(${Math.round(v.petals)}θ/2)|   ${Math.round(v.layers)} Schichten   Δφ=${(v.twist * Math.PI / v.petals).toFixed(2)} rad`,
     cameraPosition: [0, 8.8, 10.6],
     cameraTarget: [0, 0.25, 0],
   },
@@ -634,9 +634,9 @@ export const CORE_MATH_PATTERNS: PatternDef[] = [
       },
     ],
     formatFormula: (v) =>
-      `P±(t) = (±${v.radius.toFixed(2)}·cos(t), h·t, ±${v.radius.toFixed(2)}·sin(t))   ${Math.round(v.rungs)} Paare`,
-    cameraPosition: [7.8, 3.6, 9.6],
-    cameraTarget: [0, 0.1, 0],
+      `P(t,δ) = (R cos(t+δ), h·t, R sin(t+δ))   R=${v.radius.toFixed(2)}   δ=0 oder 2,41 rad`,
+    cameraPosition: [9.2, 4.4, 11.6],
+    cameraTarget: [0, 0.38, 0],
   },
   {
     id: 'hyperboloid',
@@ -849,7 +849,7 @@ export const CORE_MATH_PATTERNS: PatternDef[] = [
       },
     ],
     formatFormula: (v) =>
-      `f(t) = a·e^(${v.rate.toFixed(2)}t)   vs.   L/(1+e⁻ᵏᵗ)   (a=${v.start.toFixed(1)}, L=${v.limit.toFixed(0)})`,
+      `E(t) = ${v.start.toFixed(1)}·e^(${v.rate.toFixed(2)}t)   G(t) = ${v.start.toFixed(1)} + ${(3.8 * v.rate).toFixed(3)}t   L=${v.limit.toFixed(1)}`,
     cameraPosition: [6.8, 5.4, 10.6],
     cameraTarget: [0, 0.3, 0],
   },

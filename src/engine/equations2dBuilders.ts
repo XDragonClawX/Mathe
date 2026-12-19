@@ -114,6 +114,7 @@ function buildGrowth2D(
   const disposables: Array<{ dispose: () => void }> = [];
 
   let growthTime = 0;
+  let exampleTime: number | null = null;
   let lastXVisualScale = 1;
   let isDraggingHandle = false;
   let curValues = { ...initialValues };
@@ -265,14 +266,16 @@ function buildGrowth2D(
   disposables.push(lblX, lblY, lblFront);
 
   const syncFrame = () => {
-    const runtime = getStoredCustomFormula(mode);
-    const fn = runtime.fn;
+    const fn = exampleTime === null ? getStoredCustomFormula(mode).fn :
+      mode === 'linear2d' ? (x: number) => curValues.slope * x + curValues.intercept
+        : (x: number) => curValues.initial * Math.exp(curValues.rate * x);
+    const time = exampleTime ?? growthTime;
     const speed = curValues.speed ?? 0.9;
 
     const xFront =
       mode === 'linear2d'
-        ? 2.8 + growthTime * 1.65 * speed
-        : 2.0 + growthTime * 0.36 * speed;
+        ? 2.8 + time * 1.65 * speed
+        : 2.0 + time * 0.36 * speed;
 
     const xMin = -Math.max(2.2, xFront * 0.24);
     const xPreviewMax = xFront + Math.max(1.8, xFront * 0.16);
@@ -513,6 +516,7 @@ function buildGrowth2D(
 
   return {
     group,
+    setExample: active => { exampleTime = active ? 0 : null; },
     updateGeometry: (values, palette) => {
       curValues = { ...values };
       curPalette = palette;
@@ -533,7 +537,8 @@ function buildGrowth2D(
       curValues = { ...values };
       curPalette = palette;
       if (playing && !isDraggingHandle) {
-        growthTime += delta;
+        if (exampleTime === null) growthTime += delta;
+        else exampleTime = Math.min(7, exampleTime + delta);
       }
       syncFrame();
     },
@@ -661,6 +666,7 @@ export function buildEuler2D(
   let curValues = { ...initialValues };
   let curPalette = initialPalette;
   let thetaElapsed = 0;
+  let exampleTime: number | null = null;
   let isDraggingHandle = false;
   let lastStats: Equation2DStats = {
     x: 1,
@@ -882,7 +888,7 @@ export function buildEuler2D(
   const syncFrame = () => {
     const freq = curValues.freq ?? 1.0;
     const phase0 = THREE.MathUtils.degToRad(curValues.phaseDeg ?? 0);
-    const theta = phase0 + thetaElapsed * freq;
+    const theta = phase0 + (exampleTime ?? thetaElapsed) * freq;
     const modTheta = ((theta % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
 
     const cosT = Math.cos(theta);
@@ -996,6 +1002,7 @@ export function buildEuler2D(
 
   return {
     group,
+    setExample: active => { exampleTime = active ? 0 : null; },
     updateGeometry: (values, palette) => {
       curValues = { ...values };
       curPalette = palette;
@@ -1024,7 +1031,9 @@ export function buildEuler2D(
       curValues = { ...values };
       curPalette = palette;
       if (playing && !isDraggingHandle) {
-        thetaElapsed += delta * (values.speed ?? 0.75) * 1.45;
+        const change = delta * (values.speed ?? 0.75) * 1.45;
+        if (exampleTime === null) thetaElapsed += change;
+        else exampleTime += change;
       }
       syncFrame();
     },

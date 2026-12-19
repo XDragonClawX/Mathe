@@ -494,6 +494,7 @@ export function createParticleField(
       applyPalette(palette);
     },
     update(_elapsed, delta, patternId, values, playing) {
+      if (!group.visible) return;
       if (playing) {
         flowTime += delta;
       }

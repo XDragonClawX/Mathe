@@ -182,7 +182,7 @@ export const WAVES_CHAOS_TOPO_DERIVATIONS = {
     ],
   },
   tesseract: {
-    keyEquation: 'p₃ = d₄ / (d₄ − w) · (x, y, z)   nach Rotation in (x, w) bzw. (y, w)',
+    keyEquation: 'p₃ = d₄ / (d₄ − w) · (x, y, z)   nach Rotation in (x, w) und (y, z)',
     principle: 'Zentralprojektion des 4D-Hyperwürfels [−1, 1]⁴ nach ℝ³',
     steps: [
       'Der 4D-Einheitswürfel besitzt 2⁴ = 16 Ecken, 32 Kanten, 24 Quadrate und 8 kubische Grenzzellen.',

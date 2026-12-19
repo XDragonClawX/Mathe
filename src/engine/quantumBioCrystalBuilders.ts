@@ -1891,16 +1891,20 @@ export function buildBravais(
   const MAX_BONDS = 360;
 
   const atomGeo = new THREE.SphereGeometry(1, 20, 16);
-  const atomMat = new THREE.MeshStandardMaterial({
+  const atomMat = new THREE.MeshPhysicalMaterial({
     color: 0xffffff,
-    roughness: 0.2,
-    metalness: 0.65,
+    roughness: 0.19,
+    metalness: 0.29,
+    clearcoat: 0.88,
+    clearcoatRoughness: 0.15,
+    transparent: true,
+    opacity: 0.87,
   });
   const atomsMesh = new THREE.InstancedMesh(atomGeo, atomMat, MAX_ATOMS);
   atomsMesh.frustumCulled = false;
   group.add(atomsMesh);
 
-  const bondGeo = new THREE.CylinderGeometry(0.032, 0.032, 1, 10);
+  const bondGeo = new THREE.CylinderGeometry(0.021, 0.021, 1, 10);
   const bondMat = new THREE.MeshStandardMaterial({
     color: new THREE.Color(initialPalette.mid),
     roughness: 0.35,
@@ -1937,7 +1941,7 @@ export function buildBravais(
   const millerMat = new THREE.MeshBasicMaterial({
     color: new THREE.Color(initialPalette.core),
     transparent: true,
-    opacity: 0.14,
+    opacity: 0.22,
     side: THREE.DoubleSide,
     depthWrite: false,
   });

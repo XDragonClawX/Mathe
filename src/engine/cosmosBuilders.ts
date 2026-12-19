@@ -1,3 +1,4 @@
+import { lightPoints } from './lightPoints';
 import * as THREE from 'three';
 import { PaletteConfig } from '../patterns/types';
 import type { ActivePatternObject } from './patternBuilders';
@@ -128,32 +129,16 @@ export function buildGalaxy(
   bulge.userData.wireOpacity = 0.85;
   group.add(coreKernel, bulge);
 
-  const starGeo = new THREE.SphereGeometry(0.04, 6, 6);
-  const starMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  const stars = new THREE.InstancedMesh(starGeo, starMat, MAX_STARS);
-  stars.frustumCulled = false;
-  stars.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX_STARS * 3), 3);
-  stars.userData.wireOpacity = 0.85;
-  group.add(stars);
+  const stars = lightPoints(MAX_STARS, 'star');
+  group.add(stars.points);
 
-  // Volumetric dark/warm dust filaments along inner concave spiral edges
-  const dustGeo = new THREE.DodecahedronGeometry(0.13, 1);
-  const dustMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    roughness: 0.92,
-    metalness: 0.05,
-    transparent: true,
-    opacity: 0.34,
-    depthWrite: false,
-  });
-  const dustClouds = new THREE.InstancedMesh(dustGeo, dustMat, MAX_DUST);
-  dustClouds.frustumCulled = false;
-  dustClouds.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX_DUST * 3), 3);
-  dustClouds.userData.hideInWireframe = true;
-  group.add(dustClouds);
+  // Soft star-forming haze next to the thin, darker inner dust lane.
+  const dustClouds = lightPoints(MAX_DUST, 'dust');
+  dustClouds.points.userData.hideInWireframe = true;
+  group.add(dustClouds.points);
 
   // Glowing H-II star-forming emission nebula knots & OB association halos
-  const hiiGeo = new THREE.IcosahedronGeometry(0.088, 1);
+  const hiiGeo = new THREE.IcosahedronGeometry(0.036, 0);
   const hiiMat = new THREE.MeshBasicMaterial({
     color: 0xffffff,
     transparent: true,
@@ -170,7 +155,7 @@ export function buildGalaxy(
   const armTubesGroup = new THREE.Group();
   group.add(armTubesGroup);
 
-  const haloGeo = new THREE.TorusGeometry(3.85, 0.015, 8, 96);
+  const haloGeo = new THREE.TorusGeometry(3.85, 0.006, 8, 96);
   haloGeo.rotateX(Math.PI / 2);
   const haloMat = new THREE.MeshBasicMaterial({
     color: initialPalette.wire,
@@ -182,9 +167,9 @@ export function buildGalaxy(
 
   const rand = seededRand(4207);
   const starSeeds = Array.from({ length: MAX_STARS }, () => ({
-    u: Math.pow(rand(), 0.72),
+    u: Math.pow(rand(), 0.54),
     armPick: Math.floor(rand() * 12),
-    scatter: (rand() - 0.5) * 0.55,
+    scatter: (rand() + rand() - 1) * 0.71,
     zOff: (rand() - 0.5) * 0.34,
     size: 0.55 + rand() * 0.95,
     inBulge: rand() < 0.2,
@@ -194,13 +179,12 @@ export function buildGalaxy(
   }));
 
   const dustSeeds = Array.from({ length: MAX_DUST }, () => ({
-    u: 0.08 + rand() * 0.86,
+    u: 0.08 + rand() ** 0.65 * 0.92,
     armPick: Math.floor(rand() * 12),
     jitter: (rand() - 0.5) * 0.16,
     zOff: (rand() - 0.5) * 0.12,
-    sx: 1.1 + rand() * 1.4,
-    sy: 0.35 + rand() * 0.35,
-    sz: 0.7 + rand() * 0.9,
+    size: 0.31 + rand() * 0.57,
+    warmth: rand(),
   }));
 
   const hiiSeeds = Array.from({ length: MAX_HII }, () => ({
@@ -212,8 +196,10 @@ export function buildGalaxy(
     phase: rand() * Math.PI * 2,
   }));
 
+  const _warmCore = new THREE.Color(0xffbf79);
+  const _ice = new THREE.Color(0xa6cfff);
   const _hiiTint = new THREE.Color(0xff72b6);
-  const _dustDark = new THREE.Color(0x160f19);
+  const _dustWarm = new THREE.Color(0xbd729f);
 
   function rebuild(v: Record<string, number>, pal: PaletteConfig): void {
     const arms = Math.max(2, Math.min(6, Math.round(v.arms ?? 2)));
@@ -234,7 +220,8 @@ export function buildGalaxy(
       (child.material as THREE.Material).dispose();
     }
 
-    const thetaMax = (1.15 / Math.max(0.14, pitch)) * 1.45;
+    // Follow r = a exp(bθ) all the way to the reference radius for every pitch.
+    const thetaMax = Math.log(3.85 / 0.32) / pitch;
     for (let a = 0; a < arms; a++) {
       const baseAngle = (a / arms) * Math.PI * 2;
       const pts: THREE.Vector3[] = [];
@@ -252,7 +239,7 @@ export function buildGalaxy(
         dustPts.push(new THREE.Vector3(Math.cos(dAng) * dR, 0, Math.sin(dAng) * dR));
       }
       const curve = new THREE.CatmullRomCurve3(pts);
-      const tubeGeo = new THREE.TubeGeometry(curve, 72, 0.03, 7, false);
+      const tubeGeo = new THREE.TubeGeometry(curve, 72, 0.011, 7, false);
       applyTubeColors(tubeGeo, pal, 7, 72);
       const tubeMat = new THREE.MeshBasicMaterial({
         vertexColors: true,
@@ -264,7 +251,7 @@ export function buildGalaxy(
       armTubesGroup.add(mesh);
 
       const dustCurve = new THREE.CatmullRomCurve3(dustPts);
-      const dustSpineGeo = new THREE.TubeGeometry(dustCurve, 64, 0.018, 5, false);
+      const dustSpineGeo = new THREE.TubeGeometry(dustCurve, 64, 0.009, 5, false);
       const dustSpineMat = new THREE.MeshBasicMaterial({
         color: pal.outer,
         transparent: true,
@@ -307,37 +294,26 @@ export function buildGalaxy(
         _dummy.position.set(Math.cos(ang) * r, thickness, Math.sin(ang) * r);
         sampleGrad(Math.min(1, r / 3.85), pal, _colOut);
       }
-      _dummy.rotation.set(0, 0, 0);
-      _dummy.scale.setScalar(s.size);
-      _dummy.updateMatrix();
-      stars.setMatrixAt(i, _dummy.matrix);
-      stars.setColorAt(i, _colOut);
+      if (s.inBulge) _colOut.lerp(_warmCore, 0.48);
+      else if (!s.inGlobular) _colOut.lerp(_ice, 0.28);
+      const { x, y, z } = _dummy.position;
+      stars.set(i, x, y, z, _colOut, (s.inGlobular ? 0.075 : 0.119) * s.size);
     }
-    stars.instanceMatrix.needsUpdate = true;
-    if (stars.instanceColor) stars.instanceColor.needsUpdate = true;
-    stars.computeBoundingSphere();
+    stars.finish(MAX_STARS);
 
-    // Volumetric dust lanes hugging the inner shock edge of each spiral arm
+    // Dust follows the same pitch as the stars, with a broader distribution.
     for (let i = 0; i < MAX_DUST; i++) {
       const d = dustSeeds[i];
       const armIdx = d.armPick % arms;
       const baseAngle = (armIdx / arms) * Math.PI * 2;
       const th = d.u * thetaMax;
-      const rBase = Math.min(3.65, 0.32 * Math.exp(pitch * th));
-      const r = Math.max(0.24, rBase * 0.9 + d.jitter);
-      const ang = baseAngle + th - 0.08 + d.jitter * 0.25;
-      _dummy.position.set(Math.cos(ang) * r, d.zOff, Math.sin(ang) * r);
-      _dummy.rotation.set(0, -ang, 0);
-      _dummy.scale.set(d.sx, d.sy, d.sz);
-      _dummy.updateMatrix();
-      dustClouds.setMatrixAt(i, _dummy.matrix);
-      sampleGrad(0.75 + d.u * 0.25, pal, _colOut);
-      _colOut.lerp(_dustDark, 0.62);
-      dustClouds.setColorAt(i, _colOut);
+      const rBase = 0.32 * Math.exp(pitch * th);
+      const r = Math.max(0.24, rBase + 1.9 * d.jitter);
+      const ang = baseAngle + th + d.jitter;
+      _colOut.set(pal.mid).lerp(_dustWarm, d.warmth ** 3).multiplyScalar(0.4 + 0.5 * d.u);
+      dustClouds.set(i, Math.cos(ang) * r, d.zOff, Math.sin(ang) * r, _colOut, d.size);
     }
-    dustClouds.instanceMatrix.needsUpdate = true;
-    if (dustClouds.instanceColor) dustClouds.instanceColor.needsUpdate = true;
-    dustClouds.computeBoundingSphere();
+    dustClouds.finish(MAX_DUST);
 
     // H-II star-forming nebula knots along outer spiral arm crests
     for (let i = 0; i < MAX_HII; i++) {

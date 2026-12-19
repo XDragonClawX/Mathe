@@ -18,7 +18,7 @@ const ORBITAL_DERIVATION_COMMON = {
 export const QUANTUM_BIO_CRYSTAL_DERIVATIONS = {
   orbitals: ORBITAL_DERIVATION_COMMON,
   orbital_s: {
-    keyEquation: 'ψₙ₀₀(r) = (1/√π) · Rₙ₀(r) · Y₀⁰,   Rₙ₀(r) ∝ e^(−r/na₀) · L_{n−1}¹(2r/na₀)',
+    keyEquation: 'ψₙ₀₀(r) = Rₙ₀(r) · Y₀⁰,   Rₙ₀(r) ∝ e^(−r/na₀) · L_{n−1}¹(2r/na₀)',
     principle: 'Drehimpulsfreie Grundlösungen (l = 0) mit n − 1 konzentrischen Kugelknoten',
     steps: [
       'Für l = 0 verschwindet die Zentrifugalbarriere l(l+1)/r²: Nur s-Elektronen besitzen eine endliche Aufenthaltsdichte direkt am Atomkern (|ψ(0)|² > 0).',
@@ -159,15 +159,17 @@ export const QUANTUM_BIO_CRYSTAL_DERIVATIONS = {
     ],
   },
   buckyball: {
-    keyEquation: 'E − K + F = 2,   3K = 2(5 F₅ + 6 F₆)   ⇒   F₅ = 12',
-    principle: 'Eulerscher Polyedersatz erzwingt genau 12 Fünfecke für sphärische sp²-Käfige',
+    keyEquation: 'E − K + F = 2   ·   3E = 2K = 5F₅ + 6F₆',
+    principle: 'Warum der Käfig zwölf Fünfecke braucht',
     steps: [
-      'In einem sp²-Kohlenstoffnetz besitzt jedes Atom Koordinationszahl 3 (drei kovalente Bindungen): 2K = 3E.',
-      'Kombiniert man dies mit der Flächensummen-Identität 2K = Σ k·F_k und E − K + F = 2, erhält man 6(E − K + F) = 12 ⇒ Σ (6 − k)·F_k = 12.',
-      'Besteht das Gitter nur aus Fünf- und Sechsecken, folgt zwingend F₅ = 12 — bei C₆₀ symmetrisch getrennt durch 20 Sechsecke zum abgestumpften Ikosaeder.',
+      'An jeder Ecke treffen drei Kanten zusammen. Jede Kante hat zwei Enden. Deshalb gilt 3E = 2K.',
+      'Zähle nun die Ränder der Flächen. Weil jede Kante zu zwei Flächen gehört, gilt 5F₅ + 6F₆ = 2K.',
+      'Der geschlossene Käfig hat die Form einer Kugeloberfläche. Multipliziere Eulers Formel mit sechs und setze 6E = 4K ein. Du erhältst 12 = 6F − 2K.',
+      'Ersetze F durch F₅ + F₆ und 2K durch die Summe der Flächenränder. Die Sechsecke fallen heraus. Es bleibt F₅ = 12. Für 60 Ecken gibt es 90 Kanten und 20 Sechsecke.',
     ],
     symbols: [
-      { sym: 'F₅, F₆', meaning: 'Anzahl der fünfeckigen bzw. sechseckigen Ringe' },
+      { sym: 'E, K, F', meaning: 'Anzahl der Ecken, Kanten und Flächen' },
+      { sym: 'F₅, F₆', meaning: 'Anzahl der Fünfecke und Sechsecke' },
     ],
   },
   quasicrystal: {

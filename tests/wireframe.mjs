@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { EXPERIMENTS } from '../src/patterns/experiments.ts';
+import { WALKS } from '../src/patterns/walkthroughs.ts';
+import { sanitizePatternValues } from '../src/patterns/types.ts';
+import { getStoredCustomFormula } from '../src/utils/equation2dStore.ts';
 import { dragHints } from '../src/patterns/discovery.ts';
 import { PATTERNS, PALETTES, createDefaultValues } from '../src/patterns/types.ts';
 import { loadPatternPack, createPatternObjectSyncIfReady, drawWireframe } from '../src/engine/patternBuilders.ts';
@@ -49,14 +52,57 @@ for (let i = 1; i <= 100; i++) {
 solid.dispose();
 mesh.geometry.dispose();
 assert.equal(releases, 1);
+assert.deepEqual(Object.keys(WALKS).sort(), PATTERNS.map(p => p.id).filter(id => id !== 'fibonacci').sort());
+let walkCount = 0;
+const bodies = new Set();
 
 for (const { id, params } of PATTERNS) {
   await loadPatternPack(id);
   const values = defaults[id];
   const model = createPatternObjectSyncIfReady(id, values, palette);
   assert.ok(model, id);
+  if (id.startsWith('orbital_') || id === 'galaxy') {
+    const points = model.group.children.find(obj => obj.isPoints);
+    assert.ok(points?.geometry.drawRange.count > 0, id);
+    const { position, sizePhase } = points.geometry.attributes;
+    assert.equal(position.count, sizePhase.count);
+    assert.ok(position.array.every(Number.isFinite));
+    const version = position.version;
+    model.updateFrame(1, 1 / 60, values, palette, true);
+    assert.equal(position.version, version, 'Keine erneute Positionsübertragung während der Animation');
+  }
   try {
     const { key, target } = EXPERIMENTS[id];
+    if (id !== 'fibonacci') {
+      const walk = WALKS[id];
+      assert.ok(walk.length >= 3, id);
+      const custom = id === 'linear2d' || id === 'exponential2d';
+      const original = custom && getStoredCustomFormula(id);
+      let prev;
+      for (const step of walk) {
+        const snapshot = sanitizePatternValues(id, step.values);
+        assert.ok(step.title && step.body.length > 50 && /[.!?]$/.test(step.body) && !bodies.has(step.body), id);
+        bodies.add(step.body);
+        if (prev) assert.deepEqual(Object.keys(step.values), Object.keys(prev));
+        for (const [k,v] of Object.entries(step.values)) assert.equal(snapshot[k], v, id + ' ' + k);
+        assert.notDeepEqual(prev, step.values, id);
+        prev = step.values;
+        model.setExample?.(true);
+        model.updateGeometry(snapshot, palette);
+        model.updateFrame(0.5, 1 / 60, snapshot, palette, true);
+        if (custom) {
+          const {x,y} = model.getEquation2DStats();
+          const expected = id === 'linear2d' ? snapshot.slope*x + snapshot.intercept :
+            snapshot.initial*Math.exp(snapshot.rate*x);
+          assert.ok(Math.abs(y - expected) < 1e-5, id);
+        }
+        assert.ok(!/NaN|undefined|Infinity/.test(PATTERNS.find(p => p.id === id).formatFormula(snapshot)), id);
+        walkCount++;
+      }
+      model.setExample?.(false);
+      model.updateGeometry(values, palette);
+      if (custom) assert.equal(getStoredCustomFormula(id), original);
+    }
     if (dragHints[id]) {
       const handle = model.getDragHandles().find(h => h.id === dragHints[id][0]);
       assert.ok(handle, id);
@@ -97,4 +143,5 @@ for (const { id, params } of PATTERNS) {
     model.dispose();
   }
 }
+console.log(`${walkCount} Schritte für ${Object.keys(WALKS).length} Modelle geprüft.`);
 console.log(`${PATTERNS.length} Modelle bestanden, einschließlich Materialwechsel und Fehlerbehandlung.`);

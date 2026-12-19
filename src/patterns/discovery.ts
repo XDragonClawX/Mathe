@@ -1,6 +1,4 @@
 import type { PatternId } from './schema';
-import { RELATED_PATTERNS } from './related';
-import { PATTERNS } from './types';
 
 export const dragHints: Partial<Record<PatternId, [string, string]>> = {
   fibonacci: ['domeCenter', 'Zieh den Ring in der Blütenmitte, um die Blüte zu wölben.'],
@@ -14,45 +12,53 @@ export const dragHints: Partial<Record<PatternId, [string, string]>> = {
   euler2d: ['phasor', 'Zieh die Zeigerspitze auf die linke Seite.'],
 };
 
-export function nextDiscovery(id: PatternId, seen: ReadonlySet<PatternId>) {
-  const related = RELATED_PATTERNS[id].find(item => !seen.has(item.id));
-  return related?.id ?? PATTERNS.find(p => p.id !== id && !seen.has(p.id))?.id;
-}
-
 export const numberText = (n: number) => Number(n.toFixed(3)).toString().replace('.', ',');
 
-// Live-Werte folgen den tatsächlichen Reglern, auch beim Ziehen auf der Bühne.
-export function observation(id: PatternId, v: Record<string, number>): string | undefined {
-  const f = numberText;
+// Ein gemeinsamer Rechenweg für Anzeige, Versuchsreihe und CSV.
+export function readings(id: PatternId, v: Record<string, number>): Record<string, number> | undefined {
   switch (id) {
-    case 'fibonacci': {
-      const turns = v.angle * 8 / 360;
-      return `8 Schritte · ${f(v.angle * 8)}° · ${f(turns)} Umdrehungen`;
-    }
-    case 'nautilus': return `Radius nach einer Runde × ${f(Math.exp(v.growth * 2 * Math.PI))}`;
-    case 'rose': return `Winkel pro Blatt · ${f(360 / v.petals)}°`;
-    case 'helix': return `Höhe pro Windung · ${f(100 / v.turns)} %`;
+    case 'fibonacci': return { 'Winkel nach 8 Schritten (°)': v.angle * 8, Umdrehungen: v.angle * 8 / 360 };
+    case 'nautilus': return { 'Radiusfaktor pro Runde': Math.exp(v.growth * 2 * Math.PI) };
+    case 'rose': return { 'Winkel pro Blatt (°)': 360 / v.petals };
+    case 'helix': return { 'Höhe pro Windung (%)': 100 / v.turns };
     case 'hyperboloid': {
       const chord = 2 * v.waist * Math.sin(v.twist * Math.PI / 360);
-      return `Stablänge · ${f(Math.hypot(v.height, chord))}`;
+      return { Stablänge: Math.hypot(v.height, chord) };
     }
-    case 'pi': return `Umfang ÷ Durchmesser · ${f(v.polygon * Math.sin(Math.PI / v.polygon))}`;
-    case 'ulam': return `${v.size} × ${v.size} = ${v.size ** 2} Felder`;
-    case 'galaxy': return `Winkel pro Arm · ${f(360 / v.arms)}°`;
-    case 'kepler': return `Sternabstand · ${f(v.semiMajor * (1 - v.eccentricity))} bis ${f(v.semiMajor * (1 + v.eccentricity))}`;
-    case 'inflation': return `Wachstumsfaktor eᴺ · ${f(Math.exp(v.efolds))}`;
-    case 'nbody': return `${v.bodies} Körper · ${v.bodies * (v.bodies - 1) / 2} Paare`;
-    case 'cmb': return `Typische Winkelskala ≈ ${f(180 / v.degreeL)}°`;
-    case 'precession': return `Drehung pro Periode · ${f(360 * v.shift / (1 - v.shift))}°`;
-    case 'hohmann': return `Große Halbachse · ${f((v.rInner + Math.max(v.rInner + 0.5, v.rOuter)) / 2)}`;
-    case 'planck': return `Maximum bei etwa ${Math.round(2897772 / v.tempMax)} nm`;
-    case 'bloch': return `Start · P(0) = ${f(100 * Math.cos(v.theta * Math.PI / 360) ** 2)} %`;
-    case 'orbital_s': return `Radiale Knoten · ${v.n - 1}`;
-    case 'orbital_p': return `Radiale Knoten · ${v.n - 2}`;
-    case 'orbital_f': return `Radiale Knoten · ${v.n - 4}`;
-    case 'linear2d': return `Ein Schritt nach rechts · Δy = ${f(v.slope)}`;
-    case 'exponential2d': return `Pro Schritt × ${f(Math.exp(v.rate))}`;
-    case 'euler2d': return `Start · (${f(Math.cos(v.phaseDeg * Math.PI / 180))} | ${f(Math.sin(v.phaseDeg * Math.PI / 180))})`;
+    case 'pi': return { 'Umfang ÷ Durchmesser': v.polygon * Math.sin(Math.PI / v.polygon) };
+    case 'ulam': return { Felder: v.size ** 2 };
+    case 'galaxy': return { 'Winkel pro Arm (°)': 360 / v.arms };
+    case 'kepler': return {
+      'Kleinster Sternabstand': v.semiMajor * (1 - v.eccentricity),
+      'Größter Sternabstand': v.semiMajor * (1 + v.eccentricity),
+    };
+    case 'inflation': return { 'Wachstumsfaktor eᴺ': Math.exp(v.efolds) };
+    case 'nbody': return { Paare: v.bodies * (v.bodies - 1) / 2 };
+    case 'cmb': return { 'Typische Winkelskala (°)': 180 / v.degreeL };
+    case 'precession': return { 'Drehung pro Periode (°)': 360 * v.shift / (1 - v.shift) };
+    case 'hohmann': return { 'Große Halbachse': (v.rInner + Math.max(v.rInner + 0.5, v.rOuter)) / 2 };
+    case 'planck': return { 'Wellenlänge des Maximums (nm)': 2897772 / v.tempMax };
+    case 'bloch': return { 'P(0) zu Beginn (%)': 100 * Math.cos(v.theta * Math.PI / 360) ** 2 };
+    case 'orbital_s': return { 'Radiale Knoten': v.n - 1 };
+    case 'orbital_p': return { 'Radiale Knoten': v.n - 2 };
+    case 'orbital_f': return { 'Radiale Knoten': v.n - 4 };
+    case 'linear2d': return { 'Δy für Δx = 1': v.slope };
+    case 'exponential2d': return { 'Faktor pro Schritt': Math.exp(v.rate) };
+    case 'euler2d': return { 'Start x': Math.cos(v.phaseDeg * Math.PI / 180), 'Start y': Math.sin(v.phaseDeg * Math.PI / 180) };
   }
+}
+
+export function observation(id: PatternId, values: Record<string, number>): string | undefined {
+  const reading = readings(id, values);
+  if (!reading) return;
+  const [a, b] = Object.values(reading).map(numberText);
+  if (id === 'fibonacci') return `8 Schritte · ${a}° · ${b} Umdrehungen`;
+  if (id === 'kepler') return `Sternabstand · ${a} bis ${b}`;
+  if (id === 'euler2d') return `Start · (${a} | ${b})`;
+  if (id === 'precession') return `Drehung pro Periode · ${a}°`;
+  if (id === 'planck') return `Maximum bei etwa ${Math.round(Object.values(reading)[0])} nm`;
+  if (id === 'ulam') return `${values.size} × ${values.size} = ${a} Felder`;
+  if (id === 'nbody') return `${values.bodies} Körper · ${a} Paare`;
+  return `${Object.keys(reading)[0]} · ${a}`;
 }
 

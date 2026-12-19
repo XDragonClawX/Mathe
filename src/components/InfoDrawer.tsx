@@ -1,32 +1,41 @@
 import { GUIDED_TOURS, type GuidedTour } from '../patterns/tours';
 import { MODEL_CATALOG } from '../patterns/catalog';
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowRight, BookOpen, FunctionSquare, Compass, X } from 'lucide-react';
-import type { PatternDerivation } from '../patterns/derivations';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { ArrowRight, Compass, Footprints, Orbit, X } from 'lucide-react';
+import Knowledge, { type KnowledgeTab } from './Knowledge';
 import { RELATED_PATTERNS } from '../patterns/related';
-import { PaletteConfig, PATTERN_MAP, PatternDef, PatternId } from '../patterns/types';
+import { PATTERN_MAP, type PatternDef, type PatternId } from '../patterns/types';
+
+const tabs = [
+  ['intro', 'Einstieg'],
+  ['observe', 'Am Modell'],
+  ['math', 'Herleitung'],
+] as const;
 
 interface InfoDrawerProps {
   pattern: PatternDef;
   formula: string;
-  palette: PaletteConfig;
+  values: Record<string, number>;
+  onChangeValue?: (key: string, value: number) => void;
+  initialTab: KnowledgeTab;
+  onExperiment?: () => void;
+  labOpen: boolean;
   onStartTour: (tour: GuidedTour, index: number) => void;
+  onOpenMap: () => void;
+  onWalk?: () => void;
   onClose: () => void;
-  /** Wechselt zu einem verwandten Modell */
   onSelectPattern: (id: PatternId) => void;
 }
 
-export const InfoDrawer: React.FC<InfoDrawerProps> = ({
-  pattern,
-  formula,
-  palette,
-  onStartTour,
-  onClose,
-  onSelectPattern,
-}) => {
-  const [tab, setTab] = useState<'overview' | 'derivation'>('overview');
+export function InfoDrawer({
+  pattern, formula, values, initialTab, onExperiment, onChangeValue, labOpen, onStartTour, onOpenMap, onWalk, onClose, onSelectPattern,
+}: InfoDrawerProps) {
+  const [tab, setTab] = useState(initialTab);
+  const [step, setStep] = useState(0);
+  const starting = useRef(values);
   const closeRef = useRef<HTMLButtonElement>(null);
   const stops = MODEL_CATALOG[pattern.id].stops;
+  const related = RELATED_PATTERNS[pattern.id];
   useLayoutEffect(() => {
     const origin = document.activeElement;
     closeRef.current?.focus({ preventScroll: true });
@@ -34,198 +43,44 @@ export const InfoDrawer: React.FC<InfoDrawerProps> = ({
       if (origin instanceof HTMLElement && origin.isConnected) origin.focus({ preventScroll: true });
     };
   }, []);
-  const [library, setLibrary] = useState<Record<PatternId, PatternDerivation> | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    if (tab !== 'derivation' || library || failed) return;
-    let active = true;
-    import('../patterns/derivations').then(
-      (module) => { if (active) setLibrary(module.PATTERN_DERIVATIONS); },
-      () => { if (active) setFailed(true); }
-    );
-    return () => { active = false; };
-  }, [attempt, tab, library, failed]);
-  const deriv = library?.[pattern.id];
-  const related = (RELATED_PATTERNS[pattern.id] ?? []).filter(
-    (r) => PATTERN_MAP[r.id]
-  );
+  const select = (next: KnowledgeTab) => {
+    setTab(next);
+    document.getElementById('read-' + next)?.focus({ preventScroll: true });
+  };
 
   return (
-    <aside
-      aria-label="Erläuterung und Herleitung zum Muster"
-      className="exhibit-info fixed top-[68px] right-3 sm:top-16 sm:right-5 z-30 flex flex-col w-[calc(100vw-24px)] max-w-md max-h-[calc(100dvh-100px)] rounded-2xl phi-glass-surface phi-spring-menu-header text-left overflow-hidden"
-    >
-      {/* Header */}
-      <div className="px-4 pt-4 pb-3 border-b border-white/[0.08] shrink-0">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="font-display text-sm font-medium text-white">
-              {pattern.title}
-            </h2>
-            <p
-              className="font-mono-math mt-1 text-[11px] truncate"
-              style={{ color: palette.accentHex }}
-              title={formula}
-            >
-              {formula}
-            </p>
-          </div>
-          <button
-            type="button"
-            ref={closeRef}
-            onClick={onClose}
-            aria-label="Schließen"
-            className="p-1 text-neutral-400 hover:text-white transition-colors cursor-pointer shrink-0 rounded-lg hover:bg-white/[0.08]"
-          >
-            <X className="w-4 h-4" aria-hidden="true" />
-          </button>
+    <aside aria-label="Erklärung zum Modell" className="exhibit-info reading"
+      onKeyDown={event => {
+        if (event.key === 'Escape' && event.target instanceof HTMLInputElement) onClose();
+      }}>
+      <header>
+        <div>
+          <div><small>{pattern.shortLabel} · Erklärung</small><h2>{pattern.title}</h2></div>
+          <button type="button" ref={closeRef} onClick={onClose} aria-label="Schließen"><X size={18}/></button>
         </div>
-
-        {/* Sub-tab switcher */}
-        <div
-          role="tablist"
-          aria-label="Info-Ansichten"
-          className="mt-3 grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-white/[0.04] border border-white/[0.07]"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'overview'}
-            onClick={() => setTab('overview')}
-            className={`inline-flex items-center justify-center gap-1.5 h-7 rounded-md text-xs font-medium transition-colors cursor-pointer ${
-              tab === 'overview'
-                ? 'bg-white/[0.12] text-white'
-                : 'text-neutral-400 hover:text-white'
-            }`}
-          >
-            <BookOpen
-              className="w-3.5 h-3.5"
-              style={tab === 'overview' ? { color: palette.accentHex } : undefined}
-              aria-hidden="true"
-            />
-            <span>Überblick</span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'derivation'}
-            onClick={() => setTab('derivation')}
-            className={`inline-flex items-center justify-center gap-1.5 h-7 rounded-md text-xs font-medium transition-colors cursor-pointer ${
-              tab === 'derivation'
-                ? 'bg-white/[0.12] text-white'
-                : 'text-neutral-400 hover:text-white'
-            }`}
-          >
-            <FunctionSquare
-              className="w-3.5 h-3.5"
-              style={tab === 'derivation' ? { color: palette.accentHex } : undefined}
-              aria-hidden="true"
-            />
-            <span>Herleitung</span>
-          </button>
+        <div role="tablist" aria-label="Erklärungsebenen">
+          {tabs.map(([id, name], i) => (
+            <button type="button" role="tab" id={'read-' + id} key={id}
+              tabIndex={tab === id ? 0 : -1} aria-selected={tab === id} aria-controls="reading-panel"
+              onClick={() => select(id)}
+              onKeyDown={e => {
+                const n = tabs.length;
+                const index = { ArrowRight: (i+1)%n, ArrowLeft: (i+n-1)%n, Home: 0, End: n-1 }[e.key];
+                if (typeof index === 'number') { e.preventDefault(); select(tabs[index][0]); }
+              }}>{name}</button>
+          ))}
         </div>
-      </div>
-
-      {/* Scrollable body */}
-      <div key={tab} className="flex-1 overflow-y-auto px-4 py-3.5 space-y-3.5">
-        {tab === 'derivation' && !deriv ? (
-          <div className="text-sm text-neutral-300" role="status">
-            {failed ? (
-              <>
-                <p>Die Herleitung konnte nicht geladen werden.</p>
-                <button type="button" className="mt-2 underline"
-                  onClick={() => { setFailed(false); setAttempt((n) => n + 1); }}>
-                  Erneut versuchen
-                </button>
-              </>
-            ) : 'Herleitung wird geladen …'}
-          </div>
-        ) : tab === 'derivation' && deriv ? (
-          <>
-            <div
-              className="rounded-xl bg-white/[0.04] border border-white/[0.08] p-3"
-              style={{
-                boxShadow: `inset 2px 0 0 0 ${palette.accentHex}`,
-              }}
-            >
-              <div className="text-[10px] uppercase tracking-wider text-neutral-400">
-                {deriv.principle}
-              </div>
-              <div className="font-mono-math mt-1.5 text-xs leading-relaxed text-white break-words">
-                {deriv.keyEquation}
-              </div>
-            </div>
-
-            <div>
-              <h3 className="text-[11px] font-medium uppercase tracking-wider text-neutral-400 mb-2">
-                Schrittweise Herleitung
-              </h3>
-              <ol className="space-y-2">
-                {deriv.steps.map((step, idx) => (
-                  <li
-                    key={idx}
-                    className="flex items-start gap-2.5 text-xs leading-relaxed text-neutral-200"
-                  >
-                    <span
-                      className="font-mono-math shrink-0 mt-0.5 inline-flex items-center justify-center w-5 h-5 rounded-md text-[10px] font-semibold bg-white/[0.07]"
-                      style={{ color: palette.accentHex }}
-                    >
-                      {idx + 1}
-                    </span>
-                    <span>{step}</span>
-                  </li>
-                ))}
-              </ol>
-            </div>
-
-            {deriv.symbols.length > 0 && (
-              <div className="pt-2.5 border-t border-white/[0.08]">
-                <h3 className="text-[11px] font-medium uppercase tracking-wider text-neutral-400 mb-1.5">
-                  Größen &amp; Symbole
-                </h3>
-                <dl className="space-y-1.5">
-                  {deriv.symbols.map((s) => (
-                    <div
-                      key={s.sym}
-                      className="flex items-baseline gap-2.5 text-xs"
-                    >
-                      <dt
-                        className="font-mono-math shrink-0 min-w-[52px] font-medium"
-                        style={{ color: palette.accentHex }}
-                      >
-                        {s.sym}
-                      </dt>
-                      <dd className="text-neutral-300 leading-snug">
-                        {s.meaning}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              </div>
-            )}
-          </>
-        ) : (
-          <>
-            <div>
-              <h3 className="font-display text-lg leading-snug text-white mb-2">
-                {MODEL_CATALOG[pattern.id].question}
-              </h3>
-              <p className="text-xs leading-relaxed text-neutral-200">
-                {pattern.natureNote}
-              </p>
-            </div>
-            <div className="pt-2.5 border-t border-white/[0.08]">
-              <h3 className="text-[11px] font-medium uppercase tracking-wider text-neutral-400 mb-1">
-                Beispiele aus Natur &amp; Technik
-              </h3>
-              <p className="text-xs leading-relaxed text-neutral-300">
-                {pattern.natureExamples}
-              </p>
-            </div>
-          </>
+      </header>
+      <div key={tab} role="tabpanel" id="reading-panel" tabIndex={0} aria-labelledby={'read-' + tab}>
+        {onWalk && tab === 'intro' && (
+          <button type="button" className="walk-start" onClick={onWalk}>
+            <Footprints size={16} aria-hidden="true"/>
+            {pattern.id === 'fibonacci' ? 'Samen für Samen erklären' : 'Schritt für Schritt am Modell'}
+          </button>
         )}
+        <Knowledge id={pattern.id} values={values} formula={formula} tab={tab} onTab={select}
+          starting={starting.current} onChangeValue={onChangeValue}
+          step={step} onStep={setStep} onExperiment={onExperiment} labOpen={labOpen}/>
 
         {stops.map(({ tourId, index }) => {
           const tour = GUIDED_TOURS.find((item) => item.id === tourId);
@@ -239,13 +94,18 @@ export const InfoDrawer: React.FC<InfoDrawerProps> = ({
             </button>
           );
         })}
+        <button type="button" className="journey-link" aria-haspopup="dialog" onClick={onOpenMap}>
+          <Orbit size={19} aria-hidden="true"/>
+          <span><small>Verbindungen erkunden</small>Wissenskarte öffnen</span>
+          <ArrowRight size={16} aria-hidden="true"/>
+        </button>
         {related.length > 0 && (
           <nav
             aria-label="Verwandte Modelle"
             className="pt-2.5 border-t border-white/[0.08]"
           >
             <h3 className="text-[11px] font-medium uppercase tracking-wider text-neutral-400 mb-1.5">
-              Gleiche Mathematik in …
+              Verwandte Modelle
             </h3>
             <ul className="space-y-1">
               {related.map((r) => (
@@ -277,4 +137,4 @@ export const InfoDrawer: React.FC<InfoDrawerProps> = ({
 
     </aside>
   );
-};
+}

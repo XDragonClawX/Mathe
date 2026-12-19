@@ -45,9 +45,9 @@ export function buildFibonacci(
   const seedGeo = new THREE.LatheGeometry(profile, 16);
   const seedMat = new THREE.MeshPhysicalMaterial({
     color: 0xffffff,
-    roughness: 0.38,
-    metalness: 0.42,
-    clearcoat: 0.32,
+    roughness: 0.59,
+    metalness: 0.04,
+    clearcoat: 0.12,
   });
 
   const seeds = new THREE.InstancedMesh(seedGeo, seedMat, MAX_COUNT);
@@ -77,29 +77,38 @@ export function buildFibonacci(
   florets.userData.wireOpacity = 0.65;
   group.add(florets);
 
-  // Sculpted beveled botanical ray petals framing the outer Fibonacci perimeter
-  const petalShape = new THREE.Shape();
-  petalShape.moveTo(0, 0);
-  petalShape.bezierCurveTo(0.24, 0.22, 0.26, 0.88, 0.0, 1.38);
-  petalShape.bezierCurveTo(-0.26, 0.88, -0.24, 0.22, 0, 0);
-  const petalGeo = new THREE.ExtrudeGeometry(petalShape, {
-    depth: 0.024,
-    bevelEnabled: true,
-    bevelThickness: 0.01,
-    bevelSize: 0.012,
-    bevelSegments: 2,
-    curveSegments: 14,
-  });
-  petalGeo.translate(0, 0, -0.012);
-  petalGeo.rotateX(Math.PI / 2); // Extend radially along +Z in local space
-  const petalMat = new THREE.MeshPhysicalMaterial({
-    color: 0xffffff,
-    roughness: 0.34,
-    metalness: 0.32,
-    clearcoat: 0.65,
-    transparent: true,
-    opacity: 0.84,
-    side: THREE.DoubleSide,
+  // One shared curved surface for both whorls. Fold each ray along its midrib.
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const indices: number[] = [];
+  const rows = 16;
+  const cols = 10;
+  for (let j = 0; j <= rows; j++) {
+    const t = j / rows;
+    const envelope = Math.pow(Math.sin(Math.PI * t), 0.66);
+    const width = 0.008 + (0.32 + t * 0.14) * envelope;
+    for (let k = 0; k <= cols; k++) {
+      const u = (2 * k) / cols - 1;
+      const ridge = Math.cos(u * Math.PI * 4);
+      const fold = (u * u * 0.13 + ridge * 0.012 - 0.035 * Math.exp(-36 * u * u)) * envelope;
+      const arch = 0.14 * Math.sin(t * Math.PI) - 0.18 * t ** 3;
+      positions.push(u * width + 0.065 * t * t, arch + fold + u * t * 0.075, t * 1.53);
+      const light = (0.36 + 0.64 * Math.sqrt(t)) * (0.9 + 0.09 * ridge);
+      colors.push(light, light * (0.62 + 0.38 * t), light * (0.5 + 0.5 * t));
+      if (j < rows && k < cols) {
+        const a = j * (cols + 1) + k;
+        const b = a + cols + 1;
+        indices.push(a, b, a + 1, b, b + 1, a + 1);
+      }
+    }
+  }
+  const petalGeo = new THREE.BufferGeometry();
+  petalGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  petalGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  petalGeo.setIndex(indices);
+  petalGeo.computeVertexNormals();
+  const petalMat = new THREE.MeshStandardMaterial({
+    vertexColors: true, roughness: 0.67, side: THREE.DoubleSide,
   });
   const petals = new THREE.InstancedMesh(petalGeo, petalMat, MAX_PETALS);
   petals.frustumCulled = false;
@@ -124,8 +133,8 @@ export function buildFibonacci(
   const recGeo = new THREE.LatheGeometry(recProfile, 48);
   const recMat = new THREE.MeshStandardMaterial({
     color: initialPalette.outer,
-    roughness: 0.65,
-    metalness: 0.25,
+    roughness: 0.76,
+    metalness: 0.08,
     transparent: true,
     opacity: 0.32,
     depthWrite: false,
@@ -232,7 +241,11 @@ export function buildFibonacci(
   let stepShown = 0;
   let zoom = 1;
   // Der Glow überstrahlt sonst Farben und Zahlen
-  const normalBloom = 0.19;
+  const normalBloom = 0.095;
+  const seedCenter = new THREE.Color('#502311');
+  const seedRim = new THREE.Color('#df8222');
+  const gold = new THREE.Color('#ffb105');
+  const lemon = new THREE.Color('#ffdd30');
   let bloomScale = normalBloom;
   let lastCount = Math.round(initialValues.count ?? 520);
   const armRank = new Int16Array(160);
@@ -270,7 +283,8 @@ export function buildFibonacci(
     labels.begin();
 
     const stepping = stepActive && stepShown < count;
-    rimMesh.visible = !stepping;
+    const natural = palette.id === 'amber' || palette.id === 'solar';
+    rimMesh.visible = !stepping && spiralMode > 0;
     receptacle.visible = !stepping;
     if (stepping) {
       applyStepLayout(count, angleRad, dome, scaleNorm, palette);
@@ -354,9 +368,12 @@ export function buildFibonacci(
       const ripen = easeOutCubic(life);
       const glowBoost = 0.08 * Math.sin(rTarget * 1.45 - t * 2.1) * radialEase;
       const colorPos = Math.min(1, Math.max(0, frac * 1.05 * ripen - glowBoost));
-      sampleGradient(colorPos, palette, _colOut);
+      if (natural) {
+        _colOut.copy(seedCenter).lerp(seedRim, colorPos ** 2).multiplyScalar(0.75 + 0.25 * Math.sin(i * 4.14));
+      } else sampleGradient(colorPos, palette, _colOut);
       seeds.setColorAt(i, _colOut);
-      sampleGradient(Math.max(0, colorPos - 0.18), palette, _colOut);
+      if (natural) _colOut.copy(gold).lerp(lemon, colorPos);
+      else sampleGradient(Math.max(0, colorPos - 0.18), palette, _colOut);
       florets.setColorAt(i, _colOut);
     }
     const families = spiralFamilies(count, values.angle);
@@ -375,7 +392,7 @@ export function buildFibonacci(
     // Im Spiralmodus nur die gewählte, in den Farben ihrer Arme.
     const stepA = highlight || families[0].step;
     const stepB = highlight ? 0 : families[1].step;
-    paraMat.opacity = highlight ? 0.85 : 0.42;
+    paraMat.opacity = highlight ? 0.85 : 0.23;
     let segIdx = 0;
     _colA.set(palette.core);
     _colB.set(palette.outer);
@@ -428,7 +445,7 @@ export function buildFibonacci(
     const outerY = dome * (1.25 - 1.9 * easeOutCubic(bp));
     for (let p = 0; p < MAX_PETALS; p++) {
       const tier = p < 21 ? 0 : 1;
-      const theta = p * angleRad + tier * 0.14;
+      const theta = p * angleRad + tier * 0.045;
       const rRing = (4.22 + tier * 0.18) * (0.25 + 0.75 * petalEase);
       const px = Math.cos(theta) * rRing;
       const pz = Math.sin(theta) * rRing;
@@ -443,10 +460,12 @@ export function buildFibonacci(
       _dummy.rotation.set(0, -theta + Math.PI / 2, 0);
       _dummy.rotateX(pitch);
       const pScale = Math.max(0.001, petalEase * (tier === 0 ? 0.92 : 1.08));
-      _dummy.scale.set(pScale, pScale, pScale);
+      _dummy.scale.set(pScale * 1.13, pScale, pScale * (1.04 + 0.09 * Math.cos(p * 7.3)));
       _dummy.updateMatrix();
       petals.setMatrixAt(p, _dummy.matrix);
-      sampleGradient(0.76 + tier * 0.2, palette, _colOut);
+      if (natural) _colOut.copy(gold).lerp(lemon, tier ? 0.17 : 0.85);
+      else sampleGradient(0.25 + tier * 0.32, palette, _colOut);
+      _colOut.multiplyScalar(0.9 + 0.1 * Math.sin(2.4 * p));
       petals.setColorAt(p, _colOut);
     }
     petals.instanceMatrix.needsUpdate = true;
@@ -455,7 +474,7 @@ export function buildFibonacci(
 
     rimMesh.position.y = outerY - 0.15;
     floretMat.emissive.set(palette.core);
-    recMat.color.set(palette.outer);
+    recMat.color.set(natural ? '#362010' : palette.outer);
     labels.end();
   }
 

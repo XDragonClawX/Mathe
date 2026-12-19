@@ -41,6 +41,20 @@
 .lab .lab-next {background:var(--accent); color:#101217; font-weight:650}
 .lab .lab-next:hover {background:#fff;color:#111}
 .lab .lab-reset {justify-content:center;color:var(--muted);font-size:12px;margin-block:-6px}
+.lab .lab-explain,.lab-series button {color:var(--accent);border:1px solid var(--edge)}
+.lab-series {border-block:1px solid var(--edge)}
+.lab-series summary,.lab-series > div:first-of-type {display:flex;align-items:center;gap:6px}
+.lab-series summary {cursor:pointer;min-height:44px;font-weight:550}
+.lab-series summary span {font-size:12px;color:var(--muted);margin-left:auto}
+.lab-series > div:first-of-type {margin-block:8px}
+.lab-series button {font-size:12px;padding:7px;justify-content:center}
+.lab-series button:last-child {min-width:36px}
+.lab-series .series-add {flex:1}
+.lab-series .series-table {overflow:auto;max-height:180px;margin-bottom:10px;scrollbar-width:thin}
+.lab-series table {width:100%;font-size:12px;text-align:right;font-variant-numeric:tabular-nums}
+.lab-series th,.lab-series td {padding:6px;overflow-wrap:normal;hyphens:auto;font-weight:400;border-bottom:1px solid var(--edge)}
+.lab-series thead th {position:sticky;top:0;background:#171b24;color:var(--accent);font-weight:550}
+.lab-series th:first-child {text-align:left}
 @media(max-width:899px) {
   [data-controls=compact]:has(.lab) .formula-editor {display:none}
   .lab {inset:auto 10px calc(var(--dock-h) + var(--floor) + 10px);width:auto;max-height:37dvh}

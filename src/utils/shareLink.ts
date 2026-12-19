@@ -1,3 +1,4 @@
+import { worldFor } from '../patterns/worlds';
 import {
   isPatternId,
   sanitizePatternValues,
@@ -11,10 +12,9 @@ export interface SharedView {
   patternId: PatternId;
   values: Record<string, number>;
   paletteId: PaletteId;
+  worldColors?: boolean;
   formula?: string;
 }
-
-export const DEFAULT_PALETTE: PaletteId = 'amber';
 
 /** Reads `#/lorenz?sigma=12&farbe=ocean`. Returns null for unknown models. */
 export function parseHash(hash: string): SharedView | null {
@@ -35,16 +35,19 @@ export function parseHash(hash: string): SharedView | null {
   return {
     patternId,
     values,
-    paletteId: Object.hasOwn(PALETTES, color) ? (color as PaletteId) : DEFAULT_PALETTE,
+    ...(Object.hasOwn(PALETTES, color)
+      ? { paletteId: color as PaletteId }
+      : { paletteId: worldFor(id).paletteId, worldColors: true }),
     ...(formulaParam ? { formula: formulaParam } : {}),
   };
 }
 
-/** Only settings that differ from the defaults end up in the link. */
+/** An explicit color pins the palette, even when it matches the current theme. */
 export function buildHash({
   patternId,
   values,
   paletteId,
+  worldColors,
   formula,
 }: SharedView): string {
   const search = new URLSearchParams();
@@ -57,7 +60,7 @@ export function buildHash({
   if (formula && formula.trim()) {
     search.set('formel', formula.trim());
   }
-  if (paletteId !== DEFAULT_PALETTE) search.set('farbe', paletteId);
+  if (!worldColors || paletteId !== worldFor(patternId).paletteId) search.set('farbe', paletteId);
   const query = search.toString();
   return `#/${patternId}${query ? `?${query}` : ''}`;
 }

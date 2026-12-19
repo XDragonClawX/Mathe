@@ -50,7 +50,7 @@ export const COSMOS_FIELDS_PATTERNS: PatternDef[] = [
     ],
     formatFormula: (v) =>
       `r(θ) = a · e^(${v.pitch.toFixed(2)}·θ) · ${Math.round(v.arms)} Arme`,
-    cameraPosition: [5.4, 5.2, 6.8],
+    cameraPosition: [6.1, 7.6, 7.7],
     cameraTarget: [0, 0.0, 0],
   },
   {

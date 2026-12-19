@@ -2,9 +2,7 @@ import * as THREE from 'three';
 
 export interface SpatialStage {
   group: THREE.Group;
-  ambientDust: THREE.Points;
   updatePalette: (wireHex: string) => void;
-  update: (elapsed: number) => void;
   dispose: () => void;
 }
 
@@ -38,14 +36,14 @@ function createRadialGlowTexture(): THREE.CanvasTexture {
 
 /**
  * Builds an architectural dark spatial reference plane: concentric polar rings,
- * faint hairline axes, elevated tick marks, and sparse ambient dust particles.
+ * faint hairline axes, and elevated tick marks.
  */
-export function createSpatialStage(dustScale = 1): SpatialStage {
+export function createSpatialStage(): SpatialStage {
   const group = new THREE.Group();
   const baseY = -3.35;
 
   const disposables: Array<{ dispose: () => void }> = [];
-  const lineMaterials: THREE.LineBasicMaterial[] = [];
+
 
   // Subtle floor plane halo directly under the sculpture
   const glowTex = createRadialGlowTexture();
@@ -55,7 +53,7 @@ export function createSpatialStage(dustScale = 1): SpatialStage {
     map: glowTex,
     color: 0x3b4859,
     transparent: true,
-    opacity: 0.48,
+    opacity: 0.27,
     depthWrite: false,
   });
   const haloMesh = new THREE.Mesh(haloGeo, haloMat);
@@ -64,146 +62,57 @@ export function createSpatialStage(dustScale = 1): SpatialStage {
   group.add(haloMesh);
   disposables.push(haloGeo, haloMat);
 
-  // Concentric polar rings
-  const ringRadii = [2.2, 4.4, 6.6, 9.0, 11.8];
-  const segments = 128;
-  ringRadii.forEach((radius, idx) => {
-    const pts: THREE.Vector3[] = [];
-    for (let i = 0; i <= segments; i++) {
-      const a = (i / segments) * Math.PI * 2;
-      pts.push(new THREE.Vector3(Math.cos(a) * radius, 0, Math.sin(a) * radius));
+  // One line draw for the whole reference frame. Alpha is per vertex, so the
+  // edges fade without extra meshes. These are scene units, not model data.
+  const positions: number[] = [];
+  const colors: number[] = [];
+  function segment(x: number, y: number, z: number, u: number, v: number, w: number,
+                   strength: number, end = strength) {
+    positions.push(x, baseY + y, z, u, baseY + v, w);
+    colors.push(1, 1, 1, strength, 1, 1, 1, end);
+  }
+  for (const radius of [2.2, 4.4, 6.6, 8.8]) {
+    const strength = radius === 4.4 ? 0.11 : radius === 8.8 ? 0.04 : 0.067;
+    for (let i = 0; i < 144; i++) {
+      const a = i * Math.PI / 72;
+      const b = (i + 1) * Math.PI / 72;
+      segment(radius * Math.cos(a), 0, radius * Math.sin(a),
+              radius * Math.cos(b), 0, radius * Math.sin(b), strength);
     }
-    const geo = new THREE.BufferGeometry().setFromPoints(pts);
-    const mat = new THREE.LineBasicMaterial({
-      color: 0xb9935a,
-      transparent: true,
-      opacity: idx === 1 || idx === 3 ? 0.16 : 0.085,
-      depthWrite: false,
-    });
-    const line = new THREE.LineLoop(geo, mat);
-    line.position.y = baseY;
-    group.add(line);
-    disposables.push(geo, mat);
-    lineMaterials.push(mat);
-  });
-
-  // Radial angular guide spokes (every 30 degrees)
-  const spokePositions: number[] = [];
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2;
-    const isMajor = i % 3 === 0;
-    const inner = isMajor ? 0.35 : 2.2;
-    const outer = isMajor ? 12.6 : 9.0;
-    spokePositions.push(
-      Math.cos(a) * inner,
-      baseY,
-      Math.sin(a) * inner,
-      Math.cos(a) * outer,
-      baseY,
-      Math.sin(a) * outer
-    );
   }
-  const spokeGeo = new THREE.BufferGeometry();
-  spokeGeo.setAttribute(
-    'position',
-    new THREE.Float32BufferAttribute(spokePositions, 3)
-  );
-  const spokeMat = new THREE.LineBasicMaterial({
-    color: 0x8fa0b5,
-    transparent: true,
-    opacity: 0.085,
-    depthWrite: false,
-  });
-  const spokes = new THREE.LineSegments(spokeGeo, spokeMat);
-  group.add(spokes);
-  disposables.push(spokeGeo, spokeMat);
-
-  // Outer elevation ring ticks for architectural instrument feel
-  const tickPositions: number[] = [];
-  const tickCount = 72;
-  for (let i = 0; i < tickCount; i++) {
-    const a = (i / tickCount) * Math.PI * 2;
-    const major = i % 6 === 0;
-    const r0 = 6.6;
-    const r1 = major ? 6.92 : 6.76;
-    const h = major ? 0.14 : 0.05;
-    tickPositions.push(
-      Math.cos(a) * r0,
-      baseY,
-      Math.sin(a) * r0,
-      Math.cos(a) * r1,
-      baseY + h,
-      Math.sin(a) * r1
-    );
+  for (const sign of [-1, 1]) {
+    segment(0, 0, 0, 12 * sign, 0, 0, 0.24, 0);
+    segment(0, 0, 0, 0, 0, 12 * sign, 0.24, 0);
+    for (let i = 1; i <= 8; i++) {
+      const d = i * sign;
+      const h = i % 2 ? 0.058 : 0.095;
+      segment(d, 0, -h, d, 0, h, 0.17);
+      segment(-h, 0, d, h, 0, d, 0.17);
+    }
   }
-  const tickGeo = new THREE.BufferGeometry();
-  tickGeo.setAttribute(
-    'position',
-    new THREE.Float32BufferAttribute(tickPositions, 3)
-  );
-  const tickMat = new THREE.LineBasicMaterial({
-    color: 0xb9935a,
-    transparent: true,
-    opacity: 0.24,
-    depthWrite: false,
-  });
-  group.add(new THREE.LineSegments(tickGeo, tickMat));
-  disposables.push(tickGeo, tickMat);
-  lineMaterials.push(tickMat);
-
-  // Faint vertical datum axis in center
-  const axisGeo = new THREE.BufferGeometry();
-  axisGeo.setAttribute(
-    'position',
-    new THREE.Float32BufferAttribute([0, baseY, 0, 0, baseY + 1.0, 0], 3)
-  );
-  const axisMat = new THREE.LineBasicMaterial({
-    color: 0xd0d7e2,
-    transparent: true,
-    opacity: 0.14,
-    depthWrite: false,
-  });
-  group.add(new THREE.LineSegments(axisGeo, axisMat));
-  disposables.push(axisGeo, axisMat);
-
-  // Ambient spatial dust (spherical shell)
-  const dustCount = Math.max(80, Math.round(340 * dustScale));
-  const dustPos = new Float32Array(dustCount * 3);
-  for (let i = 0; i < dustCount; i++) {
-    // Deterministic pseudo-random distribution using golden ratio hash
-    const u = ((i * 0.61803398875) % 1);
-    const v = ((i * 0.38196601125 + 0.17) % 1);
-    const w = ((i * 0.75487766624) % 1);
-    const theta = u * Math.PI * 2;
-    const phi = Math.acos(2 * v - 1);
-    const r = 9.5 + w * 18;
-    dustPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-    dustPos[i * 3 + 1] = r * Math.cos(phi) * 0.75 + 1.0;
-    dustPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+  segment(0, 0, 0, 0, 3.35, 0, 0.27, 0);
+  for (let y = 0.5; y < 3; y += 0.5) segment(-0.06, y, 0, 0.06, y, 0, 0.21 - y * 0.06);
+  for (let i = 0; i < 72; i++) {
+    const a = i * Math.PI / 36;
+    const x = Math.cos(a), z = Math.sin(a);
+    const r = i % 6 === 0 ? 6.88 : 6.73;
+    segment(6.6 * x, 0, 6.6 * z, r * x, 0, r * z, i % 6 === 0 ? 0.25 : 0.13);
   }
-  const dustGeo = new THREE.BufferGeometry();
-  dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
-  const dustMat = new THREE.PointsMaterial({
-    color: 0xd9e1ec,
-    size: 0.085,
-    sizeAttenuation: true,
-    transparent: true,
-    opacity: 0.32,
-    depthWrite: false,
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4));
+  const mat = new THREE.LineBasicMaterial({
+    vertexColors: true, transparent: true, depthWrite: false,
   });
-  const ambientDust = new THREE.Points(dustGeo, dustMat);
-  disposables.push(dustGeo, dustMat);
+  group.add(new THREE.LineSegments(geo, mat));
+  disposables.push(geo, mat);
 
   return {
     group,
-    ambientDust,
     updatePalette(wireHex: string) {
       const c = new THREE.Color(wireHex);
-      lineMaterials.forEach((m) => m.color.copy(c));
+      mat.color.copy(c).lerp(new THREE.Color(0x9caec6), 0.45);
       haloMat.color.copy(c).lerp(new THREE.Color(0x283240), 0.55);
-    },
-    update(elapsed: number) {
-      ambientDust.rotation.y = elapsed * 0.015;
     },
     dispose() {
       disposables.forEach((d) => d.dispose());

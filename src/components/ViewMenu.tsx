@@ -26,7 +26,15 @@ import {
   VIEW_MENU_TRIGGER_ID,
 } from './ViewBar';
 
+interface Scenery {
+  worldColors: boolean;
+  toggleColors: () => void;
+  backdrop: boolean;
+  toggleBackdrop: () => void;
+}
+
 interface ViewMenuProps {
+  scenery: Scenery;
   paletteId: PaletteId;
   wireframe: boolean;
   particlesVisible: boolean;
@@ -67,9 +75,10 @@ const selectClass =
   'min-h-11 sm:min-h-8 w-[170px] rounded-lg bg-[#151a24] border border-white/12 px-2 text-xs text-neutral-100 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40';
 
 const PalettePicker: React.FC<{
+  scenery: Scenery;
   paletteId: PaletteId;
   onSelect: (id: PaletteId) => void;
-}> = ({ paletteId, onSelect }) => {
+}> = ({ scenery, paletteId, onSelect }) => {
   const palette = PALETTES[paletteId];
   return (
     <>
@@ -107,9 +116,11 @@ const PalettePicker: React.FC<{
         })}
       </div>
       <p className="px-2 pb-1 text-[11px] text-neutral-400">
-        Farbstimmung:{' '}
+        {scenery.worldColors ? 'Automatisch' : 'Fest gewählt'} ·{' '}
         <span style={{ color: palette.accentHex }}>{palette.label}</span>
       </p>
+      <SwitchRow label="Themenfarben" checked={scenery.worldColors} onToggle={scenery.toggleColors} palette={palette} />
+      <SwitchRow label="Hintergrund" checked={scenery.backdrop} onToggle={scenery.toggleBackdrop} palette={palette} />
     </>
   );
 };
@@ -161,6 +172,7 @@ const PresentationOptions: React.FC<{
 
 /** Colors and glow fine-tuning, opened from the bottom bar. */
 export const LookMenu: React.FC<{
+  scenery: Scenery;
   paletteId: PaletteId;
   bloomConfig: BloomConfig;
   godRaysEnabled: boolean;
@@ -178,6 +190,7 @@ export const LookMenu: React.FC<{
   godRaysEnabled,
   godRayColorShift,
   quantumWebEnabled,
+  scenery,
   onSelectPalette,
   onChangeBloomConfig,
   onToggleGodRays,
@@ -196,7 +209,7 @@ export const LookMenu: React.FC<{
     >
       <section className="mt-3">
         <GroupTitle>Farbstimmung</GroupTitle>
-        <PalettePicker paletteId={paletteId} onSelect={onSelectPalette} />
+        <PalettePicker scenery={scenery} paletteId={paletteId} onSelect={onSelectPalette} />
       </section>
       <section className="mt-2 pt-2.5 border-t border-white/[0.08]">
         <GroupTitle>Licht &amp; Glow</GroupTitle>
@@ -437,6 +450,7 @@ export const ViewMenu: React.FC<ViewMenuProps> = ({
   measureEnabled,
   onChangeClippingConfig,
   onToggleMeasure,
+  scenery,
   onSelectPalette,
   onToggleWireframe,
   onToggleParticles,
@@ -471,12 +485,12 @@ export const ViewMenu: React.FC<ViewMenuProps> = ({
     >
       <section className="mt-3">
         <GroupTitle>Darstellung</GroupTitle>
-        <PalettePicker paletteId={paletteId} onSelect={onSelectPalette} />
+        <PalettePicker scenery={scenery} paletteId={paletteId} onSelect={onSelectPalette} />
         {!is2D && (
           <SwitchRow label="Drahtgitter" shortcut="W" checked={wireframe} palette={palette} onToggle={onToggleWireframe} />
         )}
         <SwitchRow label="Partikel" shortcut="P" checked={particlesVisible} palette={palette} onToggle={onToggleParticles} />
-        <SwitchRow label="Raster" checked={gridVisible} palette={palette} onToggle={onToggleGrid} />
+        {!is2D && <SwitchRow label="Raumraster" checked={gridVisible} palette={palette} onToggle={onToggleGrid} />}
         {/* Callout boxes are only drawn from the md breakpoint up */}
         <SwitchRow label="Hinweise am Modell" shortcut="C" checked={calloutsVisible} palette={palette} onToggle={onToggleCallouts} className="hidden md:flex" />
       </section>

@@ -67,7 +67,7 @@ export const ASTRO_PHYSICS_PATTERNS: PatternDef[] = [
     natureExamples: 'Merkur-Periheldrehung (43″/Jh.), Doppelpulsar PSR B1913+16, S2 um Sgr A*',
     params: [
       { key: 'eccentricity', label: 'Exzentrizität e', min: 0.2, max: 0.78, step: 0.02, defaultValue: 0.56, decimals: 2 },
-      { key: 'shift', label: 'Drehung Δφ', min: 0.04, max: 0.45, step: 0.01, defaultValue: 0.18, decimals: 2 },
+        { key: 'shift', label: 'Drehfaktor s', min: 0.04, max: 0.45, step: 0.01, defaultValue: 0.18, decimals: 2 },
       { key: 'orbits', label: 'Umläufe', min: 4, max: 14, step: 1, defaultValue: 9, decimals: 0 },
       { key: 'speed', label: 'Tempo', min: 0, max: 2.5, step: 0.05, defaultValue: 0.95, unit: '×', decimals: 2 },
     ],
@@ -276,7 +276,7 @@ export const ASTRO_PHYSICS_PATTERNS: PatternDef[] = [
       { key: 'speed', label: 'Tempo', min: 0, max: 2.5, step: 0.05, defaultValue: 0.75, unit: '×', decimals: 2 },
     ],
     formatFormula: (v) =>
-      `ds² = −c²dt² + dx² + dy² · β = ${v.velocity.toFixed(2)}c`,
+      `ds² = c²dt² − dx² − dy²   β = v/c = ${v.velocity.toFixed(2)}`,
     cameraPosition: [5.8, 3.8, 6.6],
     cameraTarget: [0, 0.0, 0],
   },

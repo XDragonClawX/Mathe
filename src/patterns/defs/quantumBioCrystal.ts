@@ -166,8 +166,8 @@ export const QUANTUM_BIO_CRYSTAL_PATTERNS: PatternDef[] = [
       const names = ['Primitiv (SC, APF 52%)', 'Raumzentriert (BCC, APF 68%)', 'Flächenzentriert (FCC, APF 74%)'];
       return `${names[idx]} · Ebene (111)`;
     },
-    cameraPosition: [4.8, 3.9, 5.4],
-    cameraTarget: [0, 0, 0],
+    cameraPosition: [6.35, 5.1, 7.15],
+    cameraTarget: [0, 0.36, 0],
   },
   {
     id: 'buckyball',

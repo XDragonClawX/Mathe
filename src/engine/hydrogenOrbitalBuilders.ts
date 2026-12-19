@@ -1,3 +1,4 @@
+import { lightPoints } from './lightPoints';
 import * as THREE from 'three';
 import { PaletteConfig } from '../patterns/types';
 import {
@@ -6,7 +7,6 @@ import {
   sampleGradient,
 } from './builderShared';
 
-const _tmpObj = new THREE.Object3D();
 const _tmpCol = new THREE.Color();
 const _colPos = new THREE.Color();
 const _colNeg = new THREE.Color();
@@ -119,18 +119,8 @@ function buildOrbitalSubshell(
   const group = new THREE.Group();
   const MAX_POINTS = 2600;
 
-  const dotGeo = new THREE.IcosahedronGeometry(0.044, 1);
-  const dotMat = new THREE.MeshBasicMaterial({
-    color: 0xffffff,
-    transparent: true,
-    opacity: 0.9,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-  });
-  const cloudMesh = new THREE.InstancedMesh(dotGeo, dotMat, MAX_POINTS);
-  cloudMesh.frustumCulled = false;
-  cloudMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  group.add(cloudMesh);
+  const cloud = lightPoints(MAX_POINTS, 'sample');
+  group.add(cloud.points);
 
   // Nucleus + inner quantum core glow
   const nucleusGeo = new THREE.SphereGeometry(0.13, 24, 18);
@@ -366,36 +356,25 @@ function buildOrbitalSubshell(
       }
     }
     activeCount = count;
-    cloudMesh.count = activeCount;
     rebuildNodalGuides(n, m, visScale);
-    applyInstances(0);
+    refreshCloud();
   }
 
-  function applyInstances(time: number) {
+  function refreshCloud() {
     _colPos.set(curPalette.core);
     _colNeg.set(curPalette.outer);
     _colMid.set(curPalette.mid);
 
     for (let i = 0; i < activeCount; i++) {
-      const shimmer = 0.8 + 0.25 * Math.sin(time * 2.1 + phases[i]);
-      const sc = (0.5 + amps[i] * 1.15) * shimmer;
-      _tmpObj.position.set(posX[i], posY[i], posZ[i]);
-      _tmpObj.rotation.set(0, 0, 0);
-      _tmpObj.scale.setScalar(sc);
-      _tmpObj.updateMatrix();
-      cloudMesh.setMatrixAt(i, _tmpObj.matrix);
-
       if (signs[i] > 0) {
-        _tmpCol.copy(_colPos).lerp(_colMid, 0.25);
+        _tmpCol.copy(_colPos).lerp(_colMid, 0.42);
       } else {
-        _tmpCol.copy(_colNeg).lerp(_colMid, 0.2);
+        _tmpCol.copy(_colNeg).lerp(_colMid, 0.36).multiplyScalar(2.2);
       }
-      _tmpCol.multiplyScalar(0.75 + 0.48 * amps[i] * shimmer);
-      cloudMesh.setColorAt(i, _tmpCol);
+      const diameter = 0.065 + amps[i] * 0.095;
+      cloud.set(i, posX[i], posY[i], posZ[i], _tmpCol, diameter, phases[i]);
     }
-    cloudMesh.instanceMatrix.needsUpdate = true;
-    if (cloudMesh.instanceColor) cloudMesh.instanceColor.needsUpdate = true;
-    cloudMesh.computeBoundingSphere();
+    cloud.finish(activeCount);
   }
 
   function refreshColors(palette: PaletteConfig) {
@@ -418,12 +397,12 @@ function buildOrbitalSubshell(
     },
     updatePalette(palette) {
       refreshColors(palette);
-      applyInstances(0);
+      refreshCloud();
     },
     updateFrame(elapsed, _delta, values, _palette, playing) {
       const speed = values.speed ?? 0.7;
       if (playing) {
-        applyInstances(elapsed * speed);
+        cloud.animate(elapsed * speed);
         group.rotation.y = elapsed * 0.16 * speed;
         const pulse = 1 + 0.14 * Math.sin(elapsed * 2.3 * Math.max(0.2, speed));
         nucleus.scale.setScalar(pulse);

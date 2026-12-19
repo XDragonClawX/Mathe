@@ -2,9 +2,9 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
-import {defineConfig} from 'vite';
+import {defineConfig, type UserConfig} from 'vite';
 
-export default defineConfig(() => {
+export default defineConfig((): UserConfig => {
   return {
     plugins: [
       react(),
@@ -28,6 +28,32 @@ export default defineConfig(() => {
         },
       },
     ],
+    // Keep stable dependencies cacheable across changes to models and UI.
+    // Three's renderer depends on core. Keep the two entry points separate.
+    build: {
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            includeDependenciesRecursively: false,
+            groups: [
+              { name: 'three-core', test: /[\\/]three[\\/]build[\\/]three\.core\.js$/ },
+              { name: 'three-renderer', test: /[\\/]three[\\/]build[\\/]three\.module\.js$/ },
+              {
+                name: 'react-ui',
+                tags: ['$initial'],
+                test: /[\\/]node_modules[\\/](react|react-dom|scheduler|lucide-react)[\\/]/,
+              },
+              // Only group the data used on startup. Keep lessons and hints on demand.
+              {
+                name: 'catalog',
+                tags: ['$initial'],
+                test: /[\\/]src[\\/](patterns[\\/]|utils[\\/]formulaParser\.ts$)/,
+              },
+            ],
+          },
+        },
+      },
+    },
     // Pre-bundle pre-installed React hook libraries at boot so lazy discovery
     // with HMR disabled cannot split React across mismatched .vite/deps hashes.
     optimizeDeps: {

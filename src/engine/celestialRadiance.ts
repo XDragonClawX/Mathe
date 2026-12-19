@@ -191,9 +191,9 @@ const CELESTIAL_PROFILES: Partial<Record<PatternId, CelestialProfile>> = {
     pulseMode: 'nebula',
     coreIntensity: 7.4,
     coronaIntensity: 4.0,
-    rayIntensity: 0.72,
-    rayScale: 1.18,
-    jetWeight: 0.14,
+    rayIntensity: 0.19,
+    rayScale: 0.66,
+    jetWeight: 0.04,
   },
   galaxyform: {
     archetype: 'galactic',

@@ -58,6 +58,8 @@ export interface ActivePatternObject {
   getEquation2DStats?: () => Equation2DStats;
   getCalloutAnchors?: () => Array<[number, number, number]>;
   resetGrowth?: () => void;
+  /** Private example clock and standard formula while the guide is open. */
+  setExample?: (active: boolean) => void;
   getDragHandles?: () => DragHandleSpec[];
   onDragHandle?: (
     handleId: string,

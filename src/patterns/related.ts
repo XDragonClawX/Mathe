@@ -1,4 +1,10 @@
 import type { PatternId } from './schema';
+import { PATTERNS } from './types';
+
+export function nextDiscovery(id: PatternId, seen: ReadonlySet<PatternId>) {
+  const related = RELATED_PATTERNS[id].find(item => !seen.has(item.id));
+  return related?.id ?? PATTERNS.find(p => p.id !== id && !seen.has(p.id))?.id;
+}
 
 export interface RelatedPattern {
   id: PatternId;
@@ -8,13 +14,13 @@ export interface RelatedPattern {
 
 export const RELATED_PATTERNS: Record<PatternId, RelatedPattern[]> = {
   fibonacci: [
-    { id: 'nautilus', reason: 'Goldener Schnitt und logarithmische Spirale' },
+    { id: 'nautilus', reason: 'Spiralen beim Wachstum von Pflanzen und Schalen' },
     { id: 'quasicrystal', reason: 'Goldener Schnitt in fünfzähliger Symmetrie' },
-    { id: 'galaxy', reason: 'Logarithmische Spiralarme' },
+    { id: 'galaxy', reason: 'Spiralmuster in Kernreihen und Galaxienarmen' },
   ],
   nautilus: [
-    { id: 'fibonacci', reason: 'Goldener Schnitt und logarithmische Spirale' },
-    { id: 'galaxy', reason: 'Gleiche logarithmische Spirale' },
+    { id: 'fibonacci', reason: 'Spiralen beim Wachstum von Pflanzen und Schalen' },
+    { id: 'galaxy', reason: 'Logarithmische Spiralen bei Schalen und Galaxien' },
     { id: 'growth', reason: 'Exponentielles Wachstum mit festem Faktor' },
   ],
   wave: [
@@ -127,7 +133,7 @@ export const RELATED_PATTERNS: Record<PatternId, RelatedPattern[]> = {
     { id: 'spacetime', reason: 'Vierdimensionale Raumzeit-Geometrie' },
   ],
   galaxy: [
-    { id: 'nautilus', reason: 'Gleiche logarithmische Spirale' },
+    { id: 'nautilus', reason: 'Logarithmische Spiralen bei Schalen und Galaxien' },
     { id: 'galaxyform', reason: 'Spiralarme aus Scheibendynamik' },
     { id: 'parker', reason: 'Spiralmuster durch Rotation' },
   ],
@@ -263,7 +269,7 @@ export const RELATED_PATTERNS: Record<PatternId, RelatedPattern[]> = {
     { id: 'galaxyform', reason: 'Gravitative Strukturbildung von Scheiben' },
   ],
   darkmatter: [
-    { id: 'plummer', reason: 'Dichteprofil selbstgravitierender Systeme' },
+    { id: 'plummer', reason: 'Wie sich Masse um ein Zentrum verteilt' },
     { id: 'voronoi', reason: 'Kosmisches Netz aus Filamenten und Halos' },
     { id: 'galaxy', reason: 'Rotationskurve von Spiralgalaxien' },
   ],
@@ -342,21 +348,21 @@ export const RELATED_PATTERNS: Record<PatternId, RelatedPattern[]> = {
     { id: 'chladni', reason: 'Stehende Wellen mit Knotenlinien und -flächen' },
   ],
   orbital_s: [
-    { id: 'orbital_p', reason: 'Quantenzahlen n, l, m; Kugelflächenfunktionen' },
+    { id: 'orbital_p', reason: 'Wie die Quantenzahl l die Knotenflächen bestimmt' },
     { id: 'orbitals', reason: 'Wasserstoff-Wellenfunktionen ψₙₗₘ' },
-    { id: 'plummer', reason: 'Kugelsymmetrisches Dichteprofil' },
+    { id: 'plummer', reason: 'Die Dichte hängt nur vom Abstand zur Mitte ab' },
   ],
   orbital_p: [
-    { id: 'orbital_s', reason: 'Quantenzahlen n, l, m; Kugelflächenfunktionen' },
-    { id: 'orbital_d', reason: 'Quantenzahlen n, l, m; Kugelflächenfunktionen' },
+    { id: 'orbital_s', reason: 'Wie die Quantenzahl l die Knotenflächen bestimmt' },
+    { id: 'orbital_d', reason: 'Wie die Quantenzahl l die Knotenflächen bestimmt' },
   ],
   orbital_d: [
-    { id: 'orbital_p', reason: 'Quantenzahlen n, l, m; Kugelflächenfunktionen' },
-    { id: 'orbital_f', reason: 'Quantenzahlen n, l, m; Kugelflächenfunktionen' },
+    { id: 'orbital_p', reason: 'Wie die Quantenzahl l die Knotenflächen bestimmt' },
+    { id: 'orbital_f', reason: 'Wie die Quantenzahl l die Knotenflächen bestimmt' },
     { id: 'orbitals', reason: 'Wasserstoff-Wellenfunktionen ψₙₗₘ' },
   ],
   orbital_f: [
-    { id: 'orbital_d', reason: 'Quantenzahlen n, l, m; Kugelflächenfunktionen' },
+    { id: 'orbital_d', reason: 'Wie die Quantenzahl l die Knotenflächen bestimmt' },
     { id: 'orbitals', reason: 'Wasserstoff-Wellenfunktionen ψₙₗₘ' },
     { id: 'cmb', reason: 'Kugelflächenfunktionen Yₗᵐ' },
   ],

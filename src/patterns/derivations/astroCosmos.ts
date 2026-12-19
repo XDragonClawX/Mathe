@@ -40,16 +40,19 @@ export const ASTRO_COSMOS_DERIVATIONS = {
     ],
   },
   darkmatter: {
-    keyEquation: 'v_rot(r) = √(G·M(r)/r) ≈ const.   für ρ_DM(r) = ρ₀ / ((r/r_s)(1+r/r_s)²)',
-    principle: 'Flache Rotationskurven durch ausgedehnten NFW-Halo Dunkler Materie',
+    keyEquation: 'v²(r) = G · M(r) / r',
+    principle: 'Von der Bahngeschwindigkeit zur eingeschlossenen Masse',
     steps: [
-      'Für reine sichtbare Scheibenmasse müsste v_rot(r) außerhalb des Zentrums keplersch mit 1/√r abfallen.',
-      'Beobachtungen zeigen konstante Geschwindigkeiten v(r) ≈ 220 km/s ⇒ die eingeschlossene Masse muss linear mit r anwachsen: M(r) ∝ r.',
-      'Navarro-Frenk-White-Halos aus kalter Dunkler Materie (ρ ∝ r⁻¹ außen r⁻³) erklären exakt diesen flachen Geschwindigkeitsverlauf.',
+      'Für eine Kreisbahn ist die nach innen gerichtete Beschleunigung v²/r. Bei kugelsymmetrischer Verteilung liefert die Anziehung GM(r)/r². Gleichsetzen ergibt die Formel.',
+      'Außerhalb einer begrenzten Massenverteilung ist M(r) nahezu konstant. Dann fällt die Geschwindigkeit mit 1/√r.',
+      'Bleibt v dagegen über einen Bereich annähernd gleich, so muss dort M(r) ungefähr proportional zu r wachsen. Das deutet auf weitere Masse in diesem Bereich hin.',
+      'Die Szene ergänzt einen ausgedehnten Halo. Für das verwendete NFW-Profil wächst sein Massenbeitrag wie ln(1+x) − x/(1+x). Die resultierende Kurve kann über einen begrenzten Bereich flach sein.',
     ],
     symbols: [
-      { sym: 'ρ_DM', meaning: 'Dichteprofil des Dunkle-Materie-Halos' },
-      { sym: 'v_rot', meaning: 'Kreisbahngeschwindigkeit in Radius r' },
+      { sym: 'G', meaning: 'Gravitationskonstante' },
+      { sym: 'M(r)', meaning: 'Innerhalb des Radius r liegende Masse' },
+      { sym: 'v', meaning: 'Geschwindigkeit auf einer Kreisbahn' },
+      { sym: 'x', meaning: 'Radius geteilt durch den Skalenradius des Halos' },
     ],
   },
   plummer: {
@@ -117,15 +120,20 @@ export const ASTRO_COSMOS_DERIVATIONS = {
     ],
   },
   spacetime: {
-    keyEquation: 'ds² = −c²dt² + a(t)² [ dχ² + S_k²(χ) dΩ² ]',
-    principle: 'Gaußsche Krümmung k ∈ {−1, 0, +1} prägt Großskalengeometrie des Raums',
+    keyEquation: 's² = c²Δt² − Δx² − Δy² − Δz²',
+    principle: 'Die Grenze zwischen erreichbaren und unerreichbaren Ereignissen',
     steps: [
-      'Nach dem kosmologischen Prinzip muss jeder räumliche Zeitschnitt konstante Krümmung k besitzen.',
-      'Für k = +1 schließt sich der Raum zu einer 3-Sphäre S³ (Dreieckswinkelsumme > 180°); für k = 0 entsteht flacher euklidischer Raum; für k = −1 eine hyperbolische Sattelfläche (Winkelsumme < 180°).',
+      'Ein Lichtsignal legt in der Zeit Δt die Strecke c · Δt zurück. Das Quadrat des räumlichen Abstands ist Δx² + Δy² + Δz².',
+      'Setzt du beide Entfernungen gleich, erhältst du s² = 0. Für jedes positive Δt entsteht eine Kugel. Im Modell ist eine Raumrichtung weggelassen, deshalb siehst du einen Kreis.',
+      'Alle Kreise zusammen bilden den Zukunftslichtkegel. Für Δt > 0 und s² > 0 reicht auch ein langsameres Signal. Für s² < 0 liegt das Ereignis außerhalb des Kegels.',
+      'Eine gleichförmige Bewegung entlang x erfüllt Δx = vΔt. Zeichnest du cΔt senkrecht auf, ergibt sich die seitliche Verschiebung pro Höheneinheit aus β = v/c.',
     ],
     symbols: [
-      { sym: 'k', meaning: 'Normierte Raumkrümmung (+1, 0 oder −1)' },
-      { sym: 'S_k(χ)', meaning: 'sin χ (k=+1), χ (k=0) bzw. sinh χ (k=−1)' },
+      { sym: 's²', meaning: 'Raumzeitintervall in flacher Raumzeit, hier mit positivem Zeitanteil' },
+      { sym: 'c', meaning: 'Lichtgeschwindigkeit im Vakuum' },
+      { sym: 'Δt', meaning: 'Zeitunterschied der Ereignisse' },
+      { sym: 'Δx, Δy, Δz', meaning: 'Abstände entlang der Raumachsen' },
+      { sym: 'β', meaning: 'Geschwindigkeit als Anteil der Lichtgeschwindigkeit' },
     ],
   },
   cmb: {
