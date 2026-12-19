@@ -71,6 +71,20 @@ export const PALETTE_ROOT_HZ: Record<PaletteId, number> = {
   solar: 196.0,
   rose: 185.0,
   obsidian: 110.0,
+  // Neon
+  cyber: 207.65,
+  laser: 220.0,
+  electric: 246.94,
+  synth: 164.81,
+  ultraviolet: 185.0,
+  plasma: 233.08,
+  // Natur
+  forest: 110.0,
+  glacier: 174.61,
+  desert: 138.59,
+  coral: 196.0,
+  autumn: 130.81,
+  lichen: 123.47,
 };
 
 export function midiToHz(baseHz: number, semitones: number): number {

@@ -109,6 +109,86 @@ export const EQUATIONS_2D_CALLOUTS = {
       note: 'Aus dem Anfangswert f(0) = a verdoppelt sich ein positiver Bestand in stets gleichen x-Intervallen der Länge ln(2)/k.',
     },
   ],
+  parabola2d: [
+    {
+      id: 'par-vertex',
+      anchor: (v) => [v.h ?? 1, v.k ?? -1.5, 0],
+      side: 'right',
+      slotY: 32,
+      label: 'Scheitelpunkt S (h | k)',
+      value: (v) => `(${fmt(v.h ?? 1, 2)} | ${fmt(v.k ?? -1.5, 2)})`,
+      detail: (v) =>
+        (v.a ?? 0.35) >= 0 ? 'Tiefpunkt (nach oben offen)' : 'Hochpunkt (nach unten offen)',
+      subFormula: 'f′(h) = 0 · Symmetrieachse x = h',
+      note: 'Der Scheitelpunkt lässt sich direkt auf der Ebene ziehen; alle Punkte der Parabel sind achsensymmetrisch zu x = h.',
+    },
+    {
+      id: 'par-roots',
+      anchor: (v) => {
+        const a = v.a ?? 0.35;
+        const h = v.h ?? 1;
+        const k = v.k ?? -1.5;
+        const disc = Math.abs(a) > 1e-4 ? -k / a : -1;
+        const x0 = disc >= 0 ? h + Math.sqrt(disc) : h;
+        return [x0, disc >= 0 ? 0 : k, 0];
+      },
+      side: 'left',
+      slotY: 46,
+      label: 'Nullstellen f(x) = 0',
+      value: (v) => {
+        const a = v.a ?? 0.35;
+        const h = v.h ?? 1;
+        const k = v.k ?? -1.5;
+        if (Math.abs(a) < 1e-4) return Math.abs(k) < 1e-4 ? 'Alle x ∈ ℝ' : 'Keine';
+        const disc = -k / a;
+        if (disc < -1e-6) return 'Keine reellen';
+        if (Math.abs(disc) <= 1e-6) return `x₀ = ${fmt(h, 2)}`;
+        const d = Math.sqrt(disc);
+        return `${fmt(h - d, 2)} & ${fmt(h + d, 2)}`;
+      },
+      detail: () => 'x₁,₂ = h ± √(−k / a)',
+      subFormula: 'Reell genau dann, wenn −k / a ≥ 0',
+      note: 'Zieh den Scheitelpunkt über die x-Achse, um zwischen zwei, einer doppelten und keiner reellen Nullstelle zu wechseln.',
+    },
+  ],
+  plotter2d: [
+    {
+      id: 'plt-tangent',
+      anchor: () => [
+        liveEquation2DStats.tangentX ?? liveEquation2DStats.worldX,
+        liveEquation2DStats.tangentY ?? liveEquation2DStats.worldY,
+        0,
+      ],
+      side: 'right',
+      slotY: 30,
+      label: 'Ableitung f′(x₀)',
+      value: () =>
+        `f′ = ${formatCompactNumber(liveEquation2DStats.tangentSlope ?? liveEquation2DStats.slope)}`,
+      detail: () =>
+        `bei x₀ = ${formatCompactNumber(liveEquation2DStats.tangentX ?? liveEquation2DStats.x)}`,
+      subFormula: 'f′(x) ≈ (f(x+h) − f(x−h)) / (2h)',
+      note: 'Aktiviere „Tangente“ in der unteren Leiste, um die Ableitungskurve und die Tangente live entlang der Kurve zu ziehen.',
+    },
+    {
+      id: 'plt-integral',
+      anchor: () => [
+        ((liveEquation2DStats.integralA ?? 0) + (liveEquation2DStats.integralB ?? 3)) * 0.5,
+        0,
+        0,
+      ],
+      side: 'left',
+      slotY: 48,
+      label: 'Flächenbilanz ∫ f(x) dx',
+      value: () =>
+        liveEquation2DStats.integralValue !== undefined
+          ? formatCompactNumber(liveEquation2DStats.integralValue)
+          : 'Integral aus',
+      detail: () =>
+        `[${formatCompactNumber(liveEquation2DStats.integralA ?? 0)} ; ${formatCompactNumber(liveEquation2DStats.integralB ?? 3)}]`,
+      subFormula: 'Positiv (Akzent) minus Negativ (Korall)',
+      note: 'Schalte „Integral“ ein, um beide Grenzen a und b direkt auf der x-Achse zu verschieben.',
+    },
+  ],
   euler2d: [
     {
       id: 'eul-phasor',
@@ -172,4 +252,4 @@ export const EQUATIONS_2D_CALLOUTS = {
       note: 'Nach einer halben Umdrehung erreicht der Zeiger die linke Kreismarke −1 und verknüpft e, i, π, 1 und 0 in einer einzigen Gleichung.',
     },
   ],
-} satisfies Record<'linear2d' | 'exponential2d' | 'euler2d', CalloutSpec[]>;
+} satisfies Record<'linear2d' | 'exponential2d' | 'parabola2d' | 'plotter2d' | 'euler2d', CalloutSpec[]>;

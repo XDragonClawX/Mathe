@@ -116,6 +116,36 @@ export const NATURE_MATH_DERIVATIONS = {
       { sym: 'prim(n)', meaning: 'Indikatorfunktion: 1 für Primzahlen, sonst 0' },
     ],
   },
+  sieve: {
+    keyEquation: 'Für p = 2, 3, 5, … ≤ √N: streiche k · p mit k ≥ p',
+    principle: 'Ausschlussverfahren über den kleinsten Primfaktor bis zur Wurzel',
+    steps: [
+      'Jede zusammengesetzte Zahl n ≤ N lässt sich als Produkt n = a · b mit 2 ≤ a ≤ b schreiben.',
+      'Wären beide Faktoren größer als √N, müsste ihr Produkt a · b > N sein – ein Widerspruch. Daher ist mindestens ein Teiler ≤ √N.',
+      'Sobald man alle Vielfachen der Primzahlen p ≤ √N entfernt hat, können alle übrigen Zahlen keinen echten Teiler mehr besitzen und sind garantiert prim.',
+      'Das Streichen beginnt sogar erst bei p², weil kleinere Vielfache wie 2p oder 3p schon durch frühere Siebschritte getroffen wurden.',
+    ],
+    symbols: [
+      { sym: 'N', meaning: 'Obergrenze der untersuchten natürlichen Zahlen' },
+      { sym: 'p', meaning: 'Aktiver Primfaktor, dessen Vielfache entfernt werden' },
+      { sym: '√N', meaning: 'Wurzelgrenze: Danach sind alle übrigen Zahlen prim' },
+    ],
+  },
+  primeCount: {
+    keyEquation: 'π(x) ~ x / ln(x)   ·   Li(x) = ∫₂ˣ dt / ln(t)',
+    principle: 'Lokale Teilerstruktur trifft globale Primzahldichte',
+    steps: [
+      'Jede natürliche Zahl n > 1 besitzt mindestens zwei Teiler (1 und sich selbst). Genau dann, wenn es bei d(n) = 2 bleibt, ist n eine Primzahl.',
+      'Die Stufenfunktion π(x) zählt alle Primzahlen ≤ x. Bei jeder Primzahl springt die Treppe um genau 1 nach oben.',
+      'Nach dem Primzahlsatz von Hadamard und de la Vallée Poussin wächst π(x) langfristig genauso schnell wie x / ln(x) – die mittlere Dichte sinkt etwa wie 1 / ln(x).',
+      'Das logarithmische Integral Li(x) summiert diese Dichte von 2 bis x auf und schmiegt sich meist noch deutlich enger an die Primzahl-Treppe an.',
+    ],
+    symbols: [
+      { sym: 'd(n)', meaning: 'Anzahl der positiven Teiler von n (für Primzahlen gilt d = 2)' },
+      { sym: 'π(x)', meaning: 'Exakte Anzahl aller Primzahlen bis x' },
+      { sym: 'Li(x)', meaning: 'Logarithmisches Integral als präzise Näherung für π(x)' },
+    ],
+  },
   growth: {
     keyEquation: 'E(t) = a e^(kt)   ·   G(t) = a + 3,8kt',
     principle: 'Gleiche Startwerte und verschiedene Zuwächse',
@@ -133,6 +163,6 @@ export const NATURE_MATH_DERIVATIONS = {
     ],
   },
 } satisfies Record<
-  'fibonacci' | 'nautilus' | 'rose' | 'lsystem' | 'barnsley' | 'helix' | 'pi' | 'ulam' | 'growth',
+  'fibonacci' | 'nautilus' | 'rose' | 'lsystem' | 'barnsley' | 'helix' | 'pi' | 'ulam' | 'sieve' | 'primeCount' | 'growth',
   PatternDerivation
 >;

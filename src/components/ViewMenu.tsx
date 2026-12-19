@@ -6,8 +6,16 @@ import {
   ClipAxis,
   ClippingConfig,
 } from '../engine/MathSceneController';
+import { AXIS_COLORS } from '../engine/axesCross';
 import { MODEL_CATEGORIES } from '../patterns/categories';
-import { PALETTE_LIST, PALETTES, PaletteConfig, PaletteId } from '../patterns/types';
+import {
+  PALETTE_GROUP_LABELS,
+  PALETTE_GROUP_ORDER,
+  PALETTES,
+  PALETTES_BY_GROUP,
+  PaletteConfig,
+  PaletteId,
+} from '../patterns/types';
 import { BloomSettings } from './BloomSettings';
 import {
   GroupTitle,
@@ -39,6 +47,7 @@ interface ViewMenuProps {
   wireframe: boolean;
   particlesVisible: boolean;
   gridVisible: boolean;
+  axesVisible: boolean;
   calloutsVisible: boolean;
   autoOrbit: boolean;
   bloomConfig: BloomConfig;
@@ -53,6 +62,7 @@ interface ViewMenuProps {
   onToggleWireframe: () => void;
   onToggleParticles: () => void;
   onToggleGrid: () => void;
+  onToggleAxes: () => void;
   onToggleCallouts: () => void;
   onToggleAutoOrbit: () => void;
   onChangeBloomConfig: (next: BloomConfig) => void;
@@ -61,6 +71,11 @@ interface ViewMenuProps {
   onToggleQuantumWeb: () => void;
   onApplyCameraPreset: (preset: CameraPreset) => void;
   is2D?: boolean;
+  has2DAnalysis?: boolean;
+  showTangent?: boolean;
+  showIntegral?: boolean;
+  onToggleTangent?: () => void;
+  onToggleIntegral?: () => void;
   onReset2DGrowth?: () => void;
   onResetCamera?: () => void;
   fullscreen: boolean;
@@ -82,42 +97,56 @@ const PalettePicker: React.FC<{
   const palette = PALETTES[paletteId];
   return (
     <>
-      <div
-        className="grid grid-cols-6 gap-1 px-1 pb-1"
-        role="group"
-        aria-label={`Farbstimmung: ${palette.label}`}
-      >
-        {PALETTE_LIST.map((item) => {
-          const selected = item.id === paletteId;
+      <div className="space-y-1.5 pb-1" role="group" aria-label={`Farbstimmung: ${palette.label}`}>
+        {PALETTE_GROUP_ORDER.map((groupKey) => {
+          const items = PALETTES_BY_GROUP[groupKey];
+          const groupLabel = PALETTE_GROUP_LABELS[groupKey];
           return (
-            <button
-              key={item.id}
-              type="button"
-              aria-pressed={selected}
-              aria-label={item.label}
-              title={item.label}
-              onClick={() => onSelect(item.id)}
-              className="h-11 sm:h-9 flex items-center justify-center rounded-lg hover:bg-white/[0.08] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/50"
-              style={
-                selected
-                  ? { boxShadow: `inset 0 0 0 1px ${item.accentHex}` }
-                  : undefined
-              }
-            >
-              <span
-                className="w-6 h-6 rounded-full block"
-                style={{
-                  background: `linear-gradient(135deg, ${item.outer} 0%, ${item.mid} 55%, ${item.core} 100%)`,
-                }}
-                aria-hidden="true"
-              />
-            </button>
+            <div key={groupKey}>
+              <div className="px-2 pb-0.5 text-[10px] font-medium tracking-wide text-neutral-500">
+                {groupLabel}
+              </div>
+              <div className="grid grid-cols-6 gap-1 px-1" aria-label={groupLabel}>
+                {items.map((item) => {
+                  const selected = item.id === paletteId;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      aria-pressed={selected}
+                      aria-label={`${item.label} (${groupLabel})`}
+                      title={`${item.label} · ${groupLabel}`}
+                      onClick={() => onSelect(item.id)}
+                      className="h-10 sm:h-8 flex items-center justify-center rounded-lg hover:bg-white/[0.08] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/50 transition-colors"
+                      style={
+                        selected
+                          ? { boxShadow: `inset 0 0 0 1px ${item.accentHex}` }
+                          : undefined
+                      }
+                    >
+                      <span
+                        className="w-6 h-6 rounded-full block"
+                        style={{
+                          background: `linear-gradient(135deg, ${item.outer} 0%, ${item.mid} 55%, ${item.core} 100%)`,
+                          boxShadow:
+                            groupKey === 'neon'
+                              ? `0 0 8px ${item.accentHex}55`
+                              : undefined,
+                        }}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           );
         })}
       </div>
-      <p className="px-2 pb-1 text-[11px] text-neutral-400">
+      <p className="px-2 pt-0.5 pb-1 text-[11px] text-neutral-400">
         {scenery.worldColors ? 'Automatisch' : 'Fest gewählt'} ·{' '}
         <span style={{ color: palette.accentHex }}>{palette.label}</span>
+        <span className="text-neutral-500"> · {PALETTE_GROUP_LABELS[palette.group]}</span>
       </p>
       <SwitchRow label="Themenfarben" checked={scenery.worldColors} onToggle={scenery.toggleColors} palette={palette} />
       <SwitchRow label="Hintergrund" checked={scenery.backdrop} onToggle={scenery.toggleBackdrop} palette={palette} />
@@ -440,6 +469,7 @@ export const ViewMenu: React.FC<ViewMenuProps> = ({
   wireframe,
   particlesVisible,
   gridVisible,
+  axesVisible,
   calloutsVisible,
   autoOrbit,
   bloomConfig,
@@ -455,6 +485,7 @@ export const ViewMenu: React.FC<ViewMenuProps> = ({
   onToggleWireframe,
   onToggleParticles,
   onToggleGrid,
+  onToggleAxes,
   onToggleCallouts,
   onToggleAutoOrbit,
   onChangeBloomConfig,
@@ -463,6 +494,11 @@ export const ViewMenu: React.FC<ViewMenuProps> = ({
   onToggleQuantumWeb,
   onApplyCameraPreset,
   is2D = false,
+  has2DAnalysis = false,
+  showTangent = false,
+  showIntegral = false,
+  onToggleTangent,
+  onToggleIntegral,
   onReset2DGrowth,
   onResetCamera,
   fullscreen,
@@ -491,6 +527,33 @@ export const ViewMenu: React.FC<ViewMenuProps> = ({
         )}
         <SwitchRow label="Partikel" shortcut="P" checked={particlesVisible} palette={palette} onToggle={onToggleParticles} />
         {!is2D && <SwitchRow label="Raumraster" checked={gridVisible} palette={palette} onToggle={onToggleGrid} />}
+        {!is2D && (
+          <>
+            <SwitchRow
+              label="Achsenkreuz (X, Y, Z)"
+              shortcut="A"
+              checked={axesVisible}
+              palette={palette}
+              onToggle={onToggleAxes}
+            />
+            {axesVisible && (
+              <div className="flex items-center gap-3 px-2 pt-0.5 pb-1 text-[11px] font-mono-math text-neutral-300" aria-label="Achsenfarben">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full" style={{ backgroundColor: AXIS_COLORS.x }} aria-hidden="true" />
+                  X
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full" style={{ backgroundColor: AXIS_COLORS.y }} aria-hidden="true" />
+                  Y
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full" style={{ backgroundColor: AXIS_COLORS.z }} aria-hidden="true" />
+                  Z
+                </span>
+              </div>
+            )}
+          </>
+        )}
         {/* Callout boxes are only drawn from the md breakpoint up */}
         <SwitchRow label="Hinweise am Modell" shortcut="C" checked={calloutsVisible} palette={palette} onToggle={onToggleCallouts} className="hidden md:flex" />
       </section>
@@ -555,6 +618,24 @@ export const ViewMenu: React.FC<ViewMenuProps> = ({
 
       <section className="mt-3 pt-2.5 border-t border-white/[0.08]">
         <GroupTitle>{is2D ? 'Analyse' : 'Analyse & Schnitt-Ebene'}</GroupTitle>
+        {is2D && has2DAnalysis && onToggleTangent && onToggleIntegral && (
+          <>
+            <SwitchRow
+              label="Tangente & Ableitung f′(x)"
+              shortcut="T"
+              checked={showTangent}
+              palette={palette}
+              onToggle={onToggleTangent}
+            />
+            <SwitchRow
+              label="Fläche / Integral ∫ f(x) dx"
+              shortcut="I"
+              checked={showIntegral}
+              palette={palette}
+              onToggle={onToggleIntegral}
+            />
+          </>
+        )}
         <SwitchRow
           label={is2D ? 'Abstand messen' : '3D-Abstand messen'}
           shortcut="D"

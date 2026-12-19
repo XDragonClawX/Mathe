@@ -16,6 +16,8 @@ export type PatternId =
   | 'pi'
   | 'growth'
   | 'ulam'
+  | 'sieve'
+  | 'primeCount'
   | 'rossler'
   | 'aizawa'
   | 'pendulum'
@@ -84,7 +86,11 @@ export type PatternId =
   | 'quasicrystal'
   | 'linear2d'
   | 'exponential2d'
+  | 'parabola2d'
+  | 'plotter2d'
   | 'euler2d';
+
+export type PaletteGroup = 'classic' | 'neon' | 'nature';
 
 export type PaletteId =
   | 'amber'
@@ -98,10 +104,23 @@ export type PaletteId =
   | 'aurora'
   | 'solar'
   | 'rose'
-  | 'obsidian';
+  | 'obsidian'
+  | 'cyber'
+  | 'laser'
+  | 'electric'
+  | 'synth'
+  | 'ultraviolet'
+  | 'plasma'
+  | 'forest'
+  | 'glacier'
+  | 'desert'
+  | 'coral'
+  | 'autumn'
+  | 'lichen';
 
 export interface PaletteConfig {
   id: PaletteId;
+  group: PaletteGroup;
   label: string;
   swatch: string;
   accentHex: string;

@@ -5,7 +5,11 @@ export interface CommandState {
   playing: boolean;
   soundEnabled: boolean;
   is2D: boolean;
+  has2DAnalysis: boolean;
+  showTangent: boolean;
+  showIntegral: boolean;
   wireframe: boolean;
+  axesVisible: boolean;
   clippingEnabled: boolean;
   autoOrbit: boolean;
   measuring: boolean;
@@ -19,7 +23,10 @@ export interface CommandHandlers {
   handleToggleSound: () => void;
   handleResetCamera: () => void;
   handleResetGrowth: () => void;
+  handleToggleTangent: () => void;
+  handleToggleIntegral: () => void;
   handleToggleWireframe: () => void;
+  handleToggleAxes: () => void;
   handleToggleClipping: () => void;
   handleToggleAutoOrbit: () => void;
   handleToggleMeasure: () => void;
@@ -62,6 +69,30 @@ export function buildCommandActions(
     },
   ];
   if (st.is2D) {
+    if (st.has2DAnalysis) {
+      list.push(
+        {
+          id: 'toggle-tangent',
+          label: st.showTangent
+            ? 'Tangente & Ableitung ausblenden'
+            : 'Tangente & Ableitung anzeigen',
+          detail: 'Steigung f′(x) und Tangente live an der Kurve bewegen',
+          shortcut: 'T',
+          keywords: 'tangente ableitung steigung differential kurve 2d',
+          run: a.handleToggleTangent,
+        },
+        {
+          id: 'toggle-integral',
+          label: st.showIntegral
+            ? 'Fläche / Integral ausblenden'
+            : 'Fläche / Integral hervorheben',
+          detail: 'Bestimmtes Integral ∫ f(x) dx mit ziehbaren Grenzen a und b',
+          shortcut: 'I',
+          keywords: 'integral fläche stammfunktion grenzen 2d',
+          run: a.handleToggleIntegral,
+        }
+      );
+    }
     list.push({
       id: 'reset-2d-growth',
       label: 'Wachstum & Winkel zurücksetzen (t = 0)',
@@ -78,6 +109,14 @@ export function buildCommandActions(
         shortcut: 'W',
         keywords: 'wireframe gitter netz 3d',
         run: a.handleToggleWireframe,
+      },
+      {
+        id: 'toggle-axes',
+        label: st.axesVisible ? 'Achsenkreuz ausblenden' : 'Achsenkreuz einblenden',
+        detail: 'Farbige Raumachsen X (Rot), Y (Grün) und Z (Blau)',
+        shortcut: 'A',
+        keywords: 'achsen achsenkreuz koordinaten xyz ursprung 3d',
+        run: a.handleToggleAxes,
       },
       {
         id: 'toggle-clipping',

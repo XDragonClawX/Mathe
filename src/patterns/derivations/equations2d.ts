@@ -31,6 +31,36 @@ export const EQUATIONS_2D_DERIVATIONS = {
       { sym: 'e', meaning: 'Eulersche Zahl ≈ 2,7182818' },
     ],
   },
+  parabola2d: {
+    keyEquation: 'f(x) = a·(x − h)² + k   ⇒   f′(x) = 2a·(x − h)',
+    principle: 'Scheitelpunktform trennt Verschiebung (h, k) und Öffnung a',
+    steps: [
+      'Ausgehend von der Normalparabel x² verschiebt (x − h)² den Graphen horizontal um h und + k vertikal um k.',
+      'Der Faktor a staucht, streckt oder spiegelt die Parabel an der Waagerechten y = k.',
+      'Die Ableitung f′(x) = 2a·(x − h) ist eine Gerade und schneidet die x-Achse exakt im Scheitelpunkt h.',
+      'Die Nullstellen ergeben sich durch Umstellen zu a·(x − h)² = −k als x₁,₂ = h ± √(−k/a).',
+    ],
+    symbols: [
+      { sym: 'a', meaning: 'Öffnungsfaktor und Krümmungsrichtung' },
+      { sym: 'h, k', meaning: 'Koordinaten des Scheitelpunkts S(h | k)' },
+      { sym: 'x₁,₂', meaning: 'Reelle Schnittpunkte mit der x-Achse' },
+    ],
+  },
+  plotter2d: {
+    keyEquation: 'f′(x₀) = lim (f(x₀+h)−f(x₀−h))/(2h)   ·   A = ∫ₐᵇ f(x) dx',
+    principle: 'Numerische Differenzial- und Integralrechnung für beliebige Ausdrücke',
+    steps: [
+      'Die lokale Steigung f′(x₀) wird stabil über den zentralen Differenzenquotienten angenähert.',
+      'Die Tangente t(x) = f(x₀) + f′(x₀)·(x − x₀) liefert die beste lineare Näherung rund um x₀.',
+      'Das bestimmte Integral ∫ₐᵇ f(x) dx wird numerisch mit der Simpson-Regel berechnet.',
+      'Flächen über der x-Achse zählen positiv, Flächen darunter negativ (orientierte Flächenbilanz).',
+    ],
+    symbols: [
+      { sym: 'f′(x)', meaning: 'Ableitungsfunktion (lokale Steigung)' },
+      { sym: 'x₀', meaning: 'Berührpunkt der ziehbaren Tangente' },
+      { sym: 'a, b', meaning: 'Ziehbare Integrationsgrenzen auf der x-Achse' },
+    ],
+  },
   euler2d: {
     keyEquation: 'e^(iθ) = cos θ + i · sin θ   ⇒   e^(iπ) + 1 = 0',
     principle: 'Verbindung von Exponentialfunktion, Kreisrotation und Winkelfunktionen',
@@ -46,4 +76,4 @@ export const EQUATIONS_2D_DERIVATIONS = {
       { sym: 'Re / Im', meaning: 'Cosinus- und Sinusprojektion in der Gauß-Ebene' },
     ],
   },
-} satisfies Record<'linear2d' | 'exponential2d' | 'euler2d', PatternDerivation>;
+} satisfies Record<'linear2d' | 'exponential2d' | 'parabola2d' | 'plotter2d' | 'euler2d', PatternDerivation>;

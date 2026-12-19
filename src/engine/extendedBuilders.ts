@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { PaletteConfig } from '../patterns/types';
 import type { ActivePatternObject } from './patternBuilders';
 import { disposeObjectTree } from './builderShared';
+export { buildSieve } from './sieveBuilder';
+export { buildPrimeCount } from './primeCountBuilder';
 
 // Local scratch helpers (avoids circular imports with patternBuilders.ts)
 const _dummy = new THREE.Object3D();

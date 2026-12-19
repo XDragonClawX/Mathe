@@ -50,6 +50,8 @@ export const MODEL_PACKS: ModelPackDescriptor[] = [
     ids: [
       'growth',
       'ulam',
+      'sieve',
+      'primeCount',
       'rossler',
       'aizawa',
       'pendulum',
@@ -146,7 +148,7 @@ export const MODEL_PACKS: ModelPackDescriptor[] = [
   {
     pack: 'equations-2d',
     label: '2D-Gleichungen & Kreisbewegung',
-    ids: ['linear2d', 'exponential2d', 'euler2d'],
+    ids: ['linear2d', 'exponential2d', 'parabola2d', 'plotter2d', 'euler2d'],
   },
 ];
 

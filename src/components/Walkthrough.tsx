@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, Check, Footprints, Pause, Play, RotateCcw, X } f
 import { PATTERN_MAP, sanitizePatternValues } from '../patterns/types';
 import { WALKS, type WalkId } from '../patterns/walkthroughs';
 import { numberText, observation } from '../patterns/discovery';
-import { formatExponentialFormula, formatLinearFormula } from '../utils/formulaParser';
+import { formatExponentialFormula, formatLinearFormula, formatParabolaFormula } from '../utils/formulaParser';
 import './walkthrough.css';
 
 type Values = Record<string, number>;
@@ -29,6 +29,7 @@ export default function Walkthrough({ id, onPreview, onPlay, onKeep, onExit }: P
   const result = observation(id, example);
   const formula = id === 'linear2d' ? 'f(x) = ' + formatLinearFormula(example.slope, example.intercept)
     : id === 'exponential2d' ? 'f(x) = ' + formatExponentialFormula(example.initial, example.rate)
+    : id === 'parabola2d' ? 'f(x) = ' + formatParabolaFormula(example.a, example.h, example.k)
     : pattern.formatFormula(example);
 
   useLayoutEffect(() => {

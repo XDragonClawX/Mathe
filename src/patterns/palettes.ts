@@ -1,8 +1,17 @@
-import { PaletteConfig, PaletteId } from './schema';
+import { PaletteConfig, PaletteGroup, PaletteId } from './schema';
+
+export const PALETTE_GROUP_LABELS: Record<PaletteGroup, string> = {
+  classic: 'Klassik',
+  neon: 'Neon',
+  nature: 'Natur',
+};
+
+export const PALETTE_GROUP_ORDER: PaletteGroup[] = ['classic', 'neon', 'nature'];
 
 export const PALETTES: Record<PaletteId, PaletteConfig> = {
   amber: {
     id: 'amber',
+    group: 'classic',
     label: 'Bernstein',
     swatch: '#d9a760',
     accentHex: '#d9a760',
@@ -15,6 +24,7 @@ export const PALETTES: Record<PaletteId, PaletteConfig> = {
   },
   ocean: {
     id: 'ocean',
+    group: 'classic',
     label: 'Ozean',
     swatch: '#4fb0be',
     accentHex: '#4fb0be',
@@ -27,6 +37,7 @@ export const PALETTES: Record<PaletteId, PaletteConfig> = {
   },
   alabaster: {
     id: 'alabaster',
+    group: 'classic',
     label: 'Alabaster',
     swatch: '#c8ccd4',
     accentHex: '#c8ccd4',
@@ -39,6 +50,7 @@ export const PALETTES: Record<PaletteId, PaletteConfig> = {
   },
   moss: {
     id: 'moss',
+    group: 'classic',
     label: 'Moos',
     swatch: '#6eb88d',
     accentHex: '#6eb88d',
@@ -51,6 +63,7 @@ export const PALETTES: Record<PaletteId, PaletteConfig> = {
   },
   copper: {
     id: 'copper',
+    group: 'classic',
     label: 'Kupfer',
     swatch: '#cf7f56',
     accentHex: '#cf7f56',
@@ -63,6 +76,7 @@ export const PALETTES: Record<PaletteId, PaletteConfig> = {
   },
   crimson: {
     id: 'crimson',
+    group: 'classic',
     label: 'Karmin',
     swatch: '#d45d6d',
     accentHex: '#d45d6d',
@@ -75,6 +89,7 @@ export const PALETTES: Record<PaletteId, PaletteConfig> = {
   },
   violet: {
     id: 'violet',
+    group: 'classic',
     label: 'Amethyst',
     swatch: '#9b7ed9',
     accentHex: '#9b7ed9',
@@ -87,6 +102,7 @@ export const PALETTES: Record<PaletteId, PaletteConfig> = {
   },
   indigo: {
     id: 'indigo',
+    group: 'classic',
     label: 'Nachtblau',
     swatch: '#5e82d9',
     accentHex: '#5e82d9',
@@ -99,6 +115,7 @@ export const PALETTES: Record<PaletteId, PaletteConfig> = {
   },
   aurora: {
     id: 'aurora',
+    group: 'classic',
     label: 'Nordlicht',
     swatch: '#5cd6b8',
     accentHex: '#5cd6b8',
@@ -111,6 +128,7 @@ export const PALETTES: Record<PaletteId, PaletteConfig> = {
   },
   solar: {
     id: 'solar',
+    group: 'classic',
     label: 'Korona',
     swatch: '#f0c44d',
     accentHex: '#f0c44d',
@@ -123,6 +141,7 @@ export const PALETTES: Record<PaletteId, PaletteConfig> = {
   },
   rose: {
     id: 'rose',
+    group: 'classic',
     label: 'Quarz',
     swatch: '#e09ab0',
     accentHex: '#e09ab0',
@@ -135,6 +154,7 @@ export const PALETTES: Record<PaletteId, PaletteConfig> = {
   },
   obsidian: {
     id: 'obsidian',
+    group: 'classic',
     label: 'Graphit',
     swatch: '#8fa3ad',
     accentHex: '#8fa3ad',
@@ -144,6 +164,166 @@ export const PALETTES: Record<PaletteId, PaletteConfig> = {
     wire: '#6c7f8a',
     keyLight: 0xe6f0f5,
     rimLight: 0x809eb3,
+  },
+
+  // --- Neon ---
+  cyber: {
+    id: 'cyber',
+    group: 'neon',
+    label: 'Cyber',
+    swatch: '#ff2e93',
+    accentHex: '#ff2e93',
+    core: '#ffe3f3',
+    mid: '#ff2e93',
+    outer: '#12b8ff',
+    wire: '#d94aa3',
+    keyLight: 0xffd9f0,
+    rimLight: 0x22d3ee,
+  },
+  laser: {
+    id: 'laser',
+    group: 'neon',
+    label: 'Laser-Grün',
+    swatch: '#39ff14',
+    accentHex: '#39ff14',
+    core: '#e6ffcf',
+    mid: '#39ff14',
+    outer: '#0a5c44',
+    wire: '#42d95c',
+    keyLight: 0xe6ffd6,
+    rimLight: 0x20f0b2,
+  },
+  electric: {
+    id: 'electric',
+    group: 'neon',
+    label: 'Elektro-Cyan',
+    swatch: '#00f0ff',
+    accentHex: '#00f0ff',
+    core: '#dcffff',
+    mid: '#00e1ff',
+    outer: '#3318b5',
+    wire: '#2bc4e8',
+    keyLight: 0xd6fbff,
+    rimLight: 0x7c3aed,
+  },
+  synth: {
+    id: 'synth',
+    group: 'neon',
+    label: 'Synthwave',
+    swatch: '#ff6b35',
+    accentHex: '#ff6b35',
+    core: '#fff2b2',
+    mid: '#ff4791',
+    outer: '#4a157d',
+    wire: '#e05da0',
+    keyLight: 0xffe4c4,
+    rimLight: 0x9b5de5,
+  },
+  ultraviolet: {
+    id: 'ultraviolet',
+    group: 'neon',
+    label: 'Ultraviolett',
+    swatch: '#b84dff',
+    accentHex: '#b84dff',
+    core: '#f3deff',
+    mid: '#b03dff',
+    outer: '#1f0b59',
+    wire: '#9f5ce6',
+    keyLight: 0xf0dcff,
+    rimLight: 0x00d9ff,
+  },
+  plasma: {
+    id: 'plasma',
+    group: 'neon',
+    label: 'Neon-Plasma',
+    swatch: '#f5ff26',
+    accentHex: '#f5ff26',
+    core: '#ffffd6',
+    mid: '#ff5e1a',
+    outer: '#5c003d',
+    wire: '#e8a825',
+    keyLight: 0xfff9c4,
+    rimLight: 0xff3d8b,
+  },
+
+  // --- Natur ---
+  forest: {
+    id: 'forest',
+    group: 'nature',
+    label: 'Urwald',
+    swatch: '#4d9b5d',
+    accentHex: '#4d9b5d',
+    core: '#e6f2d3',
+    mid: '#3d8049',
+    outer: '#1d3528',
+    wire: '#537d57',
+    keyLight: 0xf0f5dc,
+    rimLight: 0x689e7a,
+  },
+  glacier: {
+    id: 'glacier',
+    group: 'nature',
+    label: 'Gletscher',
+    swatch: '#7ed3e6',
+    accentHex: '#7ed3e6',
+    core: '#f2fbff',
+    mid: '#60b4cc',
+    outer: '#2b485c',
+    wire: '#6fa2b5',
+    keyLight: 0xf0faff,
+    rimLight: 0x93c5d9,
+  },
+  desert: {
+    id: 'desert',
+    group: 'nature',
+    label: 'Wüste',
+    swatch: '#d6955b',
+    accentHex: '#d6955b',
+    core: '#faebd2',
+    mid: '#c9783e',
+    outer: '#5c3528',
+    wire: '#b07f56',
+    keyLight: 0xfff0d9,
+    rimLight: 0x8fb0b8,
+  },
+  coral: {
+    id: 'coral',
+    group: 'nature',
+    label: 'Korallenriff',
+    swatch: '#f0806e',
+    accentHex: '#f0806e',
+    core: '#ffebe3',
+    mid: '#e36d5d',
+    outer: '#1d5a69',
+    wire: '#cf7c74',
+    keyLight: 0xffeae0,
+    rimLight: 0x3db5b0,
+  },
+  autumn: {
+    id: 'autumn',
+    group: 'nature',
+    label: 'Herbstwald',
+    swatch: '#d96b38',
+    accentHex: '#d96b38',
+    core: '#fae2a8',
+    mid: '#c95428',
+    outer: '#4d2326',
+    wire: '#b5613f',
+    keyLight: 0xffe8c2,
+    rimLight: 0xc99c52,
+  },
+  lichen: {
+    id: 'lichen',
+    group: 'nature',
+    label: 'Fels & Flechte',
+    swatch: '#9db086',
+    accentHex: '#9db086',
+    core: '#eef2e4',
+    mid: '#7e9168',
+    outer: '#333831',
+    wire: '#879476',
+    keyLight: 0xf2f0e6,
+    rimLight: 0x9bb098,
   },
 };
 
@@ -160,4 +340,24 @@ export const PALETTE_LIST: PaletteConfig[] = [
   PALETTES.moss,
   PALETTES.alabaster,
   PALETTES.obsidian,
+  // Neon
+  PALETTES.cyber,
+  PALETTES.synth,
+  PALETTES.plasma,
+  PALETTES.laser,
+  PALETTES.electric,
+  PALETTES.ultraviolet,
+  // Natur
+  PALETTES.forest,
+  PALETTES.lichen,
+  PALETTES.autumn,
+  PALETTES.desert,
+  PALETTES.coral,
+  PALETTES.glacier,
 ];
+
+export const PALETTES_BY_GROUP: Record<PaletteGroup, PaletteConfig[]> = {
+  classic: PALETTE_LIST.filter((p) => p.group === 'classic'),
+  neon: PALETTE_LIST.filter((p) => p.group === 'neon'),
+  nature: PALETTE_LIST.filter((p) => p.group === 'nature'),
+};

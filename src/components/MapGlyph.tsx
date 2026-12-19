@@ -26,6 +26,18 @@ const petals = Array.from({ length: 68 }, (_, i) => {
 function symbol(id: PatternId, world: WorldId) {
   if (id === 'fibonacci') return petals;
   if (id === 'ulam') return <path d="M0 0h4v-5h-9v10h14V-10H-10v20h24V-15H-15v30h34V-20"/>;
+  if (id === 'sieve') return <>
+    {[-12, 0, 12].flatMap((y, r) => [-12, 0, 12].map((x, c) => {
+      const n = r * 3 + c + 2;
+      const p = n === 2 || n === 3 || n === 5 || n === 7;
+      return <rect key={n} x={x - 4} y={y - 4} width="8" height="8" rx="1.6"
+        fill={p ? 'currentColor' : 'none'} opacity={p ? 1 : 0.45}/>;
+    }))}
+  </>;
+  if (id === 'primeCount') return <>
+    <path d="M-18 14h6v-5h6v-5h7v-6h6v-6h7v-6h4"/>
+    <path d="M-18 15Q-2 3 18 -15" strokeDasharray="3 3" opacity="0.7"/>
+  </>;
   if (id === 'nautilus') return <path d={spiral}/>;
   if (id === 'galaxyform') return <g transform="rotate(-25)">
     <ellipse rx="20" ry="9"/><ellipse rx="14" ry="5"/><path d="M-19 0H19"/>

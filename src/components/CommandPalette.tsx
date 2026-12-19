@@ -10,6 +10,7 @@ import {
 import { MODEL_CATALOG } from '../patterns/catalog';
 import { GUIDED_TOURS, GuidedTour } from '../patterns/tours';
 import {
+  PALETTE_GROUP_LABELS,
   PALETTE_LIST,
   PaletteConfig,
   PaletteId,
@@ -147,16 +148,19 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       searchBlob: `${action.label} ${action.detail} ${action.keywords}`.toLowerCase(),
     }));
 
-    const paletteEntries: PaletteEntry[] = PALETTE_LIST.map((pal) => ({
-      kind: 'palette',
-      key: `pal:${pal.id}`,
-      group: 'Farbstimmungen',
-      paletteId: pal.id,
-      swatch: `linear-gradient(135deg, ${pal.outer} 0%, ${pal.mid} 55%, ${pal.core} 100%)`,
-      title: `Farbe: ${pal.label}`,
-      subtitle: 'Farbpalette auf Szene und Glow anwenden',
-      searchBlob: `farbe palette ${pal.label} ${pal.id}`.toLowerCase(),
-    }));
+    const paletteEntries: PaletteEntry[] = PALETTE_LIST.map((pal) => {
+      const groupLabel = PALETTE_GROUP_LABELS[pal.group];
+      return {
+        kind: 'palette',
+        key: `pal:${pal.id}`,
+        group: 'Farbstimmungen',
+        paletteId: pal.id,
+        swatch: `linear-gradient(135deg, ${pal.outer} 0%, ${pal.mid} 55%, ${pal.core} 100%)`,
+        title: `Farbe: ${pal.label}`,
+        subtitle: `${groupLabel} · Auf Szene und Glow anwenden`,
+        searchBlob: `farbe palette ${groupLabel} ${pal.group} ${pal.label} ${pal.id}`.toLowerCase(),
+      };
+    });
 
     return [
       ...favEntries,

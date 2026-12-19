@@ -89,8 +89,19 @@ export const RELATED_PATTERNS: Record<PatternId, RelatedPattern[]> = {
     { id: 'nautilus', reason: 'Wachstum mit konstantem Faktor' },
   ],
   ulam: [
+    { id: 'sieve', reason: 'Wie man dieselben Primzahlen systematisch findet' },
     { id: 'fibonacci', reason: 'Zahlenfolgen auf Spiralen' },
     { id: 'quasicrystal', reason: 'Diskrete Ordnung ohne einfache Periodizität' },
+  ],
+  sieve: [
+    { id: 'primeCount', reason: 'Wie viele Primzahlen bleiben langfristig übrig?' },
+    { id: 'ulam', reason: 'Räumliche Diagonalmuster der Primzahlen' },
+    { id: 'growth', reason: 'Wie schnell die Dichte abnimmt' },
+  ],
+  primeCount: [
+    { id: 'sieve', reason: 'Wie zusammengesetzte Zahlen ausgesiebt werden' },
+    { id: 'ulam', reason: 'Primzahlen auf einer Quadratspirale' },
+    { id: 'growth', reason: 'Logarithmisches Wachstum und Näherung' },
   ],
   rossler: [
     { id: 'lorenz', reason: 'Seltsamer Attraktor, empfindliche Abhängigkeit' },
@@ -409,13 +420,24 @@ export const RELATED_PATTERNS: Record<PatternId, RelatedPattern[]> = {
     { id: 'buckyball', reason: 'Fünfzählige Symmetrie' },
   ],
   linear2d: [
+    { id: 'parabola2d', reason: 'Vom linearen zum quadratischen Term' },
     { id: 'exponential2d', reason: 'Funktionsgraphen in der Ebene' },
-    { id: 'growth', reason: 'Lineares Wachstum als Grundfall' },
+    { id: 'plotter2d', reason: 'Eigene Formeln mit Tangente & Integral' },
   ],
   exponential2d: [
     { id: 'growth', reason: 'Exponentielles Wachstum' },
     { id: 'euler2d', reason: 'Exponentialfunktion e^x, e^(iφ)' },
-    { id: 'linear2d', reason: 'Funktionsgraphen in der Ebene' },
+    { id: 'plotter2d', reason: 'Freier Plotter mit Ableitung & Fläche' },
+  ],
+  parabola2d: [
+    { id: 'linear2d', reason: 'Die Ableitung einer Parabel ist eine Gerade' },
+    { id: 'plotter2d', reason: 'Tangente und Integral auf beliebigen Kurven' },
+    { id: 'kepler', reason: 'Kegelschnitte und Bahnen im Raum' },
+  ],
+  plotter2d: [
+    { id: 'parabola2d', reason: 'Scheitelpunktform direkt ziehen' },
+    { id: 'linear2d', reason: 'Tangente als lokale lineare Näherung' },
+    { id: 'fourier', reason: 'Überlagerung von Sinuswellen' },
   ],
   euler2d: [
     { id: 'exponential2d', reason: 'Exponentialfunktion e^x, e^(iφ)' },

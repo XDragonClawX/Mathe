@@ -1,0 +1,752 @@
+import * as THREE from 'three';
+import { PaletteConfig } from '../patterns/types';
+import {
+  ActivePatternObject,
+  disposeObjectTree,
+  DragUpdateResult,
+} from './builderShared';
+
+const MAX_N = 180;
+const SPAN_X = 9.8;
+const FRONT_Z = 1.05;
+const BACK_Z = -0.8;
+const MAX_STAIR_H = 4.15;
+
+const FACTOR_COLORS: Array<[number, THREE.Color]> = [
+  [2, new THREE.Color('#5a92ff')],
+  [3, new THREE.Color('#ff6b7a')],
+  [5, new THREE.Color('#ffb54a')],
+  [7, new THREE.Color('#42e3b0')],
+  [11, new THREE.Color('#c084fc')],
+  [13, new THREE.Color('#5de0f5')],
+];
+
+function factorColor(p: number): THREE.Color {
+  for (const [k, c] of FACTOR_COLORS) {
+    if (p === k) return c;
+  }
+  return FACTOR_COLORS[FACTOR_COLORS.length - 1][1];
+}
+
+function makeBannerSprite(width = 640, height = 112, sx = 5.6, sy = 0.98) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d')!;
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.minFilter = THREE.LinearFilter;
+  const mat = new THREE.SpriteMaterial({
+    map: tex,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const sprite = new THREE.Sprite(mat);
+  sprite.renderOrder = 16;
+  sprite.scale.set(sx, sy, 1);
+
+  let lastKey = '';
+  const setLines = (line1: string, c1: string, line2?: string, c2 = '#d7e2f2') => {
+    const key = `${line1}|${c1}|${line2 ?? ''}|${c2}`;
+    if (key === lastKey) return;
+    lastKey = key;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    if (line2) {
+      ctx.font = '600 26px "IBM Plex Mono", ui-monospace, monospace';
+      ctx.lineWidth = 7;
+      ctx.strokeStyle = 'rgba(7, 9, 14, 0.94)';
+      ctx.strokeText(line1, width * 0.5, height * 0.34);
+      ctx.fillStyle = c1;
+      ctx.fillText(line1, width * 0.5, height * 0.34);
+
+      ctx.font = '500 21px "IBM Plex Mono", ui-monospace, monospace';
+      ctx.lineWidth = 6;
+      ctx.strokeText(line2, width * 0.5, height * 0.72);
+      ctx.fillStyle = c2;
+      ctx.fillText(line2, width * 0.5, height * 0.72);
+    } else {
+      ctx.font = '600 32px "IBM Plex Mono", ui-monospace, monospace';
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = 'rgba(7, 9, 14, 0.92)';
+      ctx.strokeText(line1, width * 0.5, height * 0.5);
+      ctx.fillStyle = c1;
+      ctx.fillText(line1, width * 0.5, height * 0.5);
+    }
+    tex.needsUpdate = true;
+  };
+
+  return {
+    sprite,
+    setLines,
+    dispose: () => {
+      tex.dispose();
+      mat.dispose();
+    },
+  };
+}
+
+interface NumberData {
+  spf: Uint16Array;
+  divCount: Uint16Array;
+  pi: Uint16Array;
+  li: Float32Array;
+  xLn: Float32Array;
+  maxDiv: number;
+}
+
+function buildNumberData(n: number): NumberData {
+  const spf = new Uint16Array(n + 1);
+  const divCount = new Uint16Array(n + 1);
+  const pi = new Uint16Array(n + 1);
+  const li = new Float32Array(n + 1);
+  const xLn = new Float32Array(n + 1);
+  spf[0] = 1;
+  spf[1] = 1;
+  divCount[1] = 1;
+  let maxDiv = 2;
+
+  for (let i = 2; i <= n; i++) {
+    if (spf[i] === 0) {
+      spf[i] = 0; // prime
+      for (let m = i * i; m <= n; m += i) {
+        if (spf[m] === 0) spf[m] = i;
+      }
+    }
+    let cnt = 0;
+    const lim = Math.floor(Math.sqrt(i));
+    for (let d = 1; d <= lim; d++) {
+      if (i % d === 0) {
+        cnt += d * d === i ? 1 : 2;
+      }
+    }
+    divCount[i] = cnt;
+    if (cnt > maxDiv) maxDiv = cnt;
+    pi[i] = pi[i - 1] + (spf[i] === 0 ? 1 : 0);
+  }
+
+  // Numerical logarithmic integral Li(x) = ∫_2^x dt / ln(t) via midpoint rule
+  const sub = 8;
+  let acc = 0;
+  for (let i = 2; i <= n; i++) {
+    if (i > 2) {
+      const dx = 1 / sub;
+      for (let s = 0; s < sub; s++) {
+        const t = i - 1 + (s + 0.5) * dx;
+        acc += dx / Math.log(t);
+      }
+    }
+    li[i] = acc;
+    xLn[i] = i / Math.log(i);
+  }
+
+  return { spf, divCount, pi, li, xLn, maxDiv };
+}
+
+function listDivisors(n: number): number[] {
+  const out: number[] = [];
+  const lim = Math.floor(Math.sqrt(n));
+  for (let d = 1; d <= lim; d++) {
+    if (n % d === 0) {
+      out.push(d);
+      if (d * d !== n) out.push(n / d);
+    }
+  }
+  return out.sort((a, b) => a - b);
+}
+
+export function buildPrimeCount(
+  initialValues: Record<string, number>,
+  initialPalette: PaletteConfig
+): ActivePatternObject {
+  const group = new THREE.Group();
+
+  // Sleek museum base deck
+  const deckGeo = new THREE.BoxGeometry(SPAN_X + 0.85, 0.08, 3.1);
+  const deckMat = new THREE.MeshStandardMaterial({
+    color: '#0c111b',
+    roughness: 0.72,
+    metalness: 0.28,
+    transparent: true,
+    opacity: 0.78,
+  });
+  const deck = new THREE.Mesh(deckGeo, deckMat);
+  deck.position.set(0, -0.06, 0.15);
+  group.add(deck);
+
+  // Subtle horizontal rail guides at front and back rows
+  const railMat = new THREE.LineBasicMaterial({
+    color: '#46546e',
+    transparent: true,
+    opacity: 0.45,
+  });
+  const railGeo = new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(-SPAN_X * 0.5, 0.005, FRONT_Z),
+    new THREE.Vector3(SPAN_X * 0.5, 0.005, FRONT_Z),
+    new THREE.Vector3(-SPAN_X * 0.5, 0.005, BACK_Z),
+    new THREE.Vector3(SPAN_X * 0.5, 0.005, BACK_Z),
+  ]);
+  group.add(new THREE.LineSegments(railGeo, railMat));
+
+  // Front Row: 3D Divisor Pillars d(n)
+  const pillarGeo = new THREE.BoxGeometry(1, 1, 1);
+  pillarGeo.translate(0, 0.5, 0);
+  const pillarMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.3,
+    metalness: 0.35,
+    emissive: new THREE.Color('#090d17'),
+    emissiveIntensity: 0.4,
+  });
+  const pillars = new THREE.InstancedMesh(pillarGeo, pillarMat, MAX_N);
+  pillars.frustumCulled = false;
+  group.add(pillars);
+
+  // Luminous crystal diamond beacons hovering above prime pillars
+  const capGeo = new THREE.OctahedronGeometry(0.085, 0);
+  const capMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    toneMapped: false,
+  });
+  const primeCaps = new THREE.InstancedMesh(capGeo, capMat, MAX_N);
+  primeCaps.frustumCulled = false;
+  primeCaps.renderOrder = 5;
+  group.add(primeCaps);
+
+  // Back Row: Translucent curtain ribbon under π(x)
+  const MAX_RIBBON_VERTS = MAX_N * 6;
+  const ribbonPos = new Float32Array(MAX_RIBBON_VERTS * 3);
+  const ribbonCol = new Float32Array(MAX_RIBBON_VERTS * 3);
+  const ribbonGeo = new THREE.BufferGeometry();
+  ribbonGeo.setAttribute('position', new THREE.BufferAttribute(ribbonPos, 3));
+  ribbonGeo.setAttribute('color', new THREE.BufferAttribute(ribbonCol, 3));
+  ribbonGeo.setDrawRange(0, 0);
+  const ribbonMat = new THREE.MeshBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.25,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const ribbonMesh = new THREE.Mesh(ribbonGeo, ribbonMat);
+  ribbonMesh.frustumCulled = false;
+  ribbonMesh.renderOrder = 1;
+  group.add(ribbonMesh);
+
+  // Crisp glowing staircase line π(x)
+  const stairPos = new Float32Array(MAX_N * 2 * 3);
+  const stairGeo = new THREE.BufferGeometry();
+  stairGeo.setAttribute('position', new THREE.BufferAttribute(stairPos, 3));
+  stairGeo.setDrawRange(0, 0);
+  const stairMat = new THREE.LineBasicMaterial({
+    color: initialPalette.core,
+    transparent: true,
+    opacity: 0.96,
+    toneMapped: false,
+  });
+  const stairLine = new THREE.Line(stairGeo, stairMat);
+  stairLine.frustumCulled = false;
+  stairLine.renderOrder = 6;
+  group.add(stairLine);
+
+  // Smooth curve: x / ln(x)
+  const xLnPos = new Float32Array(MAX_N * 3);
+  const xLnGeo = new THREE.BufferGeometry();
+  xLnGeo.setAttribute('position', new THREE.BufferAttribute(xLnPos, 3));
+  xLnGeo.setDrawRange(0, 0);
+  const xLnMat = new THREE.LineBasicMaterial({
+    color: '#ffe082',
+    transparent: true,
+    opacity: 0.94,
+    toneMapped: false,
+  });
+  const xLnLine = new THREE.Line(xLnGeo, xLnMat);
+  xLnLine.frustumCulled = false;
+  xLnLine.renderOrder = 7;
+  group.add(xLnLine);
+
+  // Smooth curve: Li(x)
+  const liPos = new Float32Array(MAX_N * 3);
+  const liGeo = new THREE.BufferGeometry();
+  liGeo.setAttribute('position', new THREE.BufferAttribute(liPos, 3));
+  liGeo.setDrawRange(0, 0);
+  const liMat = new THREE.LineBasicMaterial({
+    color: '#67e8f9',
+    transparent: true,
+    opacity: 0.92,
+    toneMapped: false,
+  });
+  const liLine = new THREE.Line(liGeo, liMat);
+  liLine.frustumCulled = false;
+  liLine.renderOrder = 7;
+  group.add(liLine);
+
+  // Golden twin-prime bridges linking (p, p+2)
+  const MAX_TWIN_VERTS = 900;
+  const twinPos = new Float32Array(MAX_TWIN_VERTS * 3);
+  const twinGeo = new THREE.BufferGeometry();
+  twinGeo.setAttribute('position', new THREE.BufferAttribute(twinPos, 3));
+  twinGeo.setDrawRange(0, 0);
+  const twinMat = new THREE.LineBasicMaterial({
+    color: '#ffd166',
+    transparent: true,
+    opacity: 0.78,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const twinLines = new THREE.LineSegments(twinGeo, twinMat);
+  twinLines.frustumCulled = false;
+  twinLines.renderOrder = 5;
+  group.add(twinLines);
+
+  // Divisor arcs curving from selected probe n to every exact divisor d | n
+  const MAX_DIV_VERTS = 1200;
+  const divPos = new Float32Array(MAX_DIV_VERTS * 3);
+  const divGeo = new THREE.BufferGeometry();
+  divGeo.setAttribute('position', new THREE.BufferAttribute(divPos, 3));
+  divGeo.setDrawRange(0, 0);
+  const divMat = new THREE.LineBasicMaterial({
+    color: '#ffffff',
+    transparent: true,
+    opacity: 0.92,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const divLines = new THREE.LineSegments(divGeo, divMat);
+  divLines.frustumCulled = false;
+  divLines.renderOrder = 8;
+  group.add(divLines);
+
+  // Movable probe cursor connecting front pillar n to back staircase (n, π(n))
+  const cursorGeo = new THREE.BufferGeometry();
+  const cursorPos = new Float32Array(6 * 3);
+  cursorGeo.setAttribute('position', new THREE.BufferAttribute(cursorPos, 3));
+  const cursorMat = new THREE.LineBasicMaterial({
+    color: '#ffffff',
+    transparent: true,
+    opacity: 0.88,
+    toneMapped: false,
+  });
+  const cursorLine = new THREE.LineSegments(cursorGeo, cursorMat);
+  cursorLine.frustumCulled = false;
+  cursorLine.renderOrder = 9;
+  group.add(cursorLine);
+
+  const probeRingGeo = new THREE.RingGeometry(0.11, 0.165, 28);
+  const probeRingMat = new THREE.MeshBasicMaterial({
+    color: '#ffffff',
+    transparent: true,
+    opacity: 0.95,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+  });
+  const probeRing = new THREE.Mesh(probeRingGeo, probeRingMat);
+  probeRing.renderOrder = 10;
+  group.add(probeRing);
+
+  // Curve legend labels on right edge
+  const lblPi = makeBannerSprite(220, 64, 1.35, 0.39);
+  const lblXLn = makeBannerSprite(240, 64, 1.5, 0.39);
+  const lblLi = makeBannerSprite(220, 64, 1.35, 0.39);
+  const probeBanner = makeBannerSprite(760, 114, 6.2, 0.93);
+  group.add(lblPi.sprite, lblXLn.sprite, lblLi.sprite, probeBanner.sprite);
+
+  // State
+  let curValues = { ...initialValues };
+  let curPalette = initialPalette;
+  let lastLimit = -1;
+  let data = buildNumberData(100);
+  let scanPhase = 12;
+  let isDragging = false;
+  let lastProbeAnchor: [number, number, number] = [0, 0.8, FRONT_Z];
+
+  const dummy = new THREE.Object3D();
+  const capDummy = new THREE.Object3D();
+  const tmpColor = new THREE.Color();
+  const botColor = new THREE.Color();
+  const topColor = new THREE.Color();
+  const coreCol = new THREE.Color();
+  const midCol = new THREE.Color();
+  const accentCol = new THREE.Color();
+  const oneCol = new THREE.Color('#283142');
+  const darkCol = new THREE.Color('#131926');
+  const white = new THREE.Color('#ffffff');
+  const gold = new THREE.Color('#ffd166');
+
+  function xFor(n: number, limit: number): number {
+    return -SPAN_X * 0.5 + ((n - 1) / Math.max(1, limit - 1)) * SPAN_X;
+  }
+
+  function syncFrame(dt: number, playing: boolean) {
+    const limit = Math.max(40, Math.min(MAX_N, Math.round(curValues.limit ?? 100)));
+    if (limit !== lastLimit) {
+      lastLimit = limit;
+      data = buildNumberData(limit);
+      scanPhase = Math.min(scanPhase, limit);
+    }
+
+    const curvesMode = Math.round(curValues.curves ?? 2);
+    const showTwins = (curValues.twins ?? 1) >= 0.5;
+    const speed = Math.max(0, curValues.speed ?? 0.55);
+    const userProbe = Math.round(curValues.probe ?? 0);
+
+    coreCol.set(curPalette.core);
+    midCol.set(curPalette.mid);
+    accentCol.set(curPalette.accentHex);
+
+    if (userProbe >= 1) {
+      scanPhase = Math.min(limit, userProbe);
+    } else if (playing && speed > 0 && !isDragging) {
+      scanPhase += dt * speed * 6.5;
+      if (scanPhase > limit) scanPhase = 2;
+    }
+    const probeN = Math.max(2, Math.min(limit, Math.round(scanPhase)));
+    const divisors = listDivisors(probeN);
+    const divSet = new Set(divisors);
+    const isProbePrime = data.spf[probeN] === 0;
+
+    // Height scale for back curves
+    const maxYVal = Math.max(data.pi[limit], data.li[limit], data.xLn[limit], 1);
+    const yScale = MAX_STAIR_H / maxYVal;
+
+    // 1. Update Front Row Divisor Pillars & Prime Beacons
+    const colW = (SPAN_X / limit) * 0.72;
+    const pulse = 0.5 + 0.5 * Math.sin((performance.now() / 1000) * 4.5);
+
+    let probePillarTop = 0.6;
+    const pillarTops = new Float32Array(limit + 1);
+
+    for (let n = 1; n <= MAX_N; n++) {
+      const idx = n - 1;
+      if (n > limit) {
+        dummy.scale.set(0, 0, 0);
+        dummy.updateMatrix();
+        pillars.setMatrixAt(idx, dummy.matrix);
+        primeCaps.setMatrixAt(idx, dummy.matrix);
+        continue;
+      }
+
+      const wx = xFor(n, limit);
+      const isP = n >= 2 && data.spf[n] === 0;
+      const dCount = data.divCount[n];
+
+      // Visually crisp height encoding: primes shine cleanly, composites scale by divisor count
+      let h = isP
+        ? 0.92
+        : n === 1
+          ? 0.16
+          : 0.24 + (dCount / Math.max(6, data.maxDiv)) * 1.48;
+
+      if (n === probeN) {
+        h += 0.22 + 0.05 * pulse;
+        probePillarTop = h;
+      }
+      pillarTops[n] = h;
+
+      if (n === 1) {
+        tmpColor.copy(oneCol);
+      } else if (n === probeN) {
+        tmpColor.copy(white);
+      } else if (showTwins && divSet.has(n)) {
+        tmpColor.copy(gold).lerp(white, 0.28);
+      } else if (isP) {
+        tmpColor.copy(midCol).lerp(coreCol, 0.6);
+      } else {
+        tmpColor.copy(darkCol).lerp(factorColor(data.spf[n]), 0.62);
+      }
+
+      const w = isP ? colW * 0.88 : n === probeN ? colW * 1.15 : colW;
+      dummy.position.set(wx, 0, FRONT_Z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(w, h, isP ? w * 0.95 : w * 1.05);
+      dummy.updateMatrix();
+      pillars.setMatrixAt(idx, dummy.matrix);
+      pillars.setColorAt(idx, tmpColor);
+
+      if (isP) {
+        capDummy.position.set(wx, h + 0.15, FRONT_Z);
+        capDummy.rotation.set(0, (performance.now() / 1000) * 1.2 + n * 0.2, 0);
+        const capScale = Math.max(0.5, Math.min(1.05, colW * 14));
+        capDummy.scale.setScalar(n === probeN ? capScale * 1.35 : capScale);
+        capDummy.updateMatrix();
+        primeCaps.setMatrixAt(idx, capDummy.matrix);
+        primeCaps.setColorAt(idx, n === probeN ? white : accentCol);
+      } else {
+        capDummy.scale.set(0, 0, 0);
+        capDummy.updateMatrix();
+        primeCaps.setMatrixAt(idx, capDummy.matrix);
+      }
+    }
+    pillars.instanceMatrix.needsUpdate = true;
+    if (pillars.instanceColor) pillars.instanceColor.needsUpdate = true;
+    primeCaps.instanceMatrix.needsUpdate = true;
+    if (primeCaps.instanceColor) primeCaps.instanceColor.needsUpdate = true;
+
+    // 2. Back Row: π(x) Staircase & Translucent Curtain
+    stairMat.color.copy(coreCol);
+    botColor.set(curPalette.outer).multiplyScalar(0.55);
+    topColor.copy(accentCol);
+
+    let sIdx = 0;
+    let rIdx = 0;
+    let prevY = 0;
+    for (let n = 1; n <= limit; n++) {
+      const wx = xFor(n, limit);
+      const wxPrev = n === 1 ? wx : xFor(n - 1, limit);
+      const curY = data.pi[n] * yScale;
+
+      if (n > 1) {
+        // Horizontal step segment
+        stairPos[sIdx * 3] = wxPrev;
+        stairPos[sIdx * 3 + 1] = prevY;
+        stairPos[sIdx * 3 + 2] = BACK_Z;
+        sIdx++;
+
+        // Vertical jump on prime
+        if (Math.abs(curY - prevY) > 1e-4) {
+          stairPos[sIdx * 3] = wx;
+          stairPos[sIdx * 3 + 1] = prevY;
+          stairPos[sIdx * 3 + 2] = BACK_Z;
+          sIdx++;
+        }
+
+        // Translucent wall quad under step
+        if (rIdx + 6 <= MAX_RIBBON_VERTS) {
+          const pushV = (vx: number, vy: number, c: THREE.Color) => {
+            const o = rIdx * 3;
+            ribbonPos[o] = vx;
+            ribbonPos[o + 1] = vy;
+            ribbonPos[o + 2] = BACK_Z - 0.02;
+            ribbonCol[o] = c.r;
+            ribbonCol[o + 1] = c.g;
+            ribbonCol[o + 2] = c.b;
+            rIdx++;
+          };
+          pushV(wxPrev, 0, botColor);
+          pushV(wx, 0, botColor);
+          pushV(wx, prevY, topColor);
+          pushV(wxPrev, 0, botColor);
+          pushV(wx, prevY, topColor);
+          pushV(wxPrev, prevY, topColor);
+        }
+      }
+      prevY = curY;
+    }
+    stairPos[sIdx * 3] = xFor(limit, limit);
+    stairPos[sIdx * 3 + 1] = prevY;
+    stairPos[sIdx * 3 + 2] = BACK_Z;
+    sIdx++;
+
+    stairGeo.attributes.position.needsUpdate = true;
+    stairGeo.setDrawRange(0, sIdx);
+    ribbonGeo.attributes.position.needsUpdate = true;
+    ribbonGeo.attributes.color.needsUpdate = true;
+    ribbonGeo.setDrawRange(0, rIdx);
+
+    // 3. Approximation curves: x/ln(x) & Li(x)
+    xLnLine.visible = curvesMode >= 1;
+    lblXLn.sprite.visible = curvesMode >= 1;
+    liLine.visible = curvesMode >= 2;
+    lblLi.sprite.visible = curvesMode >= 2;
+
+    if (curvesMode >= 1) {
+      let c = 0;
+      for (let n = 2; n <= limit; n++) {
+        xLnPos[c * 3] = xFor(n, limit);
+        xLnPos[c * 3 + 1] = data.xLn[n] * yScale;
+        xLnPos[c * 3 + 2] = BACK_Z + 0.05;
+        c++;
+      }
+      xLnGeo.attributes.position.needsUpdate = true;
+      xLnGeo.setDrawRange(0, c);
+      lblXLn.sprite.position.set(
+        xFor(limit, limit) + 0.65,
+        data.xLn[limit] * yScale,
+        BACK_Z + 0.05
+      );
+      lblXLn.setLines('x / ln(x)', '#ffe082');
+    }
+
+    if (curvesMode >= 2) {
+      let c = 0;
+      for (let n = 2; n <= limit; n++) {
+        liPos[c * 3] = xFor(n, limit);
+        liPos[c * 3 + 1] = data.li[n] * yScale;
+        liPos[c * 3 + 2] = BACK_Z + 0.1;
+        c++;
+      }
+      liGeo.attributes.position.needsUpdate = true;
+      liGeo.setDrawRange(0, c);
+      lblLi.sprite.position.set(
+        xFor(limit, limit) + 0.65,
+        data.li[limit] * yScale + 0.34,
+        BACK_Z + 0.1
+      );
+      lblLi.setLines('Li(x)', '#67e8f9');
+    }
+
+    lblPi.sprite.position.set(
+      xFor(limit, limit) + 0.65,
+      data.pi[limit] * yScale - 0.32,
+      BACK_Z
+    );
+    lblPi.setLines('π(x)', curPalette.core);
+
+    // 4. Twin-Prime Golden Bridges
+    twinLines.visible = showTwins;
+    if (showTwins) {
+      let tv = 0;
+      for (let p = 3; p + 2 <= limit; p++) {
+        if (data.spf[p] === 0 && data.spf[p + 2] === 0) {
+          const x1 = xFor(p, limit);
+          const x2 = xFor(p + 2, limit);
+          const y1 = pillarTops[p] + 0.16;
+          const y2 = pillarTops[p + 2] + 0.16;
+          const segs = 6;
+          for (let s = 0; s < segs && tv + 2 <= MAX_TWIN_VERTS; s++) {
+            const t1 = s / segs;
+            const t2 = (s + 1) / segs;
+            twinPos[tv * 3] = x1 + (x2 - x1) * t1;
+            twinPos[tv * 3 + 1] = y1 + Math.sin(t1 * Math.PI) * 0.44;
+            twinPos[tv * 3 + 2] = FRONT_Z;
+            tv++;
+            twinPos[tv * 3] = x1 + (x2 - x1) * t2;
+            twinPos[tv * 3 + 1] = y2 + Math.sin(t2 * Math.PI) * 0.44;
+            twinPos[tv * 3 + 2] = FRONT_Z;
+            tv++;
+          }
+        }
+      }
+      twinGeo.attributes.position.needsUpdate = true;
+      twinGeo.setDrawRange(0, tv);
+    }
+
+    // 5. Divisor Arcs from probeN to every exact divisor d | probeN
+    divLines.visible = showTwins;
+    if (showTwins) {
+      const px = xFor(probeN, limit);
+      const py = probePillarTop;
+      let dv = 0;
+      divMat.color.set(isProbePrime ? curPalette.core : '#ffd166');
+      for (const d of divisors) {
+        if (d === probeN) continue;
+        const dx = xFor(d, limit);
+        const dy = pillarTops[d] + 0.04;
+        const span = Math.abs(px - dx);
+        const arcH = Math.min(2.15, 0.38 + span * 0.28);
+        const segs = 10;
+        for (let s = 0; s < segs && dv + 2 <= MAX_DIV_VERTS; s++) {
+          const t1 = s / segs;
+          const t2 = (s + 1) / segs;
+          divPos[dv * 3] = px + (dx - px) * t1;
+          divPos[dv * 3 + 1] = py + (dy - py) * t1 + Math.sin(t1 * Math.PI) * arcH;
+          divPos[dv * 3 + 2] = FRONT_Z + 0.02;
+          dv++;
+          divPos[dv * 3] = px + (dx - px) * t2;
+          divPos[dv * 3 + 1] = py + (dy - py) * t2 + Math.sin(t2 * Math.PI) * arcH;
+          divPos[dv * 3 + 2] = FRONT_Z + 0.02;
+          dv++;
+        }
+      }
+      divGeo.attributes.position.needsUpdate = true;
+      divGeo.setDrawRange(0, dv);
+    }
+
+    // 6. Probe cursor linking front pillar n to back staircase (n, π(n))
+    const px = xFor(probeN, limit);
+    const stairY = data.pi[probeN] * yScale;
+    cursorPos[0] = px; cursorPos[1] = 0.01; cursorPos[2] = FRONT_Z;
+    cursorPos[3] = px; cursorPos[4] = 0.01; cursorPos[5] = BACK_Z;
+    cursorPos[6] = px; cursorPos[7] = 0.01; cursorPos[8] = BACK_Z;
+    cursorPos[9] = px; cursorPos[10] = stairY; cursorPos[11] = BACK_Z;
+    cursorPos[12] = px; cursorPos[13] = 0.01; cursorPos[14] = FRONT_Z;
+    cursorPos[15] = px; cursorPos[16] = probePillarTop; cursorPos[17] = FRONT_Z;
+    cursorGeo.attributes.position.needsUpdate = true;
+
+    probeRing.position.set(px, probePillarTop + 0.14, FRONT_Z);
+    probeRingMat.color.set(isProbePrime ? curPalette.core : '#ffd166');
+    lastProbeAnchor = [px, probePillarTop + 0.14, FRONT_Z];
+
+    const divListText =
+      divisors.length <= 8
+        ? divisors.join(', ')
+        : `${divisors.slice(0, 6).join(', ')}, …, ${probeN}`;
+    const line1 = isProbePrime
+      ? `n = ${probeN} · PRIMZAHL (2 Teiler: 1, ${probeN})`
+      : `n = ${probeN} · ${divisors.length} Teiler: ${divListText}`;
+    const line2 = `π(${probeN}) = ${data.pi[probeN]}  ·  x/ln(x) ≈ ${data.xLn[probeN].toFixed(1)}  ·  Li(x) ≈ ${data.li[probeN].toFixed(1)}`;
+    probeBanner.sprite.position.set(
+      Math.max(-2.6, Math.min(2.6, px * 0.45)),
+      MAX_STAIR_H + 0.72,
+      BACK_Z + 0.2
+    );
+    probeBanner.setLines(
+      line1,
+      isProbePrime ? curPalette.core : '#ffd166',
+      line2,
+      '#dce7f5'
+    );
+  }
+
+  syncFrame(0.016, true);
+
+  return {
+    group,
+    updateGeometry: (values, palette) => {
+      curValues = { ...values };
+      curPalette = palette;
+      syncFrame(0.016, false);
+    },
+    updatePalette: (palette) => {
+      curPalette = palette;
+      syncFrame(0.016, false);
+    },
+    updateFrame: (_elapsed, delta, values, palette, playing) => {
+      curValues = { ...values };
+      curPalette = palette;
+      syncFrame(Math.min(0.08, delta), playing);
+    },
+    getCalloutAnchors: () => [
+      [2.1, 2.5, -1.2],
+      [-1.8, 0.9, 1.3],
+    ],
+    getDragHandles: () => [
+      {
+        id: 'primeCursor',
+        label: 'Messpunkt n verschieben',
+        position: lastProbeAnchor,
+        hitRadiusPx: 30,
+        plane: 'xy',
+      },
+    ],
+    onDragHandle: (handleId, localPoint): DragUpdateResult | null => {
+      if (handleId !== 'primeCursor') return null;
+      isDragging = true;
+      const limit = Math.max(40, Math.min(MAX_N, Math.round(curValues.limit ?? 100)));
+      const t = Math.max(0, Math.min(1, (localPoint.x + SPAN_X * 0.5) / SPAN_X));
+      const nextProbe = Math.max(2, Math.min(limit, Math.round(1 + t * (limit - 1))));
+      curValues.probe = nextProbe;
+      scanPhase = nextProbe;
+      const prim = data.spf[nextProbe] === 0;
+      return {
+        values: { probe: nextProbe },
+        readout: prim
+          ? `n = ${nextProbe} · Primzahl`
+          : `n = ${nextProbe} · ${data.divCount[nextProbe]} Teiler`,
+      };
+    },
+    onDragEnd: () => {
+      isDragging = false;
+    },
+    dispose: () => {
+      lblPi.dispose();
+      lblXLn.dispose();
+      lblLi.dispose();
+      probeBanner.dispose();
+      disposeObjectTree(group);
+    },
+  };
+}

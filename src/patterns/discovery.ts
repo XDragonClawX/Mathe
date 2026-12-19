@@ -9,6 +9,8 @@ export const dragHints: Partial<Record<PatternId, [string, string]>> = {
   pendulum: ['bob2', 'Zieh das untere Gewicht zur Seite und lass es los.'],
   linear2d: ['front', 'Zieh den Punkt auf der Geraden nach unten.'],
   exponential2d: ['front', 'Zieh den Punkt an der Kurve nach unten.'],
+  parabola2d: ['vertex', 'Zieh den Scheitelpunkt über die x-Achse, damit sich die Nullstellen ändern.'],
+  plotter2d: ['tangent', 'Aktiviere Tangente oder Integral und zieh den Punkt entlang der Kurve.'],
   euler2d: ['phasor', 'Zieh die Zeigerspitze auf die linke Seite.'],
 };
 
@@ -27,6 +29,14 @@ export function readings(id: PatternId, v: Record<string, number>): Record<strin
     }
     case 'pi': return { 'Umfang ÷ Durchmesser': v.polygon * Math.sin(Math.PI / v.polygon) };
     case 'ulam': return { Felder: v.size ** 2 };
+    case 'sieve': {
+      const n = Math.max(36, Math.min(400, Math.round(v.limit ?? 100)));
+      return { 'Grenze √N': Math.floor(Math.sqrt(n)) };
+    }
+    case 'primeCount': {
+      const n = Math.max(40, Math.min(180, Math.round(v.limit ?? 100)));
+      return { 'N / ln(N)': n / Math.log(n) };
+    }
     case 'galaxy': return { 'Winkel pro Arm (°)': 360 / v.arms };
     case 'kepler': return {
       'Kleinster Sternabstand': v.semiMajor * (1 - v.eccentricity),
@@ -44,6 +54,8 @@ export function readings(id: PatternId, v: Record<string, number>): Record<strin
     case 'orbital_f': return { 'Radiale Knoten': v.n - 4 };
     case 'linear2d': return { 'Δy für Δx = 1': v.slope };
     case 'exponential2d': return { 'Faktor pro Schritt': Math.exp(v.rate) };
+    case 'parabola2d': return { 'Scheitel x': v.h, 'Scheitel y': v.k };
+    case 'plotter2d': return { 'x-Bereich': v.rangeX * 2, 'y-Bereich': v.rangeY * 2 };
     case 'euler2d': return { 'Start x': Math.cos(v.phaseDeg * Math.PI / 180), 'Start y': Math.sin(v.phaseDeg * Math.PI / 180) };
   }
 }
@@ -58,6 +70,8 @@ export function observation(id: PatternId, values: Record<string, number>): stri
   if (id === 'precession') return `Drehung pro Periode · ${a}°`;
   if (id === 'planck') return `Maximum bei etwa ${Math.round(Object.values(reading)[0])} nm`;
   if (id === 'ulam') return `${values.size} × ${values.size} = ${a} Felder`;
+  if (id === 'sieve') return `N = ${Math.round(values.limit ?? 100)} · Sieb bis p ≤ ${a}`;
+  if (id === 'primeCount') return `N = ${Math.round(values.limit ?? 100)} · N/ln(N) ≈ ${a}`;
   if (id === 'nbody') return `${values.bodies} Körper · ${a} Paare`;
   return `${Object.keys(reading)[0]} · ${a}`;
 }

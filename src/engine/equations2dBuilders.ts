@@ -12,8 +12,10 @@ import {
 import {
   formatExponentialFormula,
   formatLinearFormula,
+  formatParabolaFormula,
   parseMathFormula,
 } from '../utils/formulaParser';
+import { createAnalysis2DOverlay } from './analysis2dOverlay';
 import {
   ActivePatternObject,
   disposeObjectTree,
@@ -265,6 +267,11 @@ function buildGrowth2D(
   group.add(lblX.sprite, lblY.sprite, lblFront.sprite);
   disposables.push(lblX, lblY, lblFront);
 
+  // Tangent / Derivative & Integral analysis overlay
+  const analysis = createAnalysis2DOverlay(initialPalette);
+  group.add(analysis.group);
+  disposables.push(analysis);
+
   const syncFrame = () => {
     const fn = exampleTime === null ? getStoredCustomFormula(mode).fn :
       mode === 'linear2d' ? (x: number) => curValues.slope * x + curValues.intercept
@@ -499,6 +506,18 @@ function buildGrowth2D(
     ];
     anchorIntercept = [0, yZero, 0];
 
+    const analysisStats = analysis.sync({
+      fn,
+      xMin,
+      xMax: xFront,
+      yMin,
+      yMax,
+      xVisualScale,
+      markerR,
+      lblScale,
+      palette: curPalette,
+    });
+
     lastStats = {
       x: xFront,
       y: yFront,
@@ -508,6 +527,7 @@ function buildGrowth2D(
       worldX: worldXFront,
       worldY: yFront,
       zoomDistance: desiredDistance,
+      ...analysisStats,
     };
     updateLiveEquation2DStats(lastStats);
   };
@@ -549,6 +569,7 @@ function buildGrowth2D(
     getEquation2DStats: () => lastStats,
     getCalloutAnchors: () => [anchorFront, anchorMid, anchorIntercept],
     getDragHandles: () => [
+      ...analysis.getDragHandles(),
       {
         id: 'front',
         label: mode === 'linear2d' ? 'Kurve & Steigung ziehen' : 'Kurve & Rate ziehen',
@@ -566,6 +587,11 @@ function buildGrowth2D(
     ],
     onDragHandle: (handleId, localPoint): DragUpdateResult | null => {
       isDraggingHandle = true;
+      const analysisRes = analysis.onDragHandle(handleId, localPoint);
+      if (analysisRes) {
+        syncFrame();
+        return analysisRes;
+      }
       if (handleId === 'intercept') {
         if (mode === 'linear2d') {
           const nextB = Math.max(-6.0, Math.min(6.0, Math.round(localPoint.y * 20) / 20));
@@ -631,6 +657,10 @@ function buildGrowth2D(
     onDragEnd: () => {
       isDraggingHandle = false;
     },
+    setAnalysis2D: (next) => {
+      analysis.setState(next);
+      syncFrame();
+    },
     resetGrowth: () => {
       growthTime = 0;
       syncFrame();
@@ -654,6 +684,635 @@ export function buildExponential2D(
   palette: PaletteConfig
 ): ActivePatternObject {
   return buildGrowth2D('exponential2d', values, palette);
+}
+
+/** Shared static Cartesian coordinate grid + axes with arrowheads for 2D function tools. */
+function createCartesianFrame(rangeX: number, rangeY: number) {
+  const group = new THREE.Group();
+  const MAX_GRID_VERTS = 600;
+  const gridPos = new Float32Array(MAX_GRID_VERTS * 3);
+  const gridGeo = new THREE.BufferGeometry();
+  gridGeo.setAttribute('position', new THREE.BufferAttribute(gridPos, 3));
+  gridGeo.setDrawRange(0, 0);
+  const gridMat = new THREE.LineBasicMaterial({
+    color: 0x3b4859,
+    transparent: true,
+    opacity: 0.36,
+    depthWrite: false,
+  });
+  const gridLines = new THREE.LineSegments(gridGeo, gridMat);
+  gridLines.position.z = -0.02;
+  group.add(gridLines);
+
+  const axisPos = new Float32Array(12 * 3);
+  const axisGeo = new THREE.BufferGeometry();
+  axisGeo.setAttribute('position', new THREE.BufferAttribute(axisPos, 3));
+  const axisMat = new THREE.LineBasicMaterial({
+    color: 0x94a3b8,
+    transparent: true,
+    opacity: 0.82,
+    depthWrite: false,
+  });
+  const axisLines = new THREE.LineSegments(axisGeo, axisMat);
+  axisLines.position.z = -0.01;
+  group.add(axisLines);
+
+  const lblX = createLabelSprite('x', '#cbd5e1', 0.52);
+  const lblY = createLabelSprite('y', '#cbd5e1', 0.52);
+  group.add(lblX.sprite, lblY.sprite);
+
+  const update = (rx: number, ry: number) => {
+    const stepX = niceStep((rx * 2) / 10);
+    const stepY = niceStep((ry * 2) / 8);
+    let gv = 0;
+    const pushSeg = (x1: number, y1: number, x2: number, y2: number) => {
+      if (gv + 2 > MAX_GRID_VERTS) return;
+      const o = gv * 3;
+      gridPos[o] = x1; gridPos[o + 1] = y1; gridPos[o + 2] = 0;
+      gridPos[o + 3] = x2; gridPos[o + 4] = y2; gridPos[o + 5] = 0;
+      gv += 2;
+    };
+    for (let ix = Math.ceil(-rx / stepX); ix <= Math.floor(rx / stepX); ix++) {
+      if (ix === 0) continue;
+      const x = ix * stepX;
+      pushSeg(x, -ry, x, ry);
+    }
+    for (let iy = Math.ceil(-ry / stepY); iy <= Math.floor(ry / stepY); iy++) {
+      if (iy === 0) continue;
+      const y = iy * stepY;
+      pushSeg(-rx, y, rx, y);
+    }
+    gridGeo.attributes.position.needsUpdate = true;
+    gridGeo.setDrawRange(0, gv);
+
+    const arr = Math.max(0.22, Math.min(rx, ry) * 0.048);
+    axisPos[0] = -rx; axisPos[1] = 0; axisPos[2] = 0;
+    axisPos[3] = rx; axisPos[4] = 0; axisPos[5] = 0;
+    axisPos[6] = 0; axisPos[7] = -ry; axisPos[8] = 0;
+    axisPos[9] = 0; axisPos[10] = ry; axisPos[11] = 0;
+    axisPos[12] = rx - arr; axisPos[13] = arr * 0.45; axisPos[14] = 0;
+    axisPos[15] = rx; axisPos[16] = 0; axisPos[17] = 0;
+    axisPos[18] = rx - arr; axisPos[19] = -arr * 0.45; axisPos[20] = 0;
+    axisPos[21] = rx; axisPos[22] = 0; axisPos[23] = 0;
+    axisPos[24] = -arr * 0.45; axisPos[25] = ry - arr; axisPos[26] = 0;
+    axisPos[27] = 0; axisPos[28] = ry; axisPos[29] = 0;
+    axisPos[30] = arr * 0.45; axisPos[31] = ry - arr; axisPos[32] = 0;
+    axisPos[33] = 0; axisPos[34] = ry; axisPos[35] = 0;
+    axisGeo.attributes.position.needsUpdate = true;
+
+    const lblScale = Math.max(0.45, Math.min(rx, ry) * 0.11);
+    lblX.sprite.scale.set(lblScale * 2.0, lblScale * 0.78, 1);
+    lblX.sprite.position.set(rx - arr * 0.4, -arr * 1.45, 0.03);
+    lblY.sprite.scale.set(lblScale * 2.0, lblScale * 0.78, 1);
+    lblY.sprite.position.set(arr * 1.35, ry - arr * 0.5, 0.03);
+  };
+
+  update(rangeX, rangeY);
+  return {
+    group,
+    update,
+    dispose: () => {
+      gridGeo.dispose();
+      gridMat.dispose();
+      axisGeo.dispose();
+      axisMat.dispose();
+      lblX.dispose();
+      lblY.dispose();
+    },
+  };
+}
+
+export function buildParabola2D(
+  initialValues: Record<string, number>,
+  initialPalette: PaletteConfig
+): ActivePatternObject {
+  const group = new THREE.Group();
+  const disposables: Array<{ dispose: () => void }> = [];
+
+  let curValues = { ...initialValues };
+  let curPalette = initialPalette;
+  let exampleTime: number | null = null;
+  let lastStats: Equation2DStats = {
+    x: 1,
+    y: -1.5,
+    slope: 0,
+    theta: 0,
+    radius: 1.8,
+    worldX: 1,
+    worldY: -1.5,
+    zoomDistance: 12.8,
+  };
+
+  const RANGE_X = 6.5;
+  const RANGE_Y = 5.0;
+  const frame = createCartesianFrame(RANGE_X, RANGE_Y);
+  group.add(frame.group);
+  disposables.push(frame);
+
+  // Symmetry axis x = h
+  const symPos = new Float32Array(24 * 6);
+  const symGeo = new THREE.BufferGeometry();
+  symGeo.setAttribute('position', new THREE.BufferAttribute(symPos, 3));
+  const symMat = createDashedLineMaterial(initialPalette.accentHex, 0.42);
+  const symLine = new THREE.LineSegments(symGeo, symMat);
+  symLine.position.z = -0.006;
+  group.add(symLine);
+  disposables.push(symGeo, symMat);
+
+  // Main parabola curve (discontinuity-safe LineSegments)
+  const CURVE_SEGS = 220;
+  const curvePos = new Float32Array(CURVE_SEGS * 2 * 3);
+  const curveGeo = new THREE.BufferGeometry();
+  curveGeo.setAttribute('position', new THREE.BufferAttribute(curvePos, 3));
+  const curveMat = new THREE.LineBasicMaterial({ color: initialPalette.core, toneMapped: false });
+  const curveLine = new THREE.LineSegments(curveGeo, curveMat);
+  curveLine.renderOrder = 3;
+  group.add(curveLine);
+  disposables.push(curveGeo, curveMat);
+
+  const glowGeo = new THREE.BufferGeometry();
+  glowGeo.setAttribute('position', curveGeo.attributes.position);
+  const glowMat = new THREE.LineBasicMaterial({
+    color: initialPalette.mid,
+    transparent: true,
+    opacity: 0.45,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const glowLine = new THREE.LineSegments(glowGeo, glowMat);
+  glowLine.position.z = -0.004;
+  group.add(glowLine);
+  disposables.push(glowGeo, glowMat);
+
+  // Vertex (h, k), opening arm handle, and real root markers
+  const sphereGeo = new THREE.SphereGeometry(1, 20, 16);
+  const ringGeo = new THREE.RingGeometry(1.38, 1.88, 28);
+  const vertexMat = new THREE.MeshBasicMaterial({ color: initialPalette.core, toneMapped: false });
+  const vertexDot = new THREE.Mesh(sphereGeo, vertexMat);
+  const vertexHaloMat = new THREE.MeshBasicMaterial({
+    color: initialPalette.accentHex,
+    transparent: true,
+    opacity: 0.8,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const vertexHalo = new THREE.Mesh(ringGeo, vertexHaloMat);
+  vertexDot.renderOrder = 6;
+  vertexHalo.renderOrder = 5;
+
+  const armMat = new THREE.MeshBasicMaterial({ color: initialPalette.accentHex, toneMapped: false });
+  const armDot = new THREE.Mesh(sphereGeo, armMat);
+  armDot.renderOrder = 6;
+
+  const rootMat = new THREE.MeshBasicMaterial({ color: initialPalette.outer, toneMapped: false });
+  const rootDot1 = new THREE.Mesh(sphereGeo, rootMat);
+  const rootDot2 = new THREE.Mesh(sphereGeo, rootMat);
+  rootDot1.renderOrder = 5;
+  rootDot2.renderOrder = 5;
+
+  group.add(vertexDot, vertexHalo, armDot, rootDot1, rootDot2);
+  disposables.push(sphereGeo, ringGeo, vertexMat, vertexHaloMat, armMat, rootMat);
+
+  const lblVertex = createLabelSprite('S(1 | -1,5)', initialPalette.accentHex, 0.54);
+  group.add(lblVertex.sprite);
+  disposables.push(lblVertex);
+
+  const analysis = createAnalysis2DOverlay(initialPalette);
+  group.add(analysis.group);
+  disposables.push(analysis);
+
+  let vertexAnchor: [number, number, number] = [1, -1.5, 0];
+  let armAnchor: [number, number, number] = [3, -0.1, 0];
+
+  const syncFrame = () => {
+    const a = curValues.a ?? 0.35;
+    const h = curValues.h ?? 1.0;
+    const k = curValues.k ?? -1.5;
+    const stored = getStoredCustomFormula('parabola2d');
+    const fn =
+      exampleTime === null
+        ? stored.fn
+        : (x: number) => a * (x - h) ** 2 + k;
+
+    // Symmetry axis dashed segments at x = h
+    const segs = 24;
+    for (let i = 0; i < segs; i++) {
+      const y0 = -RANGE_Y + (i / segs) * RANGE_Y * 2;
+      const y1 = y0 + (RANGE_Y * 2 * 0.55) / segs;
+      const o = i * 6;
+      symPos[o] = h; symPos[o + 1] = y0; symPos[o + 2] = 0;
+      symPos[o + 3] = h; symPos[o + 4] = y1; symPos[o + 5] = 0;
+    }
+    symGeo.attributes.position.needsUpdate = true;
+
+    // Curve segments clipped softly outside Y bounds
+    let cv = 0;
+    for (let i = 0; i < CURVE_SEGS; i++) {
+      const x1 = -RANGE_X + (i / CURVE_SEGS) * RANGE_X * 2;
+      const x2 = -RANGE_X + ((i + 1) / CURVE_SEGS) * RANGE_X * 2;
+      const y1 = safeEval(fn, x1);
+      const y2 = safeEval(fn, x2);
+      if (
+        !Number.isFinite(y1) ||
+        !Number.isFinite(y2) ||
+        (Math.abs(y1) > RANGE_Y * 1.15 && Math.abs(y2) > RANGE_Y * 1.15)
+      ) {
+        continue;
+      }
+      const o = cv * 3;
+      curvePos[o] = x1; curvePos[o + 1] = y1; curvePos[o + 2] = 0;
+      curvePos[o + 3] = x2; curvePos[o + 4] = y2; curvePos[o + 5] = 0;
+      cv += 2;
+    }
+    curveGeo.attributes.position.needsUpdate = true;
+    curveGeo.setDrawRange(0, cv);
+    glowGeo.setDrawRange(0, cv);
+
+    const markerR = 0.14;
+    vertexDot.position.set(h, k, 0.03);
+    vertexDot.scale.setScalar(markerR);
+    vertexHalo.position.set(h, k, 0.02);
+    vertexHalo.scale.setScalar(markerR * 1.15);
+    vertexAnchor = [h, k, 0];
+
+    const armX = h + (h > 2.2 ? -2.0 : 2.0);
+    const armY = safeEval(fn, armX);
+    const safeArmY = Number.isFinite(armY) ? Math.max(-RANGE_Y, Math.min(RANGE_Y, armY)) : k + a * 4;
+    armDot.position.set(armX, safeArmY, 0.028);
+    armDot.scale.setScalar(markerR * 0.78);
+    armAnchor = [armX, safeArmY, 0];
+
+    // Real roots of vertex form
+    if (Math.abs(a) > 1e-4 && -k / a >= 0) {
+      const d = Math.sqrt(Math.max(0, -k / a));
+      const r1 = h - d;
+      const r2 = h + d;
+      rootDot1.visible = Math.abs(r1) <= RANGE_X;
+      rootDot1.position.set(r1, 0, 0.02);
+      rootDot1.scale.setScalar(markerR * 0.72);
+      rootDot2.visible = d > 0.04 && Math.abs(r2) <= RANGE_X;
+      rootDot2.position.set(r2, 0, 0.02);
+      rootDot2.scale.setScalar(markerR * 0.72);
+    } else {
+      rootDot1.visible = false;
+      rootDot2.visible = false;
+    }
+
+    const lblScale = 0.54;
+    lblVertex.sprite.scale.set(lblScale * 2.5, lblScale * 0.85, 1);
+    lblVertex.sprite.position.set(h, k + (a >= 0 ? -0.58 : 0.58), 0.04);
+    lblVertex.setText(
+      `S(${formatCompactNumber(h)} | ${formatCompactNumber(k)})`,
+      curPalette.accentHex
+    );
+
+    const analysisStats = analysis.sync({
+      fn,
+      xMin: -RANGE_X,
+      xMax: RANGE_X,
+      yMin: -RANGE_Y,
+      yMax: RANGE_Y,
+      xVisualScale: 1,
+      markerR,
+      lblScale,
+      palette: curPalette,
+    });
+
+    lastStats = {
+      x: h,
+      y: k,
+      slope: 0,
+      theta: 0,
+      radius: Math.hypot(h, k),
+      worldX: h,
+      worldY: k,
+      zoomDistance: 12.8,
+      ...analysisStats,
+    };
+    updateLiveEquation2DStats(lastStats);
+  };
+
+  syncFrame();
+
+  return {
+    group,
+    setExample: (active) => {
+      exampleTime = active ? 0 : null;
+    },
+    updateGeometry: (values, palette) => {
+      curValues = { ...values };
+      curPalette = palette;
+      syncFrame();
+    },
+    updatePalette: (palette) => {
+      curPalette = palette;
+      symMat.color.set(palette.accentHex);
+      curveMat.color.set(palette.core);
+      glowMat.color.set(palette.mid);
+      vertexMat.color.set(palette.core);
+      vertexHaloMat.color.set(palette.accentHex);
+      armMat.color.set(palette.accentHex);
+      rootMat.color.set(palette.outer);
+      syncFrame();
+    },
+    updateFrame: (_elapsed, _delta, values, palette) => {
+      curValues = { ...values };
+      curPalette = palette;
+      syncFrame();
+    },
+    getDesiredCameraView: () => ({ target: [0, 0, 0], distance: 12.8 }),
+    getEquation2DStats: () => lastStats,
+    getCalloutAnchors: () => [vertexAnchor, armAnchor],
+    getDragHandles: () => [
+      ...analysis.getDragHandles(),
+      {
+        id: 'vertex',
+        label: 'Scheitelpunkt S (h | k) ziehen',
+        position: vertexAnchor,
+        hitRadiusPx: 30,
+        plane: 'xy',
+      },
+      {
+        id: 'arm',
+        label: 'Öffnungsfaktor a ziehen',
+        position: armAnchor,
+        hitRadiusPx: 26,
+        plane: 'xy',
+      },
+    ],
+    onDragHandle: (handleId, localPoint): DragUpdateResult | null => {
+      const analysisRes = analysis.onDragHandle(handleId, localPoint);
+      if (analysisRes) {
+        syncFrame();
+        return analysisRes;
+      }
+      if (handleId === 'vertex') {
+        const nextH = Math.max(-4.5, Math.min(4.5, Math.round(localPoint.x * 10) / 10));
+        const nextK = Math.max(-4.5, Math.min(4.5, Math.round(localPoint.y * 10) / 10));
+        const a = curValues.a ?? 0.35;
+        const expr = formatParabolaFormula(a, nextH, nextK);
+        const parsed = parseMathFormula(expr);
+        if (parsed.ok) setStoredCustomFormula('parabola2d', expr, parsed.fn);
+        curValues.h = nextH;
+        curValues.k = nextK;
+        return {
+          values: { h: nextH, k: nextK },
+          customFormula: expr,
+          readout: `S(${formatCompactNumber(nextH)} | ${formatCompactNumber(nextK)})`,
+        };
+      }
+      if (handleId === 'arm') {
+        const h = curValues.h ?? 1.0;
+        const k = curValues.k ?? -1.5;
+        const dx = localPoint.x - h;
+        if (Math.abs(dx) < 0.35) return null;
+        const rawA = (localPoint.y - k) / (dx * dx);
+        const nextA = Math.max(-2.0, Math.min(2.0, Math.round(rawA * 20) / 20));
+        const expr = formatParabolaFormula(nextA, h, k);
+        const parsed = parseMathFormula(expr);
+        if (parsed.ok) setStoredCustomFormula('parabola2d', expr, parsed.fn);
+        curValues.a = nextA;
+        return {
+          values: { a: nextA },
+          customFormula: expr,
+          readout: `a = ${formatCompactNumber(nextA)}`,
+        };
+      }
+      return null;
+    },
+    setAnalysis2D: (next) => {
+      analysis.setState(next);
+      syncFrame();
+    },
+    resetGrowth: () => {
+      syncFrame();
+    },
+    dispose: () => {
+      disposables.forEach((d) => d.dispose());
+      disposeObjectTree(group);
+    },
+  };
+}
+
+export function buildPlotter2D(
+  initialValues: Record<string, number>,
+  initialPalette: PaletteConfig
+): ActivePatternObject {
+  const group = new THREE.Group();
+  const disposables: Array<{ dispose: () => void }> = [];
+
+  let curValues = { ...initialValues };
+  let curPalette = initialPalette;
+  let probeTime = 0;
+  let isDragging = false;
+  let lastStats: Equation2DStats = {
+    x: 0,
+    y: 0.5,
+    slope: -1.2,
+    theta: 0,
+    radius: 0.5,
+    worldX: 0,
+    worldY: 0.5,
+    zoomDistance: 12.6,
+  };
+
+  const frame = createCartesianFrame(curValues.rangeX ?? 6, curValues.rangeY ?? 4.5);
+  group.add(frame.group);
+  disposables.push(frame);
+
+  // Discontinuity-safe high-resolution plotted curve
+  const CURVE_SEGS = 420;
+  const curvePos = new Float32Array(CURVE_SEGS * 2 * 3);
+  const curveGeo = new THREE.BufferGeometry();
+  curveGeo.setAttribute('position', new THREE.BufferAttribute(curvePos, 3));
+  const curveMat = new THREE.LineBasicMaterial({ color: initialPalette.core, toneMapped: false });
+  const curveLine = new THREE.LineSegments(curveGeo, curveMat);
+  curveLine.renderOrder = 3;
+  group.add(curveLine);
+  disposables.push(curveGeo, curveMat);
+
+  const glowGeo = new THREE.BufferGeometry();
+  glowGeo.setAttribute('position', curveGeo.attributes.position);
+  const glowMat = new THREE.LineBasicMaterial({
+    color: initialPalette.mid,
+    transparent: true,
+    opacity: 0.42,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const glowLine = new THREE.LineSegments(glowGeo, glowMat);
+  glowLine.position.z = -0.004;
+  group.add(glowLine);
+  disposables.push(glowGeo, glowMat);
+
+  // Subtle gliding curve probe
+  const sphereGeo = new THREE.SphereGeometry(1, 18, 14);
+  const probeMat = new THREE.MeshBasicMaterial({ color: initialPalette.accentHex, toneMapped: false });
+  const probeDot = new THREE.Mesh(sphereGeo, probeMat);
+  probeDot.renderOrder = 5;
+  group.add(probeDot);
+  disposables.push(sphereGeo, probeMat);
+
+  const lblProbe = createLabelSprite('', initialPalette.accentHex, 0.5);
+  group.add(lblProbe.sprite);
+  disposables.push(lblProbe);
+
+  const analysis = createAnalysis2DOverlay(initialPalette);
+  group.add(analysis.group);
+  disposables.push(analysis);
+
+  const syncFrame = () => {
+    const rx = Math.max(2, curValues.rangeX ?? 6);
+    const ry = Math.max(2, curValues.rangeY ?? 4.5);
+    const fn = getStoredCustomFormula('plotter2d').fn;
+    frame.update(rx, ry);
+
+    const spanY = ry * 2;
+    let cv = 0;
+    for (let i = 0; i < CURVE_SEGS; i++) {
+      const x1 = -rx + (i / CURVE_SEGS) * rx * 2;
+      const x2 = -rx + ((i + 1) / CURVE_SEGS) * rx * 2;
+      const y1 = safeEval(fn, x1);
+      const y2 = safeEval(fn, x2);
+      if (
+        !Number.isFinite(y1) ||
+        !Number.isFinite(y2) ||
+        Math.abs(y1) > ry * 1.35 ||
+        Math.abs(y2) > ry * 1.35 ||
+        Math.abs(y2 - y1) > spanY * 0.95
+      ) {
+        continue;
+      }
+      const o = cv * 3;
+      curvePos[o] = x1; curvePos[o + 1] = y1; curvePos[o + 2] = 0;
+      curvePos[o + 3] = x2; curvePos[o + 4] = y2; curvePos[o + 5] = 0;
+      cv += 2;
+    }
+    curveGeo.attributes.position.needsUpdate = true;
+    curveGeo.setDrawRange(0, cv);
+    glowGeo.setDrawRange(0, cv);
+
+    const markerR = Math.max(0.11, Math.min(rx, ry) * 0.028);
+    const lblScale = Math.max(0.45, Math.min(rx, ry) * 0.105);
+    const zoomDist = Math.max(11.5, Math.max(rx * 1.65, ry * 2.5));
+
+    // Animated probe dot when tangent handle is not active
+    const probeX = Math.sin(probeTime * 0.72) * rx * 0.82;
+    const probeYRaw = safeEval(fn, probeX);
+    const probeY = Number.isFinite(probeYRaw)
+      ? Math.max(-ry, Math.min(ry, probeYRaw))
+      : 0;
+    const showProbe = !analysis.getState().showTangent && Number.isFinite(probeYRaw) && Math.abs(probeYRaw) <= ry * 1.1;
+    probeDot.visible = showProbe;
+    lblProbe.sprite.visible = showProbe;
+    if (showProbe) {
+      probeDot.position.set(probeX, probeY, 0.025);
+      probeDot.scale.setScalar(markerR);
+      lblProbe.sprite.scale.set(lblScale * 2.4, lblScale * 0.82, 1);
+      lblProbe.sprite.position.set(probeX, probeY + markerR * 3.1, 0.04);
+      lblProbe.setText(
+        `(${formatCompactNumber(probeX)} | ${formatCompactNumber(probeYRaw)})`,
+        curPalette.accentHex
+      );
+    }
+
+    const eps = 1e-3;
+    const slopeEst = (safeEval(fn, probeX + eps) - safeEval(fn, probeX - eps)) / (2 * eps);
+
+    const analysisStats = analysis.sync({
+      fn,
+      xMin: -rx,
+      xMax: rx,
+      yMin: -ry,
+      yMax: ry,
+      xVisualScale: 1,
+      markerR,
+      lblScale,
+      palette: curPalette,
+    });
+
+    lastStats = {
+      x: probeX,
+      y: probeY,
+      slope: Number.isFinite(slopeEst) ? slopeEst : 0,
+      theta: 0,
+      radius: Math.hypot(probeX, probeY),
+      worldX: probeX,
+      worldY: probeY,
+      zoomDistance: zoomDist,
+      ...analysisStats,
+    };
+    updateLiveEquation2DStats(lastStats);
+  };
+
+  syncFrame();
+
+  return {
+    group,
+    updateGeometry: (values, palette) => {
+      curValues = { ...values };
+      curPalette = palette;
+      syncFrame();
+    },
+    updatePalette: (palette) => {
+      curPalette = palette;
+      curveMat.color.set(palette.core);
+      glowMat.color.set(palette.mid);
+      probeMat.color.set(palette.accentHex);
+      syncFrame();
+    },
+    updateFrame: (_elapsed, delta, values, palette, playing) => {
+      curValues = { ...values };
+      curPalette = palette;
+      if (playing && !isDragging) {
+        probeTime += delta * (values.speed ?? 0.65);
+      }
+      syncFrame();
+    },
+    getDesiredCameraView: () => ({
+      target: [0, 0, 0],
+      distance: lastStats.zoomDistance,
+    }),
+    getEquation2DStats: () => lastStats,
+    getCalloutAnchors: () => [
+      [
+        lastStats.tangentX ?? lastStats.worldX,
+        lastStats.tangentY ?? lastStats.worldY,
+        0,
+      ],
+      [
+        ((lastStats.integralA ?? 0) + (lastStats.integralB ?? 3)) * 0.5,
+        0,
+        0,
+      ],
+    ],
+    getDragHandles: () => analysis.getDragHandles(),
+    onDragHandle: (handleId, localPoint) => {
+      isDragging = true;
+      const res = analysis.onDragHandle(handleId, localPoint);
+      if (res) {
+        syncFrame();
+        return res;
+      }
+      return null;
+    },
+    onDragEnd: () => {
+      isDragging = false;
+    },
+    setAnalysis2D: (next) => {
+      analysis.setState(next);
+      syncFrame();
+    },
+    resetGrowth: () => {
+      probeTime = 0;
+      syncFrame();
+    },
+    dispose: () => {
+      disposables.forEach((d) => d.dispose());
+      disposeObjectTree(group);
+    },
+  };
 }
 
 export function buildEuler2D(

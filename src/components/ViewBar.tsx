@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import {
+  Axis3d,
   Box,
   Compass,
   ChartSpline,
@@ -15,8 +16,10 @@ import {
   Play,
   RotateCcw,
   Scissors,
+  Sigma,
   SlidersHorizontal,
   Tag,
+  TrendingUp,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -85,12 +88,18 @@ const Divider = () => <span className="tool-divider" aria-hidden="true" />;
 interface ViewBarProps {
   palette: PaletteConfig;
   is2D: boolean;
+  has2DAnalysis: boolean;
+  showTangent: boolean;
+  showIntegral: boolean;
+  onToggleTangent: () => void;
+  onToggleIntegral: () => void;
   playing: boolean;
   soundEnabled: boolean;
   hasChart: boolean;
   showChart: boolean;
   onToggleChart: () => void;
   wireframe: boolean;
+  axesVisible: boolean;
   calloutsVisible: boolean;
   autoOrbit: boolean;
   fullscreen: boolean;
@@ -106,6 +115,7 @@ interface ViewBarProps {
   onTogglePlaying: () => void;
   onToggleSound: () => void;
   onToggleWireframe: () => void;
+  onToggleAxes: () => void;
   onToggleCallouts: () => void;
   onToggleAutoOrbit: () => void;
   onToggleCameraMenu: () => void;
@@ -149,6 +159,28 @@ export const ViewBar: React.FC<ViewBarProps> = (props) => {
         <Divider />
         {props.is2D ? (
           <>
+            {props.has2DAnalysis && (
+              <>
+                <ToolButton
+                  label="Tangente"
+                  icon={TrendingUp}
+                  hint="Tangente & Ableitung f′(x) anzeigen"
+                  shortcut="T"
+                  palette={palette}
+                  pressed={props.showTangent}
+                  onClick={props.onToggleTangent}
+                />
+                <ToolButton
+                  label="Integral"
+                  icon={Sigma}
+                  hint="Fläche unter der Kurve ∫ f(x) dx hervorheben"
+                  shortcut="I"
+                  palette={palette}
+                  pressed={props.showIntegral}
+                  onClick={props.onToggleIntegral}
+                />
+              </>
+            )}
             <ToolButton label="Neustart" icon={RotateCcw} palette={palette} onClick={props.onReset2DGrowth} className="wide-tool" />
             <ToolButton label="Zentrieren" icon={Compass} shortcut="R" palette={palette} onClick={props.onResetCamera} className="wide-tool" />
           </>
@@ -160,6 +192,7 @@ export const ViewBar: React.FC<ViewBarProps> = (props) => {
         )}
         <ToolButton label="Farbe" icon={Palette} id={LOOK_MENU_TRIGGER_ID} palette={palette} expanded={props.lookMenuOpen} onClick={props.onToggleLookMenu} className="wide-tool" />
         {!props.is2D && <ToolButton label="Drahtgitter" icon={Box} shortcut="W" palette={palette} pressed={props.wireframe} onClick={props.onToggleWireframe} className="wide-tool" />}
+        {!props.is2D && <ToolButton label="Achsen" icon={Axis3d} hint="3D-Achsenkreuz (X, Y, Z)" shortcut="A" palette={palette} pressed={props.axesVisible} onClick={props.onToggleAxes} className="extra-tool" />}
         {!props.is2D && <ToolButton label="Schnitt" icon={Scissors} id={CLIP_MENU_TRIGGER_ID} palette={palette} pressed={props.clipEnabled} expanded={props.clipMenuOpen} onClick={props.onToggleClipMenu} className="extra-tool" />}
         <ToolButton label="Hinweise" icon={Tag} shortcut="C" palette={palette} pressed={props.calloutsVisible} onClick={props.onToggleCallouts} className="wide-tool" />
         {props.hasChart && <ToolButton label="Diagramm" icon={ChartSpline} palette={palette} pressed={props.showChart} onClick={props.onToggleChart} className="chart-tool" />}

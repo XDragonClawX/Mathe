@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { PaletteConfig } from '../patterns/types';
 
-import type { Equation2DStats } from '../utils/equation2dStore';
+import type { Analysis2DState, Equation2DStats } from '../utils/equation2dStore';
 
 export interface PiStats {
   estimate: number;
@@ -58,6 +58,7 @@ export interface ActivePatternObject {
   getEquation2DStats?: () => Equation2DStats;
   getCalloutAnchors?: () => Array<[number, number, number]>;
   resetGrowth?: () => void;
+  setAnalysis2D?: (next: Partial<Analysis2DState>) => void;
   /** Private example clock and standard formula while the guide is open. */
   setExample?: (active: boolean) => void;
   getDragHandles?: () => DragHandleSpec[];

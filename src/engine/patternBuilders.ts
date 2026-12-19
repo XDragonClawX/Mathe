@@ -154,6 +154,10 @@ function buildFromPack(
       return resolvedPacks.extended!.buildGrowth(values, palette);
     case 'ulam':
       return resolvedPacks.extended!.buildUlam(values, palette);
+    case 'sieve':
+      return resolvedPacks.extended!.buildSieve(values, palette);
+    case 'primeCount':
+      return resolvedPacks.extended!.buildPrimeCount(values, palette);
     case 'rossler':
       return resolvedPacks.extended!.buildRossler(values, palette);
     case 'aizawa':
@@ -338,6 +342,10 @@ function buildFromPack(
         values,
         palette
       );
+    case 'parabola2d':
+      return resolvedPacks['equations-2d']!.buildParabola2D(values, palette);
+    case 'plotter2d':
+      return resolvedPacks['equations-2d']!.buildPlotter2D(values, palette);
     case 'euler2d':
       return resolvedPacks['equations-2d']!.buildEuler2D(values, palette);
   }

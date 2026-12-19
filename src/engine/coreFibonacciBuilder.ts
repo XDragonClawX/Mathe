@@ -56,7 +56,7 @@ export function buildFibonacci(
     new Float32Array(MAX_COUNT * 3),
     3
   );
-  seeds.userData.wireOpacity = 0.88;
+  seeds.userData.wireOpacity = 0.42;
   group.add(seeds);
 
   // Subtle apical floret crown tips sitting atop emerging/mature seeds
@@ -74,7 +74,7 @@ export function buildFibonacci(
     new Float32Array(MAX_COUNT * 3),
     3
   );
-  florets.userData.wireOpacity = 0.65;
+  florets.userData.wireOpacity = 0.32;
   group.add(florets);
 
   // One shared curved surface for both whorls. Fold each ray along its midrib.
@@ -116,7 +116,7 @@ export function buildFibonacci(
     new Float32Array(MAX_PETALS * 3),
     3
   );
-  petals.userData.wireOpacity = 0.72;
+  petals.userData.wireOpacity = 0.44;
   group.add(petals);
 
   // Domed botanical receptacle calyx base cradling the seed spiral
@@ -143,7 +143,44 @@ export function buildFibonacci(
   receptacle.userData.hideInWireframe = true;
   group.add(receptacle);
 
-  // Twin counter-winding Parastichy Fibonacci spiral families (13 CW & 21 CCW arms)
+  // Twin counter-winding Parastichy Fibonacci spiral families (3D luminous tubes + crisp centerlines)
+  const strandGeo = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true);
+  const strandMatA = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.92,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const paraStrandsA = new THREE.InstancedMesh(strandGeo, strandMatA, MAX_COUNT);
+  paraStrandsA.frustumCulled = false;
+  paraStrandsA.count = 0;
+  paraStrandsA.renderOrder = 4;
+  paraStrandsA.instanceColor = new THREE.InstancedBufferAttribute(
+    new Float32Array(MAX_COUNT * 3),
+    3
+  );
+  paraStrandsA.userData.wireOpacity = 1.0;
+  group.add(paraStrandsA);
+
+  const strandMatB = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.78,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const paraStrandsB = new THREE.InstancedMesh(strandGeo, strandMatB, MAX_COUNT);
+  paraStrandsB.frustumCulled = false;
+  paraStrandsB.count = 0;
+  paraStrandsB.renderOrder = 3;
+  paraStrandsB.instanceColor = new THREE.InstancedBufferAttribute(
+    new Float32Array(MAX_COUNT * 3),
+    3
+  );
+  paraStrandsB.userData.wireOpacity = 0.9;
+  group.add(paraStrandsB);
+
   const MAX_PARA_SEGS = 900 * 2;
   const paraBuffer = new Float32Array(MAX_PARA_SEGS * 6);
   const paraColors = new Float32Array(MAX_PARA_SEGS * 6);
@@ -156,11 +193,13 @@ export function buildFibonacci(
   const paraMat = new THREE.LineBasicMaterial({
     vertexColors: true,
     transparent: true,
-    opacity: 0.42,
+    opacity: 0.85,
     depthWrite: false,
+    toneMapped: false,
   });
   const paraLines = new THREE.LineSegments(paraGeo, paraMat);
-  paraLines.userData.wireOpacity = 0.72;
+  paraLines.renderOrder = 5;
+  paraLines.userData.wireOpacity = 1.0;
   group.add(paraLines);
 
   // Subtle equatorial base ring framing the phyllotaxis disc
@@ -250,6 +289,11 @@ export function buildFibonacci(
   let lastCount = Math.round(initialValues.count ?? 520);
   const armRank = new Int16Array(160);
   const armOrder: number[] = [];
+  const _pA = new THREE.Vector3();
+  const _pB = new THREE.Vector3();
+  const _dir = new THREE.Vector3();
+  const _white = new THREE.Color('#ffffff');
+  const _accentTmp = new THREE.Color();
 
   function easeOutBackSoft(x: number): number {
     const c1 = 0.95;
@@ -389,26 +433,67 @@ export function buildFibonacci(
     florets.computeBoundingSphere();
 
     // Die beiden am Rand sichtbaren Spiralfamilien (z. B. 21 und 34 Arme).
-    // Im Spiralmodus nur die gewählte, in den Farben ihrer Arme.
+    // Als 3D-Lichtbänder oberhalb der Samen, damit beide Spiralrichtungen sofort ins Auge fallen.
     const stepA = highlight || families[0].step;
     const stepB = highlight ? 0 : families[1].step;
-    paraMat.opacity = highlight ? 0.85 : 0.23;
+    paraMat.opacity = highlight ? 0.96 : 0.78;
+    strandMatA.opacity = highlight ? 0.96 : 0.88;
+    strandMatB.opacity = 0.72;
     let segIdx = 0;
-    _colA.set(palette.core);
-    _colB.set(palette.outer);
+    let tubeAIdx = 0;
+    let tubeBIdx = 0;
+    _colA.set(palette.core).lerp(_white, 0.28);
+    _colB.setHex(palette.rimLight).lerp(_accentTmp.set(palette.accentHex), 0.35);
+
+    const placeStrand = (
+      mesh: THREE.InstancedMesh,
+      index: number,
+      x1: number,
+      y1: number,
+      z1: number,
+      x2: number,
+      y2: number,
+      z2: number,
+      radius: number,
+      color: THREE.Color
+    ) => {
+      _pA.set(x1, y1, z1);
+      _pB.set(x2, y2, z2);
+      _dir.subVectors(_pB, _pA);
+      const len = _dir.length();
+      if (len < 1e-4) return false;
+      _dummy.position.addVectors(_pA, _pB).multiplyScalar(0.5);
+      _dummy.quaternion.setFromUnitVectors(_up, _dir.divideScalar(len));
+      _dummy.scale.set(radius, len * 1.03, radius);
+      _dummy.updateMatrix();
+      mesh.setMatrixAt(index, _dummy.matrix);
+      mesh.setColorAt(index, color);
+      return true;
+    };
+
     for (let i = 0; i < count && segIdx + 2 < MAX_PARA_SEGS; i++) {
-      if (seedLife[i] < 0.25) continue;
+      const lifeI = seedLife[i];
+      if (lifeI < 0.25) continue;
+      const fracI = i / count;
       if (highlight) {
         armColor(armRank[i % highlight], palette, _colA);
       }
-      if (i + stepA < count && seedLife[i + stepA] > 0.25) {
+      const nextA = i + stepA;
+      if (nextA < count && seedLife[nextA] > 0.25) {
+        const lifeMin = Math.min(lifeI, seedLife[nextA]);
+        const fracJ = nextA / count;
+        const liftI = (highlight ? 0.19 : 0.16) + 0.08 * fracI;
+        const liftJ = (highlight ? 0.19 : 0.16) + 0.08 * fracJ;
+        const y1 = seedPosY[i] + liftI;
+        const y2 = seedPosY[nextA] + liftJ;
+
         const p = segIdx * 6;
         paraBuffer[p] = seedPosX[i];
-        paraBuffer[p + 1] = seedPosY[i] - 0.06;
+        paraBuffer[p + 1] = y1;
         paraBuffer[p + 2] = seedPosZ[i];
-        paraBuffer[p + 3] = seedPosX[i + stepA];
-        paraBuffer[p + 4] = seedPosY[i + stepA] - 0.06;
-        paraBuffer[p + 5] = seedPosZ[i + stepA];
+        paraBuffer[p + 3] = seedPosX[nextA];
+        paraBuffer[p + 4] = y2;
+        paraBuffer[p + 5] = seedPosZ[nextA];
         paraColors[p] = _colA.r;
         paraColors[p + 1] = _colA.g;
         paraColors[p + 2] = _colA.b;
@@ -416,15 +501,42 @@ export function buildFibonacci(
         paraColors[p + 4] = _colA.g;
         paraColors[p + 5] = _colA.b;
         segIdx++;
+
+        const rA = (highlight ? 0.022 + 0.022 * fracI : 0.013 + 0.015 * fracI) * lifeMin;
+        if (
+          tubeAIdx < MAX_COUNT &&
+          placeStrand(
+            paraStrandsA,
+            tubeAIdx,
+            seedPosX[i],
+            y1,
+            seedPosZ[i],
+            seedPosX[nextA],
+            y2,
+            seedPosZ[nextA],
+            rA,
+            _colA
+          )
+        ) {
+          tubeAIdx++;
+        }
       }
-      if (stepB && i + stepB < count && seedLife[i + stepB] > 0.25) {
+      const nextB = i + stepB;
+      if (stepB && nextB < count && seedLife[nextB] > 0.25) {
+        const lifeMin = Math.min(lifeI, seedLife[nextB]);
+        const fracJ = nextB / count;
+        const liftI = 0.11 + 0.06 * fracI;
+        const liftJ = 0.11 + 0.06 * fracJ;
+        const y1 = seedPosY[i] + liftI;
+        const y2 = seedPosY[nextB] + liftJ;
+
         const p = segIdx * 6;
         paraBuffer[p] = seedPosX[i];
-        paraBuffer[p + 1] = seedPosY[i] - 0.08;
+        paraBuffer[p + 1] = y1;
         paraBuffer[p + 2] = seedPosZ[i];
-        paraBuffer[p + 3] = seedPosX[i + stepB];
-        paraBuffer[p + 4] = seedPosY[i + stepB] - 0.08;
-        paraBuffer[p + 5] = seedPosZ[i + stepB];
+        paraBuffer[p + 3] = seedPosX[nextB];
+        paraBuffer[p + 4] = y2;
+        paraBuffer[p + 5] = seedPosZ[nextB];
         paraColors[p] = _colB.r;
         paraColors[p + 1] = _colB.g;
         paraColors[p + 2] = _colB.b;
@@ -432,8 +544,37 @@ export function buildFibonacci(
         paraColors[p + 4] = _colB.g;
         paraColors[p + 5] = _colB.b;
         segIdx++;
+
+        const rB = (0.01 + 0.012 * fracI) * lifeMin;
+        if (
+          tubeBIdx < MAX_COUNT &&
+          placeStrand(
+            paraStrandsB,
+            tubeBIdx,
+            seedPosX[i],
+            y1,
+            seedPosZ[i],
+            seedPosX[nextB],
+            y2,
+            seedPosZ[nextB],
+            rB,
+            _colB
+          )
+        ) {
+          tubeBIdx++;
+        }
       }
     }
+    paraStrandsA.count = tubeAIdx;
+    paraStrandsA.instanceMatrix.needsUpdate = true;
+    if (paraStrandsA.instanceColor) paraStrandsA.instanceColor.needsUpdate = true;
+    paraStrandsA.computeBoundingSphere();
+
+    paraStrandsB.count = tubeBIdx;
+    paraStrandsB.instanceMatrix.needsUpdate = true;
+    if (paraStrandsB.instanceColor) paraStrandsB.instanceColor.needsUpdate = true;
+    paraStrandsB.computeBoundingSphere();
+
     paraPosAttr.needsUpdate = true;
     paraColAttr.needsUpdate = true;
     paraGeo.setDrawRange(0, segIdx * 2);
@@ -610,6 +751,8 @@ export function buildFibonacci(
     florets.computeBoundingSphere();
 
     petals.count = 0;
+    paraStrandsA.count = 0;
+    paraStrandsB.count = 0;
     paraGeo.setDrawRange(0, 0);
 
     // Setzarm dreht vom vorigen Samen um den Winkel weiter

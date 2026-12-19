@@ -80,7 +80,7 @@ export default function Knowledge({ id, tab, values, starting, onChangeValue, fo
   const trial = EXPERIMENTS[id];
   const param = pattern.params.find(p => p.key === trial.key)!;
   const reading = observation(id, values);
-  const custom = id === 'linear2d' || id === 'exponential2d';
+  const custom = id === 'linear2d' || id === 'exponential2d' || id === 'parabola2d' || id === 'plotter2d';
   const value = values[param.key];
   const shown = numberText(value) + (param.unit ?? '');
   if (tab === 'intro') return (

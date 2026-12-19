@@ -7,7 +7,7 @@ import { nextDiscovery } from '../patterns/related';
 import './experiment.css';
 import { Series } from './Series';
 import type { SeriesBook } from '../patterns/series';
-import { formatExponentialFormula, formatLinearFormula } from '../utils/formulaParser';
+import { formatExponentialFormula, formatLinearFormula, formatParabolaFormula } from '../utils/formulaParser';
 
 type Values = Record<string, number>;
 interface Props {
@@ -38,7 +38,8 @@ export default function ExperimentPanel({ id, values, formula, seen, onApply, on
   const value = values[key];
   const show = (x: number) => numberText(x) + (param.unit ?? '');
   const standard = id === 'linear2d' ? formula === formatLinearFormula(values.slope, values.intercept)
-    : id === 'exponential2d' ? formula === formatExponentialFormula(values.initial, values.rate) : true;
+    : id === 'exponential2d' ? formula === formatExponentialFormula(values.initial, values.rate)
+    : id === 'parabola2d' ? formula === formatParabolaFormula(values.a, values.h, values.k) : true;
   const reached = standard && Math.abs(value - target) < 1e-6;
   const next = nextDiscovery(id, seen);
   const result = standard ? observation(id, values) : undefined;

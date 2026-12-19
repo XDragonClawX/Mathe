@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { CameraPreset } from '../engine/MathSceneController';
-import { supportsSpiralGuide } from '../patterns/categories';
+import { is2DPattern, supports2DAnalysis, supportsSpiralGuide } from '../patterns/categories';
 import { PatternId } from '../patterns/types';
 
 interface UseAppShortcutsOptions {
@@ -23,6 +23,9 @@ interface UseAppShortcutsOptions {
   handleTogglePlaying: () => void;
   handleToggleSound: () => void;
   handleToggleSpiral: () => void;
+  handleToggleAxes: () => void;
+  handleToggleTangent: () => void;
+  handleToggleIntegral: () => void;
   handleToggleWireframe: () => void;
   showShortcuts: () => void;
   toggleCommandPalette: () => void;
@@ -54,6 +57,9 @@ export function useAppShortcuts(opts: UseAppShortcutsOptions): void {
     handleTogglePlaying,
     handleToggleSound,
     handleToggleSpiral,
+    handleToggleAxes,
+    handleToggleTangent,
+    handleToggleIntegral,
     handleToggleWireframe,
     showShortcuts,
     toggleCommandPalette,
@@ -121,6 +127,15 @@ export function useAppShortcuts(opts: UseAppShortcutsOptions): void {
             if (supportsSpiralGuide(patternId)) handleToggleSpiral();
           },
           w: handleToggleWireframe,
+          a: () => {
+            if (!is2DPattern(patternId)) handleToggleAxes();
+          },
+          t: () => {
+            if (supports2DAnalysis(patternId)) handleToggleTangent();
+          },
+          i: () => {
+            if (supports2DAnalysis(patternId)) handleToggleIntegral();
+          },
           s: handleToggleClipping,
           d: handleToggleMeasure,
           b: handleToggleGlow,
@@ -160,6 +175,9 @@ export function useAppShortcuts(opts: UseAppShortcutsOptions): void {
     handleTogglePlaying,
     handleToggleSound,
     handleToggleSpiral,
+    handleToggleAxes,
+    handleToggleTangent,
+    handleToggleIntegral,
     handleToggleWireframe,
     showShortcuts,
     toggleCommandPalette,

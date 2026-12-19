@@ -297,6 +297,68 @@ export const NATURE_MATH_CALLOUTS = {
       note: 'Statt zufällig verstreut zu wirken, ballen sich Primzahlen auffällig entlang bestimmter quadratischer Diagonalen wie Eulers berühmtem Polynom.',
     },
   ],
+  sieve: [
+    {
+      id: 'sv-root',
+      anchor: () => [2.2, 0.85, -1.6],
+      side: 'right',
+      slotY: 30,
+      label: 'Wurzelgrenze √N',
+      value: (v) => `bis p = ${Math.floor(Math.sqrt(Math.max(36, Math.round(v.limit ?? 100))))}`,
+      detail: (v) => `Obergrenze N = ${Math.round(v.limit ?? 100)}`,
+      subFormula: 'Jede zusammengesetzte Zahl hat einen Teiler ≤ √N',
+      note: 'Nach dem Aussieben aller Primzahlen bis √N kann keine übrig gebliebene Zahl mehr einen echten Teiler besitzen.',
+    },
+    {
+      id: 'sv-wave',
+      anchor: () => [-2.2, 0.7, 1.4],
+      side: 'left',
+      slotY: 40,
+      label: 'Vielfachen-Welle',
+      value: (v) => {
+        const step = Math.round(v.primeStep ?? 0);
+        return step === 0 ? 'Auto-Sieb' : `p ≤ ${step}`;
+      },
+      detail: () => 'Start bei p²',
+      subFormula: 'm = p², p² + p, p² + 2p, …',
+      note: 'Kleinere Vielfache wie 2p oder 3p wurden schon von kleineren Primfaktoren gestrichen; die neue Welle senkt nur noch bisher offene Zahlen ab.',
+    },
+  ],
+  primeCount: [
+    {
+      id: 'pc-stair',
+      anchor: () => [2.1, 2.5, -1.2],
+      side: 'right',
+      slotY: 28,
+      label: 'Primzahl-Treppe π(x)',
+      value: (v) => {
+        const n = Math.max(40, Math.min(180, Math.round(v.limit ?? 100)));
+        const comp = new Uint8Array(n + 1);
+        let pi = 0;
+        for (let i = 2; i <= n; i++) {
+          if (!comp[i]) {
+            pi++;
+            for (let m = i * i; m <= n; m += i) comp[m] = 1;
+          }
+        }
+        return `π(${n}) = ${pi}`;
+      },
+      detail: (v) => `N/ln(N) ≈ ${(Math.max(40, Math.round(v.limit ?? 100)) / Math.log(Math.max(40, Math.round(v.limit ?? 100)))).toFixed(1)}`,
+      subFormula: 'π(x) ~ x / ln(x) ~ Li(x)',
+      note: 'Jede Primzahl hebt die hintere Leuchttreppe um +1 an. Im Großen folgt die gezackte Kurve überraschend eng den glatten Näherungskurven.',
+    },
+    {
+      id: 'pc-div',
+      anchor: () => [-1.8, 0.9, 1.3],
+      side: 'left',
+      slotY: 42,
+      label: 'Teiler-Säulen d(n)',
+      value: () => 'Prim ⇔ d(n) = 2',
+      detail: () => 'Farben nach kleinstem Primfaktor',
+      subFormula: 'Teiler-Bögen zeigen alle echten Teiler von n',
+      note: 'Im Vordergrund steht jede Zahl als Säule ihrer Teileranzahl d(n). Stark zusammengesetzte Zahlen wie 60 oder 120 ragen hoch heraus; Primzahlen leuchten klar als Kristallspitzen.',
+    },
+  ],
   growth: [
     {
       id: 'gr-exp',

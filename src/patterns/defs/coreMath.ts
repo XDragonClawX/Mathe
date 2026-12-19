@@ -907,4 +907,144 @@ export const CORE_MATH_PATTERNS: PatternDef[] = [
     cameraPosition: [0.4, 9.6, 8.6],
     cameraTarget: [0, 0.2, 0],
   },
+  {
+    id: 'sieve',
+    shortLabel: 'Primzahl-Sieb',
+    title: 'Sieb des Eratosthenes (3D)',
+    subtitle: 'Schrittweises Aussieben aller Vielfachen bis √N',
+    natureNote:
+      'Das älteste systematische Verfahren zur Primzahlsuche: Man streicht der Reihe nach alle Vielfachen von 2, 3, 5, 7, … weg. Sobald ein Faktor größer als √N ist, sind automatisch alle übrig gebliebenen Zahlen prim.',
+    natureExamples: 'Primzahlen · Eratosthenes · Teilerwellen · Kryptografie',
+    params: [
+      {
+        key: 'limit',
+        label: 'Obergrenze N',
+        min: 36,
+        max: 400,
+        step: 4,
+        defaultValue: 100,
+        decimals: 0,
+      },
+      {
+        key: 'primeStep',
+        label: 'Siebschritt p (0 = Auto)',
+        min: 0,
+        max: 20,
+        step: 1,
+        defaultValue: 0,
+        decimals: 0,
+      },
+      {
+        key: 'layout',
+        label: 'Raster ↔ Spirale',
+        min: 0,
+        max: 1,
+        step: 0.05,
+        defaultValue: 0,
+        decimals: 2,
+      },
+      {
+        key: 'speed',
+        label: 'Tempo',
+        min: 0,
+        max: 2.5,
+        step: 0.05,
+        defaultValue: 0.85,
+        unit: '×',
+        decimals: 2,
+      },
+    ],
+    formatFormula: (v) => {
+      const n = Math.max(36, Math.min(400, Math.round(v.limit ?? 100)));
+      const root = Math.floor(Math.sqrt(n));
+      const pStep = Math.round(v.primeStep ?? 0);
+      const isComposite = new Uint8Array(n + 1);
+      isComposite[0] = 1;
+      isComposite[1] = 1;
+      const cap = pStep === 0 ? root : Math.min(root, pStep);
+      for (let p = 2; p <= cap; p++) {
+        if (!isComposite[p]) {
+          for (let m = p * p; m <= n; m += p) isComposite[m] = 1;
+        }
+      }
+      let remaining = 0;
+      for (let k = 2; k <= n; k++) if (!isComposite[k]) remaining++;
+      const stepText = pStep === 0 ? `Auto bis √N = ${root}` : `p ≤ ${pStep} (√N ≈ ${Math.sqrt(n).toFixed(1)})`;
+      return `N = ${n}  ·  ${stepText}  ·  ${remaining} ${pStep === 0 || pStep >= root ? 'Primzahlen' : 'übrig'}`;
+    },
+    cameraPosition: [0.0, 9.2, 8.8],
+    cameraTarget: [0, 0.0, 0.2],
+  },
+  {
+    id: 'primeCount',
+    shortLabel: 'Primzahl-Treppe',
+    title: 'Primzahlsatz & Teiler-Säulen',
+    subtitle: 'Stufenfunktion π(x), Näherungen x/ln(x) & Li(x) und Teileranzahl d(n)',
+    natureNote:
+      'Im Kleinen wirken Primzahlen sprunghaft und unberechenbar – im Großen schmiegt sich ihre Anzahl π(x) jedoch erstaunlich exakt an die glatten Kurven x / ln(x) und Li(x) an. Darunter zeigen die Teiler-Säulen sofort, warum Primzahlen genau zwei Teiler haben.',
+    natureExamples: 'Primzahlsatz · Teileranzahl d(n) · Primzahlzwillinge · Li(x)',
+    params: [
+      {
+        key: 'limit',
+        label: 'Bereich N',
+        min: 40,
+        max: 180,
+        step: 10,
+        defaultValue: 100,
+        decimals: 0,
+      },
+      {
+        key: 'probe',
+        label: 'Messpunkt n (0 = Auto)',
+        min: 0,
+        max: 180,
+        step: 1,
+        defaultValue: 0,
+        decimals: 0,
+      },
+      {
+        key: 'curves',
+        label: 'Kurven (0=π, 1=x/ln, 2=+Li)',
+        min: 0,
+        max: 2,
+        step: 1,
+        defaultValue: 2,
+        decimals: 0,
+      },
+      {
+        key: 'twins',
+        label: 'Zwillinge & Teiler-Bögen',
+        min: 0,
+        max: 1,
+        step: 1,
+        defaultValue: 1,
+        decimals: 0,
+      },
+      {
+        key: 'speed',
+        label: 'Tempo',
+        min: 0,
+        max: 2,
+        step: 0.05,
+        defaultValue: 0.55,
+        unit: '×',
+        decimals: 2,
+      },
+    ],
+    formatFormula: (v) => {
+      const n = Math.max(40, Math.min(180, Math.round(v.limit ?? 100)));
+      const comp = new Uint8Array(n + 1);
+      let pi = 0;
+      for (let i = 2; i <= n; i++) {
+        if (!comp[i]) {
+          pi++;
+          for (let m = i * i; m <= n; m += i) comp[m] = 1;
+        }
+      }
+      const approx = n / Math.log(n);
+      return `π(${n}) = ${pi}   ·   N/ln(N) ≈ ${approx.toFixed(1)}   ·   Dichte ≈ ${(100 / Math.log(n)).toFixed(1)}%`;
+    },
+    cameraPosition: [0.4, 5.2, 10.6],
+    cameraTarget: [0, 1.35, 0],
+  },
 ];

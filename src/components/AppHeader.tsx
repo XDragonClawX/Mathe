@@ -21,6 +21,8 @@ import { PaletteConfig, PatternDef, PatternId } from '../patterns/types';
 import {
   EXPONENTIAL_FORMULA_PRESETS,
   LINEAR_FORMULA_PRESETS,
+  PARABOLA_FORMULA_PRESETS,
+  PLOTTER_FORMULA_PRESETS,
 } from '../utils/formulaParser';
 import { SHARE_MENU_TRIGGER_ID } from './ShareMenu';
 
@@ -78,7 +80,11 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   const presets =
     patternId === 'exponential2d'
       ? EXPONENTIAL_FORMULA_PRESETS
-      : LINEAR_FORMULA_PRESETS;
+      : patternId === 'parabola2d'
+        ? PARABOLA_FORMULA_PRESETS
+        : patternId === 'plotter2d'
+          ? PLOTTER_FORMULA_PRESETS
+          : LINEAR_FORMULA_PRESETS;
 
   useEffect(() => {
     setPresetsOpen(false);
@@ -193,7 +199,11 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                 placeholder={
                   patternId === 'exponential2d'
                     ? '0.6*exp(0.32*x)'
-                    : '0.75*x + 1'
+                    : patternId === 'parabola2d'
+                      ? '0.35*(x - 1)^2 - 1.5'
+                      : patternId === 'plotter2d'
+                        ? '0.2*x^3 - 1.2*x + 0.5'
+                        : '0.75*x + 1'
                 }
                 className="font-mono-math w-44 sm:w-56 bg-transparent text-[11px] sm:text-xs font-medium focus:outline-none placeholder:text-neutral-600"
                 style={{

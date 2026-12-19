@@ -2,6 +2,7 @@ import { PatternDef } from '../schema';
 import {
   formatExponentialFormula,
   formatLinearFormula,
+  formatParabolaFormula,
 } from '../../utils/formulaParser';
 
 export const EQUATIONS_2D_PATTERNS: PatternDef[] = [
@@ -91,6 +92,92 @@ export const EQUATIONS_2D_PATTERNS: PatternDef[] = [
     formatFormula: (v) =>
       `f(x) = ${formatExponentialFormula(v.initial ?? 0.6, v.rate ?? 0.32)}`,
     cameraPosition: [0, 0, 14],
+    cameraTarget: [0, 0, 0],
+  },
+  {
+    id: 'parabola2d',
+    shortLabel: 'Parabel 2D',
+    title: 'Quadratische Parabel f(x) = a·(x − h)² + k',
+    subtitle: 'Scheitelpunkt direkt in der 2D-Ebene verschieben, Öffnung a anpassen',
+    natureNote:
+      'Die Scheitelpunktform zeigt Extrempunkt (h | k), Symmetrieachse x = h und Öffnungsrichtung sofort auf einen Blick. Ziehe den Scheitelpunkt direkt auf der Zeichenfläche oder aktiviere Tangente und Integral.',
+    natureExamples:
+      'Wurfparabel · Brückenbögen · Parabolspiegel · Bremswege',
+    params: [
+      {
+        key: 'a',
+        label: 'Öffnung a',
+        min: -2.0,
+        max: 2.0,
+        step: 0.05,
+        defaultValue: 0.35,
+        decimals: 2,
+      },
+      {
+        key: 'h',
+        label: 'Scheitel x (h)',
+        min: -4.5,
+        max: 4.5,
+        step: 0.1,
+        defaultValue: 1.0,
+        decimals: 2,
+      },
+      {
+        key: 'k',
+        label: 'Scheitel y (k)',
+        min: -4.5,
+        max: 4.5,
+        step: 0.1,
+        defaultValue: -1.5,
+        decimals: 2,
+      },
+    ],
+    formatFormula: (v) =>
+      `f(x) = ${formatParabolaFormula(v.a ?? 0.35, v.h ?? 1.0, v.k ?? -1.5)}`,
+    cameraPosition: [0, 0, 12.8],
+    cameraTarget: [0, 0, 0],
+  },
+  {
+    id: 'plotter2d',
+    shortLabel: 'Funktionsplotter',
+    title: 'Freier 2D-Funktionsplotter f(x)',
+    subtitle: 'Beliebige Formeln mit Ableitung, Tangente und Integral untersuchen',
+    natureNote:
+      'Gib beliebige mathematische Ausdrücke mit sin, cos, tan, exp, ln, sqrt, abs, pi und Potenzen direkt oben in die Formelzeile ein. Sprungstellen werden sauber unterbrochen, während Tangente und Integral live mitrechnen.',
+    natureExamples:
+      'Gedämpfte Schwingungen · Glockenkurve · Polynome · Resonanzkurven',
+    params: [
+      {
+        key: 'rangeX',
+        label: 'x-Bereich (±)',
+        min: 2,
+        max: 16,
+        step: 0.5,
+        defaultValue: 6,
+        decimals: 1,
+      },
+      {
+        key: 'rangeY',
+        label: 'y-Bereich (±)',
+        min: 2,
+        max: 12,
+        step: 0.5,
+        defaultValue: 4.5,
+        decimals: 1,
+      },
+      {
+        key: 'speed',
+        label: 'Abtasttempo',
+        min: 0.1,
+        max: 2.5,
+        step: 0.05,
+        defaultValue: 0.65,
+        unit: '×',
+        decimals: 2,
+      },
+    ],
+    formatFormula: () => 'f(x) = 0.2*x^3 - 1.2*x + 0.5',
+    cameraPosition: [0, 0, 12.6],
     cameraTarget: [0, 0, 0],
   },
   {

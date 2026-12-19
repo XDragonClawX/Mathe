@@ -35,6 +35,14 @@ export const LESSONS = {
     'Schreibe die Zahlen in einer eckigen Spirale auf und markiere jede Primzahl. Auf einer Diagonalen wachsen die Zahlen nach einer festen Regel. Manche dieser Folgen haben selten kleine Teiler. Dort häufen sich die Markierungen.',
     'Verfolge eine helle Diagonale über mehrere Runden. Suche auch die Lücken. Selbst eine auffällige Reihe kann zusammengesetzte Zahlen enthalten.',
   ],
+  sieve: [
+    'Starte mit allen Zahlen von 2 bis N. Die erste ungestrichene Zahl ist prim – streiche danach alle ihre Vielfachen weg und wiederhole das bis zur Wurzel √N. Alle Zahlen, die am Ende noch oben stehen, haben keinen echten Teiler und sind garantiert prim.',
+    'Achte beim Schritt zu p = 3, 5 und 7 darauf, dass die farbige Welle erst bei p² neue Zahlen erwischt: Kleinere Vielfache wurden schon vorher ausgesiebt.',
+  ],
+  primeCount: [
+    'Im Vordergrund zeigt jede Säule die Teileranzahl d(n) der jeweiligen Zahl – gefärbt nach ihrem kleinsten Primfaktor. Primzahlen sind leicht zu erkennen: Sie haben genau zwei Teiler und leuchten als schlanke Spitzen. Dahinter wächst die Primzahl-Treppe π(x) und folgt dem Primzahlsatz x / ln(x) sowie Li(x).',
+    'Setze den Messpunkt n zum Beispiel auf 60 oder 120 und vergleiche die vielen Teiler-Bögen direkt mit einer benachbarten Primzahl wie 59 oder 113.',
+  ],
   growth: [
     'Eine Gerade legt pro Zeitschritt denselben Betrag zu. Bei exponentiellem Wachstum kommt immer derselbe Anteil des aktuellen Werts dazu. So kann selbst ein kleiner Anfangswert jede ansteigende Gerade überholen. Wann das passiert, hängt von den Startwerten und den Raten ab.',
     'Vergleiche die Kurven kurz nach dem Start. Welche flachen später ab? Nur ein Teil der Kurven hat eine natürliche Obergrenze. Die Szene begrenzt zusätzlich die Zeichenhöhe.',
@@ -46,6 +54,14 @@ export const LESSONS = {
   exponential2d: [
     'Bei jedem Schritt nach rechts wird der Wert mit derselben Zahl multipliziert. Ein Faktor über eins lässt ihn wachsen. Zwischen null und eins schrumpft er. Bei eins bleibt er gleich.',
     'Teste eine positive Rate, null und eine negative Rate. Achte auf den Wert bei x = 0. Für die Herleitung gilt die exponentielle Grundform.',
+  ],
+  parabola2d: [
+    'Eine Parabel ist vollständig durch ihren Scheitelpunkt und ihre Öffnung beschrieben. Verschiebst du den Scheitelpunkt, wandern Symmetrieachse und Extrempunkt exakt mit.',
+    'Ziehe den Scheitelpunkt über die x-Achse und beobachte, wann aus zwei Nullstellen eine doppelte Berührung oder gar keine reelle Nullstelle wird.',
+  ],
+  plotter2d: [
+    'Ein Funktionsplotter macht abstrakte Formeln sofort sichtbar: Nullstellen, Extremwerte, Wendepunkte und Polstellen lassen sich direkt am Graphen ablesen.',
+    'Schalte Tangente und Integral hinzu, um Steigung f′(x) und orientierte Fläche ∫ f(x) dx gleichzeitig mit der eigenen Formel zu untersuchen.',
   ],
   euler2d: [
     'Ein Zeiger dreht sich gleichmäßig im Kreis. Seine Spitze steigt, wird in der Höhe immer langsamer und sinkt wieder. Zeichnest du die Höhe über der Zeit auf, bekommst du eine Sinuswelle.',

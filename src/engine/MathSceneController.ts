@@ -16,7 +16,11 @@ import {
   PatternId,
   sanitizePatternValues,
 } from '../patterns/types';
-import type { Equation2DStats } from '../utils/equation2dStore';
+import {
+  DEFAULT_ANALYSIS_2D,
+  type Analysis2DState,
+  type Equation2DStats,
+} from '../utils/equation2dStore';
 import {
   ActivePatternObject,
   drawWireframe,
@@ -34,6 +38,7 @@ import { detectDeviceQuality, DeviceQualityProfile } from './deviceTier';
 import { MeasurementResult, MeasureTool } from './measureTool';
 import type { ParticleField } from './particleField';
 import type { QuantumStormLayer } from './quantumStorm';
+import { AxesCross, createAxesCross } from './axesCross';
 import { createSpatialStage, SpatialStage } from './spatialStage';
 
 export type CameraPreset = 'default' | 'top' | 'front' | 'side' | 'close';
@@ -136,6 +141,7 @@ export class MathSceneController {
   private camera: THREE.PerspectiveCamera;
   private controls: OrbitControls;
   private stage: SpatialStage;
+  private axesCross: AxesCross;
   private particles?: ParticleField;
   private celestialRadiance: CelestialRadianceRig;
   private quantumStorm?: QuantumStormLayer;
@@ -173,6 +179,11 @@ export class MathSceneController {
   private lastPiEmitTotal = -1;
   private last2DEmitTime = 0;
   private gridVisibleFlag = true;
+  private axesVisibleFlag = false;
+  private analysis2DState: Partial<Analysis2DState> = {
+    showTangent: DEFAULT_ANALYSIS_2D.showTangent,
+    showIntegral: DEFAULT_ANALYSIS_2D.showIntegral,
+  };
   private mapOpen = false;
   private examplePlaying: boolean | null = null;
   private backdrop: ReturnType<typeof createWorldBackdrop>;
@@ -367,6 +378,11 @@ export class MathSceneController {
     this.stage = createSpatialStage();
     this.stage.updatePalette(this.currentPalette.wire);
     this.scene.add(this.stage.group);
+
+    // Toggleable 3D coordinate axes cross (X red, Y green, Z blue)
+    this.axesCross = createAxesCross();
+    this.axesCross.group.visible = false;
+    this.scene.add(this.axesCross.group);
 
     // Dynamic center point lights & volumetric god-rays for celestial models
     this.celestialRadiance = createCelestialRadianceRig(this.currentPalette);
@@ -858,10 +874,13 @@ export class MathSceneController {
     this.activePattern.setBloomLoop?.(this.bloomLoop);
     this.activePattern.setBloomSpeed?.(this.bloomSpeed);
     this.activePattern.setSpiralMode?.(this.spiralMode);
+    this.activePattern.setAnalysis2D?.(this.analysis2DState);
     this.lastBloomEmit = -1;
     this.applyClippingToActivePattern();
     this.stage.group.visible =
       this.gridVisibleFlag && !is2DPattern(this.currentPatternId);
+    this.axesCross.group.visible =
+      this.axesVisibleFlag && !is2DPattern(this.currentPatternId);
     this.scene.add(this.activePattern.group);
   }
 
@@ -877,6 +896,7 @@ export class MathSceneController {
     this.userOverrode2DZoom = false;
     this.scene.fog = is2DPattern(id) ? null : this.defaultFog;
     this.stage.group.visible = this.gridVisibleFlag && !is2DPattern(id);
+    this.axesCross.group.visible = this.axesVisibleFlag && !is2DPattern(id);
     if (!is2DPattern(id)) {
       this.controls.maxDistance = 28 * this.framingScale;
       if (this.camera.far !== 120) {
@@ -1159,6 +1179,18 @@ export class MathSceneController {
   public setGridVisible(visible: boolean): void {
     this.gridVisibleFlag = visible;
     this.stage.group.visible = visible && !is2DPattern(this.currentPatternId);
+    this.requestRender();
+  }
+
+  public setAxesVisible(visible: boolean): void {
+    this.axesVisibleFlag = visible;
+    this.axesCross.group.visible = visible && !is2DPattern(this.currentPatternId);
+    this.requestRender();
+  }
+
+  public setAnalysis2D(next: Partial<Analysis2DState>): void {
+    this.analysis2DState = { ...this.analysis2DState, ...next };
+    this.activePattern?.setAnalysis2D?.(next);
     this.requestRender();
   }
 
@@ -2272,6 +2304,7 @@ export class MathSceneController {
     this.celestialRadiance.dispose();
     this.quantumStorm?.dispose();
     this.stage.dispose();
+    this.axesCross.dispose();
     this.backdrop.dispose();
     this.measureTool.dispose();
     this.dragIndicator.traverse((obj) => {

@@ -1,4 +1,31 @@
-import { formatExponentialFormula, formatLinearFormula, parseMathFormula } from './formulaParser';
+import {
+  formatExponentialFormula,
+  formatLinearFormula,
+  formatParabolaFormula,
+  parseMathFormula,
+} from './formulaParser';
+
+export type CustomFormulaId =
+  | 'linear2d'
+  | 'exponential2d'
+  | 'parabola2d'
+  | 'plotter2d';
+
+export interface Analysis2DState {
+  showTangent: boolean;
+  showIntegral: boolean;
+  tangentX: number;
+  integralA: number;
+  integralB: number;
+}
+
+export const DEFAULT_ANALYSIS_2D: Analysis2DState = {
+  showTangent: false,
+  showIntegral: false,
+  tangentX: 1.5,
+  integralA: 0,
+  integralB: 3,
+};
 
 export interface Equation2DStats {
   x: number;
@@ -9,6 +36,12 @@ export interface Equation2DStats {
   worldX: number;
   worldY: number;
   zoomDistance: number;
+  tangentX?: number;
+  tangentY?: number;
+  tangentSlope?: number;
+  integralA?: number;
+  integralB?: number;
+  integralValue?: number;
 }
 
 export interface Equation2DRuntime {
@@ -18,6 +51,8 @@ export interface Equation2DRuntime {
 
 const DEFAULT_LINEAR_EXPR = formatLinearFormula(0.75, 1.0);
 const DEFAULT_EXPONENTIAL_EXPR = formatExponentialFormula(0.6, 0.32);
+const DEFAULT_PARABOLA_EXPR = formatParabolaFormula(0.35, 1.0, -1.5);
+const DEFAULT_PLOTTER_EXPR = '0.2*x^3 - 1.2*x + 0.5';
 
 function compileOrFallback(
   expr: string,
@@ -27,7 +62,7 @@ function compileOrFallback(
   return res.ok ? res.fn : fallback;
 }
 
-const customFormulaRegistry: Record<'linear2d' | 'exponential2d', Equation2DRuntime> = {
+const customFormulaRegistry: Record<CustomFormulaId, Equation2DRuntime> = {
   linear2d: {
     expr: DEFAULT_LINEAR_EXPR,
     fn: compileOrFallback(DEFAULT_LINEAR_EXPR, (x) => 0.75 * x + 1.0),
@@ -36,19 +71,25 @@ const customFormulaRegistry: Record<'linear2d' | 'exponential2d', Equation2DRunt
     expr: DEFAULT_EXPONENTIAL_EXPR,
     fn: compileOrFallback(DEFAULT_EXPONENTIAL_EXPR, (x) => 0.6 * Math.exp(0.32 * x)),
   },
+  parabola2d: {
+    expr: DEFAULT_PARABOLA_EXPR,
+    fn: compileOrFallback(DEFAULT_PARABOLA_EXPR, (x) => 0.35 * (x - 1) ** 2 - 1.5),
+  },
+  plotter2d: {
+    expr: DEFAULT_PLOTTER_EXPR,
+    fn: compileOrFallback(DEFAULT_PLOTTER_EXPR, (x) => 0.2 * x ** 3 - 1.2 * x + 0.5),
+  },
 };
 
 export function setStoredCustomFormula(
-  id: 'linear2d' | 'exponential2d',
+  id: CustomFormulaId,
   expr: string,
   fn: (x: number) => number
 ): void {
   customFormulaRegistry[id] = { expr, fn };
 }
 
-export function getStoredCustomFormula(
-  id: 'linear2d' | 'exponential2d'
-): Equation2DRuntime {
+export function getStoredCustomFormula(id: CustomFormulaId): Equation2DRuntime {
   return customFormulaRegistry[id];
 }
 

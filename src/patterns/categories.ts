@@ -17,12 +17,12 @@ export const MODEL_CATEGORIES: ModelCategory[] = [
   {
     world: 'numbers',
     label: 'Zahlen & Funktionen',
-    ids: ['pi', 'ulam', 'growth'],
+    ids: ['pi', 'ulam', 'sieve', 'primeCount', 'growth'],
   },
   {
     world: 'plane',
     label: '2D-Gleichungen & Kreisbewegung',
-    ids: ['linear2d', 'exponential2d', 'euler2d'],
+    ids: ['linear2d', 'exponential2d', 'parabola2d', 'plotter2d', 'euler2d'],
   },
   {
     world: 'chaos',
@@ -135,11 +135,23 @@ export function is2DPattern(id: PatternId): boolean {
   return (
     id === 'linear2d' ||
     id === 'exponential2d' ||
+    id === 'parabola2d' ||
+    id === 'plotter2d' ||
     id === 'euler2d'
   );
 }
 
-/** Models with directly editable custom equations and endless growth. */
+/** Models with directly editable custom equations f(x). */
 export function supportsCustomFormula(id: PatternId): boolean {
-  return id === 'linear2d' || id === 'exponential2d';
+  return (
+    id === 'linear2d' ||
+    id === 'exponential2d' ||
+    id === 'parabola2d' ||
+    id === 'plotter2d'
+  );
+}
+
+/** 2D function models supporting live Tangent/Derivative and Integral overlays. */
+export function supports2DAnalysis(id: PatternId): boolean {
+  return supportsCustomFormula(id);
 }

@@ -64,10 +64,12 @@ import { useAppShortcuts } from './hooks/useAppShortcuts';
 import { useMicrophone } from './hooks/useMicrophone';
 import {
   is2DPattern,
+  supports2DAnalysis,
   supportsCustomFormula,
   supportsSpiralGuide,
 } from './patterns/categories';
 import {
+  CustomFormulaId,
   Equation2DStats,
   getStoredCustomFormula,
   liveEquation2DStats,
@@ -76,6 +78,7 @@ import {
 import {
   formatExponentialFormula,
   formatLinearFormula,
+  formatParabolaFormula,
   parseMathFormula,
 } from './utils/formulaParser';
 
@@ -259,6 +262,9 @@ export default function App() {
   paletteIdRef.current = paletteId;
   const [playing, setPlaying] = useState<boolean>(true);
   const [gridVisible, setGridVisible] = useState<boolean>(true);
+  const [axesVisible, setAxesVisible] = useState<boolean>(false);
+  const [showTangent, setShowTangent] = useState<boolean>(false);
+  const [showIntegral, setShowIntegral] = useState<boolean>(false);
   const [mapOpen, setMapOpen] = useState(false);
   const [walk, setWalk] = useState<WalkId | null>(null);
   const walkOrigin = useRef<HTMLElement | null>(null);
@@ -376,27 +382,19 @@ export default function App() {
   const [eqStats, setEqStats] = useState<Equation2DStats>({
     ...liveEquation2DStats,
   });
-  const [customFormulas, setCustomFormulas] = useState<{
-    linear2d: string;
-    exponential2d: string;
-  }>(() => {
-    const base = {
+  const [customFormulas, setCustomFormulas] = useState<Record<CustomFormulaId, string>>(() => {
+    const base: Record<CustomFormulaId, string> = {
       linear2d: getStoredCustomFormula('linear2d').expr,
       exponential2d: getStoredCustomFormula('exponential2d').expr,
+      parabola2d: getStoredCustomFormula('parabola2d').expr,
+      plotter2d: getStoredCustomFormula('plotter2d').expr,
     };
-    if (
-      initialView.formula &&
-      (initialView.patternId === 'linear2d' ||
-        initialView.patternId === 'exponential2d')
-    ) {
+    if (initialView.formula && supportsCustomFormula(initialView.patternId)) {
+      const targetId = initialView.patternId as CustomFormulaId;
       const parsed = parseMathFormula(initialView.formula);
       if (parsed.ok) {
-        setStoredCustomFormula(
-          initialView.patternId,
-          initialView.formula,
-          parsed.fn
-        );
-        base[initialView.patternId] = initialView.formula;
+        setStoredCustomFormula(targetId, initialView.formula, parsed.fn);
+        base[targetId] = initialView.formula;
       }
     }
     return base;
@@ -412,6 +410,7 @@ export default function App() {
   const activeValues = allValues[patternId];
   const activePalette = PALETTES[paletteId];
   const is2D = is2DPattern(patternId);
+  const has2DAnalysis = supports2DAnalysis(patternId);
   const leftColumnOpen = desktop && !walk && !presenting && (valuesOpen || modelMenuOpen || labOpen);
   const reading = openMenu === 'info' && !presenting;
   const canExperiment = !activeTour && !stepExplain && !measurement.active && !webglError && !contextLost && !patternError;
@@ -424,7 +423,7 @@ export default function App() {
   const shownValues =
     micStatus === 'on' ? { ...activeValues, ...mic.live.values } : activeValues;
   const formula = supportsCustomFormula(patternId)
-    ? `f(x) = ${customFormulas[patternId as 'linear2d' | 'exponential2d']}`
+    ? `f(x) = ${customFormulas[patternId as CustomFormulaId]}`
     : activePattern.formatFormula(shownValues);
 
   // Mount Three.js controller & lazy Web Audio synthesizer once
@@ -506,7 +505,7 @@ export default function App() {
                 synthRef.current?.updateState({ values: merged });
               }
               if (update.customFormula !== undefined && supportsCustomFormula(pid)) {
-                const targetId = pid as 'linear2d' | 'exponential2d';
+                const targetId = pid as CustomFormulaId;
                 setCustomFormulas((prev) => ({
                   ...prev,
                   [targetId]: update.customFormula!,
@@ -752,7 +751,7 @@ export default function App() {
             paletteId: target === id ? nextPalette : paletteIdRef.current,
             worldColors: worldColorsRef.current,
             formula: supportsCustomFormula(target)
-              ? customFormulasRef.current[target as 'linear2d' | 'exponential2d']
+              ? customFormulasRef.current[target as CustomFormulaId]
               : undefined,
           });
         // Store the latest slider values in the entry we are leaving
@@ -798,11 +797,15 @@ export default function App() {
 
       if (
         (patternId === 'linear2d' && ('slope' in changes || 'intercept' in changes)) ||
-        (patternId === 'exponential2d' && ('initial' in changes || 'rate' in changes))
+        (patternId === 'exponential2d' && ('initial' in changes || 'rate' in changes)) ||
+        (patternId === 'parabola2d' && ('a' in changes || 'h' in changes || 'k' in changes))
       ) {
-        const expr = patternId === 'linear2d'
-          ? formatLinearFormula(next.slope, next.intercept)
-          : formatExponentialFormula(next.initial, next.rate);
+        const expr =
+          patternId === 'linear2d'
+            ? formatLinearFormula(next.slope, next.intercept)
+            : patternId === 'exponential2d'
+              ? formatExponentialFormula(next.initial, next.rate)
+              : formatParabolaFormula(next.a, next.h, next.k);
         const parsed = parseMathFormula(expr);
         if (parsed.ok) {
           setStoredCustomFormula(patternId, expr, parsed.fn);
@@ -822,7 +825,7 @@ export default function App() {
   const handleChangeFormula = useCallback(
     (expr: string) => {
       if (!supportsCustomFormula(patternId)) return;
-      const targetId = patternId as 'linear2d' | 'exponential2d';
+      const targetId = patternId as CustomFormulaId;
       setCustomFormulas((prev) => ({ ...prev, [targetId]: expr }));
       const parsed = parseMathFormula(expr);
       if (parsed.ok) {
@@ -839,7 +842,7 @@ export default function App() {
   const handleSelectFormulaPreset = useCallback(
     (expr: string) => {
       if (!supportsCustomFormula(patternId)) return;
-      const targetId = patternId as 'linear2d' | 'exponential2d';
+      const targetId = patternId as CustomFormulaId;
       setCustomFormulas((prev) => ({ ...prev, [targetId]: expr }));
       const parsed = parseMathFormula(expr);
       if (parsed.ok) {
@@ -887,6 +890,24 @@ export default function App() {
       if (parsed.ok) {
         setStoredCustomFormula('exponential2d', expr, parsed.fn);
         setCustomFormulas((f) => ({ ...f, exponential2d: expr }));
+      }
+      setFormulaError(null);
+      controllerRef.current?.reset2DGrowth();
+    } else if (patternId === 'parabola2d') {
+      const expr = formatParabolaFormula(defaults.a, defaults.h, defaults.k);
+      const parsed = parseMathFormula(expr);
+      if (parsed.ok) {
+        setStoredCustomFormula('parabola2d', expr, parsed.fn);
+        setCustomFormulas((f) => ({ ...f, parabola2d: expr }));
+      }
+      setFormulaError(null);
+      controllerRef.current?.reset2DGrowth();
+    } else if (patternId === 'plotter2d') {
+      const expr = '0.2*x^3 - 1.2*x + 0.5';
+      const parsed = parseMathFormula(expr);
+      if (parsed.ok) {
+        setStoredCustomFormula('plotter2d', expr, parsed.fn);
+        setCustomFormulas((f) => ({ ...f, plotter2d: expr }));
       }
       setFormulaError(null);
       controllerRef.current?.reset2DGrowth();
@@ -968,16 +989,14 @@ export default function App() {
         [view.patternId]: view.values,
       };
       setAllValues(allValuesRef.current);
-      if (
-        view.formula &&
-        (view.patternId === 'linear2d' || view.patternId === 'exponential2d')
-      ) {
+      if (view.formula && supportsCustomFormula(view.patternId)) {
+        const targetId = view.patternId as CustomFormulaId;
         const parsed = parseMathFormula(view.formula);
         if (parsed.ok) {
-          setStoredCustomFormula(view.patternId, view.formula, parsed.fn);
+          setStoredCustomFormula(targetId, view.formula, parsed.fn);
           setCustomFormulas((prev) => ({
             ...prev,
-            [view.patternId]: view.formula!,
+            [targetId]: view.formula!,
           }));
         }
       }
@@ -1003,7 +1022,7 @@ export default function App() {
     paletteId,
     worldColors,
     formula: supportsCustomFormula(patternId)
-      ? customFormulas[patternId as 'linear2d' | 'exponential2d']
+      ? customFormulas[patternId as CustomFormulaId]
       : undefined,
   }), [patternId, activeValues, paletteId, worldColors, customFormulas]);
 
@@ -1050,6 +1069,30 @@ export default function App() {
     setGridVisible((prev) => {
       const next = !prev;
       controllerRef.current?.setGridVisible(next);
+      return next;
+    });
+  }, []);
+
+  const handleToggleAxes = useCallback(() => {
+    setAxesVisible((prev) => {
+      const next = !prev;
+      controllerRef.current?.setAxesVisible(next);
+      return next;
+    });
+  }, []);
+
+  const handleToggleTangent = useCallback(() => {
+    setShowTangent((prev) => {
+      const next = !prev;
+      controllerRef.current?.setAnalysis2D({ showTangent: next });
+      return next;
+    });
+  }, []);
+
+  const handleToggleIntegral = useCallback(() => {
+    setShowIntegral((prev) => {
+      const next = !prev;
+      controllerRef.current?.setAnalysis2D({ showIntegral: next });
       return next;
     });
   }, []);
@@ -1173,7 +1216,11 @@ export default function App() {
           playing,
           soundEnabled,
           is2D,
+          has2DAnalysis,
+          showTangent,
+          showIntegral,
           wireframe,
+          axesVisible,
           clippingEnabled: clippingConfig.enabled,
           autoOrbit,
           measuring: measurement.active,
@@ -1186,7 +1233,10 @@ export default function App() {
           handleToggleSound,
           handleResetCamera,
           handleResetGrowth,
+          handleToggleTangent,
+          handleToggleIntegral,
           handleToggleWireframe,
+          handleToggleAxes,
           handleToggleClipping,
           handleToggleAutoOrbit,
           handleToggleMeasure,
@@ -1199,23 +1249,30 @@ export default function App() {
       ),
     [
       autoOrbit,
+      axesVisible,
       bloomConfig.enabled,
       calloutsVisible,
       clippingConfig.enabled,
       handleResetCamera,
       handleResetGrowth,
       handleToggleAutoOrbit,
+      handleToggleAxes,
       handleToggleCallouts,
       handleToggleClipping,
       handleToggleGlow,
+      handleToggleIntegral,
       handleToggleMeasure,
       handleTogglePlaying,
       handleToggleSound,
+      handleToggleTangent,
       handleToggleWireframe,
+      has2DAnalysis,
       is2D,
       measurement.active,
       playing,
+      showIntegral,
       showShortcuts,
+      showTangent,
       soundEnabled,
       toggleModelMenu,
       toggleValues,
@@ -1276,6 +1333,7 @@ export default function App() {
     else if (previous === allValuesRef.current[patternId]) {
       if (patternId === 'linear2d') handleChangeFormula(formatLinearFormula(previous.slope, previous.intercept));
       if (patternId === 'exponential2d') handleChangeFormula(formatExponentialFormula(previous.initial, previous.rate));
+      if (patternId === 'parabola2d') handleChangeFormula(formatParabolaFormula(previous.a, previous.h, previous.k));
     }
     if (is2D) handleResetGrowth();
   };
@@ -1310,6 +1368,9 @@ export default function App() {
     handleTogglePlaying,
     handleToggleSound,
     handleToggleSpiral,
+    handleToggleAxes,
+    handleToggleTangent,
+    handleToggleIntegral,
     handleToggleWireframe,
     showShortcuts,
     toggleCommandPalette,
@@ -1595,7 +1656,7 @@ export default function App() {
             hideIntro={Boolean(activeTour || stepExplain || (modelMenuOpen && !desktop))}
             formulaInput={
               supportsCustomFormula(patternId)
-                ? customFormulas[patternId as 'linear2d' | 'exponential2d']
+                ? customFormulas[patternId as CustomFormulaId]
                 : undefined
             }
             formulaError={
@@ -1620,6 +1681,7 @@ export default function App() {
                 wireframe={wireframe}
                 particlesVisible={particlesVisible}
                 gridVisible={gridVisible}
+                axesVisible={axesVisible}
                 calloutsVisible={calloutsVisible}
                 autoOrbit={autoOrbit}
                 bloomConfig={bloomConfig}
@@ -1635,6 +1697,7 @@ export default function App() {
                 onToggleWireframe={handleToggleWireframe}
                 onToggleParticles={handleToggleParticles}
                 onToggleGrid={handleToggleGrid}
+                onToggleAxes={handleToggleAxes}
                 onToggleCallouts={handleToggleCallouts}
                 onToggleAutoOrbit={handleToggleAutoOrbit}
                 onChangeBloomConfig={handleChangeBloomConfig}
@@ -1643,6 +1706,11 @@ export default function App() {
                 onToggleQuantumWeb={handleToggleQuantumWeb}
                 onApplyCameraPreset={handleApplyCameraPreset}
                 is2D={is2D}
+                has2DAnalysis={has2DAnalysis}
+                showTangent={showTangent}
+                showIntegral={showIntegral}
+                onToggleTangent={handleToggleTangent}
+                onToggleIntegral={handleToggleIntegral}
                 onReset2DGrowth={handleResetGrowth}
                 onResetCamera={handleResetCamera}
                 fullscreen={fullscreen}
@@ -1796,7 +1864,7 @@ export default function App() {
                 <ExperimentPanel key={patternId} id={patternId} values={activeValues}
                   book={seriesBook.current}
                   onExplain={() => { setReadingTab('math'); setOpenMenu('info'); }}
-                  formula={patternId === 'linear2d' || patternId === 'exponential2d' ? customFormulas[patternId] : undefined}
+                  formula={supportsCustomFormula(patternId) ? customFormulas[patternId as CustomFormulaId] : undefined}
                   seen={discoveries} onComplete={markDiscovered}
                   onApply={applyExperiment} onClose={closeLab}
                   onNext={id => {
@@ -1877,12 +1945,18 @@ export default function App() {
           <ViewBar
             palette={activePalette}
             is2D={is2D}
+            has2DAnalysis={has2DAnalysis}
+            showTangent={showTangent}
+            showIntegral={showIntegral}
+            onToggleTangent={handleToggleTangent}
+            onToggleIntegral={handleToggleIntegral}
             playing={playing}
             soundEnabled={soundEnabled}
             hasChart={patternId === 'fibonacci' || patternId === 'pi'}
             showChart={showChart}
             onToggleChart={() => setShowChart((prev) => !prev)}
             wireframe={wireframe}
+            axesVisible={axesVisible}
             calloutsVisible={calloutsVisible}
             autoOrbit={autoOrbit}
             fullscreen={fullscreen}
@@ -1898,6 +1972,7 @@ export default function App() {
             onTogglePlaying={handleTogglePlaying}
             onToggleSound={handleToggleSound}
             onToggleWireframe={handleToggleWireframe}
+            onToggleAxes={handleToggleAxes}
             onToggleCallouts={handleToggleCallouts}
             onToggleAutoOrbit={handleToggleAutoOrbit}
             onToggleCameraMenu={() => toggleMenu('camera')}

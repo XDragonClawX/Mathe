@@ -34,7 +34,14 @@ const FUNCTIONS: Record<string, (v: number) => number> = {
   sin: Math.sin,
   cos: Math.cos,
   tan: Math.tan,
+  asin: (v) => (v >= -1 && v <= 1 ? Math.asin(v) : Number.NaN),
+  acos: (v) => (v >= -1 && v <= 1 ? Math.acos(v) : Number.NaN),
+  atan: Math.atan,
+  sinh: Math.sinh,
+  cosh: Math.cosh,
+  tanh: Math.tanh,
   abs: Math.abs,
+  sign: Math.sign,
 };
 
 /**
@@ -363,6 +370,20 @@ export function formatExponentialFormula(initial: number, rate: number): string 
   return `${a}*exp(${k}*x)`;
 }
 
+export function formatParabolaFormula(a: number, h: number, k: number): string {
+  const aN = Number(a.toFixed(2));
+  const hN = Number(h.toFixed(2));
+  const kN = Number(k.toFixed(2));
+  const inner =
+    Math.abs(hN) < 1e-4
+      ? 'x^2'
+      : hN > 0
+      ? `(x - ${hN})^2`
+      : `(x + ${Math.abs(hN)})^2`;
+  if (Math.abs(kN) < 1e-4) return `${aN}*${inner}`;
+  return `${aN}*${inner} ${kN >= 0 ? '+' : '-'} ${Math.abs(kN)}`;
+}
+
 export interface FormulaPreset {
   id: string;
   label: string;
@@ -381,4 +402,21 @@ export const EXPONENTIAL_FORMULA_PRESETS: FormulaPreset[] = [
   { id: 'exp-double', label: 'Verdopplung (0.5*2^x)', expr: '0.5*2^x' },
   { id: 'exp-fast', label: 'Steiles Wachstum (0.25*exp(0.55*x))', expr: '0.25*exp(0.55*x)' },
   { id: 'exp-decay', label: 'Exponentielle Sättigung (4*(1 - exp(-0.35*x)))', expr: '4*(1 - exp(-0.35*x))' },
+];
+
+export const PARABOLA_FORMULA_PRESETS: FormulaPreset[] = [
+  { id: 'par-std', label: 'Nach oben geöffnet', expr: '0.35*(x - 1)^2 - 1.5' },
+  { id: 'par-unit', label: 'Normalparabel', expr: 'x^2' },
+  { id: 'par-down', label: 'Wurfparabel (nach unten)', expr: '-0.3*(x - 0.5)^2 + 3' },
+  { id: 'par-wide', label: 'Flache Schale', expr: '0.12*(x + 1.5)^2 - 2' },
+];
+
+export const PLOTTER_FORMULA_PRESETS: FormulaPreset[] = [
+  { id: 'plt-cubic', label: 'Kubische Kurve', expr: '0.2*x^3 - 1.2*x + 0.5' },
+  { id: 'plt-damped', label: 'Gedämpfte Schwingung', expr: '2.6*sin(2*x)*exp(-0.22*abs(x))' },
+  { id: 'plt-beat', label: 'Überlagerte Welle', expr: '1.8*cos(x) + 0.9*sin(2.5*x)' },
+  { id: 'plt-bell', label: 'Glockenkurve (Gauß)', expr: '3.2*exp(-0.35*x^2)' },
+  { id: 'plt-witch', label: 'Versiera der Agnesi', expr: '3/(1 + 0.4*x^2) - 0.8' },
+  { id: 'plt-abs', label: 'Betragsfunktion', expr: 'abs(x) - 2' },
+  { id: 'plt-tan', label: 'Tangens', expr: '0.7*tan(0.6*x)' },
 ];

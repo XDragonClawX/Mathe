@@ -277,6 +277,30 @@ export function computeNatureChaosDrone(
         droneLevel: 0.12,
       };
 
+    case 'sieve': {
+      const step = Math.round(v.primeStep ?? 0);
+      return {
+        f0: root * 0.5,
+        f1: root * (step > 0 ? 0.667 + (step % 5) * 0.04 : 0.75),
+        f2: root * 1.0,
+        cutoff: 420 + (v.layout ?? 0) * 260,
+        chimeCut: 2900,
+        droneLevel: 0.12,
+      };
+    }
+
+    case 'primeCount': {
+      const n = Math.max(40, Math.min(180, Math.round(v.limit ?? 100)));
+      return {
+        f0: root * 0.5,
+        f1: root * 0.75,
+        f2: root * (1.0 + (n - 40) / 700),
+        cutoff: 390 + (v.curves ?? 2) * 140,
+        chimeCut: 3100,
+        droneLevel: 0.12,
+      };
+    }
+
     case 'rossler': {
       const c = v.c ?? 5.7;
       return {
@@ -759,6 +783,42 @@ export function stepNatureChaosTone(ctx: StepContext): StepResult | null {
         readout = `${num} ist prim · ${Math.round(freq)} Hz`;
       }
       return { nextMs: tempo(300), readout };
+    }
+
+    case 'sieve': {
+      const nMax = Math.max(36, Math.min(400, Math.round(v.limit ?? 100)));
+      const pStep = Math.round(v.primeStep ?? 0);
+      const activeP = pStep >= 2 && isPrime(pStep) ? pStep : [2, 3, 5, 7][i % 4];
+      const mult = activeP * (2 + (i % Math.max(2, Math.floor(nMax / activeP) - 1)));
+      const freq = midiToHz(
+        root,
+        LYDIAN_PENTATONIC[(mult + activeP) % LYDIAN_PENTATONIC.length]
+      );
+      triggerTone(freq, 0.85, 0.075, ((mult / nMax) - 0.5) * 0.9, 0.22);
+      return {
+        nextMs: tempo(280),
+        readout: `Sieb p=${activeP} · streicht ${mult}`,
+      };
+    }
+
+    case 'primeCount': {
+      const nMax = Math.max(40, Math.min(180, Math.round(v.limit ?? 100)));
+      const pVal = Math.round(v.probe ?? 0);
+      const cur = pVal >= 2 ? Math.min(nMax, pVal) : (i % (nMax - 1)) + 2;
+      const prim = isPrime(cur);
+      const freq = midiToHz(
+        root,
+        LYDIAN_PENTATONIC[prim ? (cur % LYDIAN_PENTATONIC.length) : 0]
+      );
+      if (prim) {
+        triggerTone(freq * 1.5, 1.8, 0.085, (cur / nMax - 0.5) * 0.9, 0.25);
+      } else {
+        triggerTone(freq * 0.75, 0.55, 0.045, (cur / nMax - 0.5) * 0.7, 0.15);
+      }
+      return {
+        nextMs: tempo(prim ? 340 : 190),
+        readout: prim ? `${cur} ist prim` : `${cur} zusammengesetzt`,
+      };
     }
 
     case 'rossler': {
