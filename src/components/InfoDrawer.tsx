@@ -1,7 +1,8 @@
+import { recordReview } from '../utils/reviews';
 import { GUIDED_TOURS, type GuidedTour } from '../patterns/tours';
 import { MODEL_CATALOG } from '../patterns/catalog';
-import { useLayoutEffect, useRef, useState } from 'react';
-import { ArrowRight, BookMarked, Check, ChevronDown, Compass, FlaskConical, Footprints, Orbit, X } from 'lucide-react';
+import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react';
+import { ArrowRight, BookMarked, Check, ChevronDown, Compass, FlaskConical, Orbit, X } from 'lucide-react';
 import Knowledge, { type KnowledgeTab } from './Knowledge';
 import { RELATED_PATTERNS } from '../patterns/related';
 import {
@@ -12,18 +13,16 @@ import {
 } from '../patterns/learningEntry';
 import { PATTERN_MAP, type PatternDef, type PatternId } from '../patterns/types';
 
-const tabs = [
-  ['intro', 'Einstieg'],
-  ['observe', 'Am Modell'],
-  ['math', 'Herleitung'],
-] as const;
+import { levels as tabs, loadPreference, preferenceKey, recommendedLevel, type Preference } from '../patterns/readingLevels';
+
+const CurveStudy = lazy(() => import('./CurveStudy'));
 
 interface InfoDrawerProps {
+  curve?: {initial:boolean; tangent:boolean; integral:boolean; onTangent:()=>void; onIntegral:()=>void};
   pattern: PatternDef;
   formula: string;
   values: Record<string, number>;
   onChangeValue?: (key: string, value: number) => void;
-  initialTab: KnowledgeTab;
   onExperiment?: () => void;
   labOpen: boolean;
   onStartTour: (tour: GuidedTour, index: number) => void;
@@ -40,9 +39,11 @@ interface InfoDrawerProps {
 }
 
 export function InfoDrawer({
-  pattern, formula, values, initialTab, onExperiment, onChangeValue, labOpen, onStartTour, onOpenMap, onOpenLearn, onWalk, experimentSolved, quizSolved, onMarkQuizSolved, note, onSaveNote, onClose, onSelectPattern,
+  curve, pattern, formula, values, onExperiment, onChangeValue, labOpen, onStartTour, onOpenMap, onOpenLearn, onWalk, experimentSolved, quizSolved, onMarkQuizSolved, note, onSaveNote, onClose, onSelectPattern,
 }: InfoDrawerProps) {
-  const [tab, setTab] = useState(initialTab);
+  const [preference, setPreference] = useState(loadPreference);
+  const [storageFailed, setStorageFailed] = useState(false);
+  const [studying, setStudying] = useState(curve?.initial ?? false);
   const [step, setStep] = useState(0);
   const [quizIdx, setQuizIdx] = useState(0);
   const [pickedOption, setPickedOption] = useState<number | null>(null);
@@ -54,6 +55,9 @@ export function InfoDrawer({
   const tracks = tracksForModel(pattern.id);
   const natureExamples = natureSpotlightsForModel(pattern.id);
   const modelQuestions = quizQuestionsForModel(pattern.id);
+  const suggested = recommendedLevel(!!experimentSolved, modelQuestions, quizSolved);
+  // Only choose an entry point when opening. A correct answer must not move the reader.
+  const [tab, setTab] = useState<KnowledgeTab>(() => preference === 'auto' ? suggested : preference);
   const activeQuestion = modelQuestions[quizIdx % Math.max(1, modelQuestions.length)];
   useLayoutEffect(() => {
     const origin = document.activeElement;
@@ -67,6 +71,15 @@ export function InfoDrawer({
     document.getElementById('read-' + next)?.focus({ preventScroll: true });
   };
 
+  const chooseStart = (next: Preference) => {
+    setPreference(next);
+    setTab(next === 'auto' ? suggested : next);
+    try {
+      window.localStorage.setItem(preferenceKey, next);
+      setStorageFailed(false);
+    } catch { setStorageFailed(true); }
+  };
+
   return (
     <aside aria-label="Erklärung zum Modell" className="exhibit-info reading"
       onKeyDown={event => {
@@ -77,6 +90,7 @@ export function InfoDrawer({
           <div><small>{pattern.shortLabel} · Erklärung</small><h2>{pattern.title}</h2></div>
           <button type="button" ref={closeRef} onClick={onClose} aria-label="Schließen"><X size={18}/></button>
         </div>
+        {studying ? <button className="learn-link" type="button" onClick={() => setStudying(false)}>Zurück zur Erklärung</button> :
         <div role="tablist" aria-label="Erklärungsebenen">
           {tabs.map(([id, name], i) => (
             <button type="button" role="tab" id={'read-' + id} key={id}
@@ -88,17 +102,28 @@ export function InfoDrawer({
                 if (typeof index === 'number') { e.preventDefault(); select(tabs[index][0]); }
               }}>{name}</button>
           ))}
-        </div>
+        </div>}
       </header>
-      <div key={tab} role="tabpanel" id="reading-panel" tabIndex={0} aria-labelledby={'read-' + tab}>
-        {onWalk && tab === 'intro' && (
-          <button type="button" className="walk-start" onClick={onWalk}>
-            <Footprints size={16} aria-hidden="true"/>
-            {pattern.id === 'fibonacci' ? 'Samen für Samen erklären' : 'Schritt für Schritt am Modell'}
-          </button>
-        )}
+      {studying && curve ? (
+        <div className="curve-scroll" aria-label="Kurvendiskussion" tabIndex={0}>
+          <Suspense fallback={<p role="status">Kurvendiskussion wird geladen …</p>}>
+            <CurveStudy {...curve} formula={formula} radius={values.rangeX ?? 6}/>
+          </Suspense>
+        </div>
+      ) : <div key={tab} role="tabpanel" id="reading-panel" tabIndex={0} aria-labelledby={'read-' + tab}>
+        {curve && <button className="learn-next" type="button" onClick={() => setStudying(true)}>
+          Kurvendiskussion <ArrowRight size={16}/>
+        </button>}
+        <label className="reading-start">
+          <span>Einstieg</span>
+          <select value={preference} onChange={e => chooseStart(e.target.value as Preference)}>
+            <option value="auto">Automatisch · {tabs.find(([id]) => id === suggested)?.[1]}</option>
+            {tabs.map(([id, name]) => <option key={id} value={id}>Immer {name}</option>)}
+          </select>
+        </label>
+        {storageFailed && <p role="status">Die Auswahl gilt nur für diese Ansicht.</p>}
         <Knowledge id={pattern.id} values={values} formula={formula} tab={tab} onTab={select}
-          starting={starting.current} onChangeValue={onChangeValue}
+          onWalk={onWalk} starting={starting.current} onChangeValue={onChangeValue}
           step={step} onStep={setStep} onExperiment={onExperiment} labOpen={labOpen}/>
 
         {tab === 'intro' && (featured || experimentSolved) && (
@@ -117,7 +142,7 @@ export function InfoDrawer({
               {experimentSolved && (
                 <span className="inline-flex items-center gap-1 text-[11.5px] text-[#f3c873]">
                   <Check size={13} aria-hidden="true" />
-                  Experiment gelöst
+                  Experiment abgeschlossen
                 </span>
               )}
               {onExperiment && !labOpen && (
@@ -180,9 +205,11 @@ export function InfoDrawer({
                   return (
                     <button
                       key={opt}
+                      disabled={answered}
                       type="button"
                       onClick={() => {
                         setPickedOption(idx);
+                        recordReview('quiz/'+activeQuestion.id, isRight);
                         if (isRight) onMarkQuizSolved(activeQuestion.id);
                       }}
                       className={`w-full flex items-start gap-2 rounded-lg border px-2.5 py-2 text-left text-[11.5px] leading-snug transition-colors cursor-pointer ${tone}`}
@@ -204,6 +231,10 @@ export function InfoDrawer({
                   </strong>
                   {activeQuestion.explanation}
                 </p>
+              )}
+              {pickedOption !== null && pickedOption !== activeQuestion.correctIndex && (
+                <button type="button" className="text-xs underline underline-offset-4"
+                  onClick={() => setPickedOption(null)}>Noch einmal versuchen</button>
               )}
               {modelQuestions.length > 1 && (
                 <button
@@ -306,7 +337,7 @@ export function InfoDrawer({
             </ul>
           </nav>
         )}
-      </div>
+      </div>}
 
     </aside>
   );

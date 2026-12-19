@@ -104,8 +104,8 @@ function tokenize(expr: string): Token[] | string {
       if (
         name !== 'x' &&
         name !== 't' &&
-        !(name in CONSTANTS) &&
-        !(name in FUNCTIONS)
+        !(Object.prototype.hasOwnProperty.call(CONSTANTS, name)) &&
+        !(Object.prototype.hasOwnProperty.call(FUNCTIONS, name))
       ) {
         return `Unbekanntes Symbol „${expr.slice(i, end)}“`;
       }
@@ -143,7 +143,7 @@ function tokenize(expr: string): Token[] | string {
       const prevIsValue =
         prev.type === 'num' ||
         prev.type === 'rparen' ||
-        (prev.type === 'ident' && !(prev.name in FUNCTIONS));
+        (prev.type === 'ident' && !(Object.prototype.hasOwnProperty.call(FUNCTIONS, prev.name)));
       const curStartsValue =
         cur.type === 'num' || cur.type === 'ident' || cur.type === 'lparen';
       if (prevIsValue && curStartsValue) {
@@ -168,7 +168,9 @@ const MAX_FORMULA_NESTING = 32;
  * verschachtelte Formeln würden sonst den Aufrufstapel sprengen oder jedes
  * Bild extrem verlangsamen.
  */
-export function parseMathFormula(raw: string): ParseFormulaOutcome {
+// Optional postfix trace for the curve lesson. Normal evaluations keep their fast closures.
+type Trace = (operand: string | number) => void;
+export function parseMathFormula(raw: string, emit?: Trace): ParseFormulaOutcome {
   if (typeof raw !== 'string') {
     return { ok: false, error: 'Bitte eine Formel eingeben' };
   }
@@ -190,13 +192,13 @@ export function parseMathFormula(raw: string): ParseFormulaOutcome {
     }
   }
   try {
-    return parseMathFormulaUnchecked(raw);
+    return parseMathFormulaUnchecked(raw, emit);
   } catch {
     return { ok: false, error: 'Formel ist zu komplex' };
   }
 }
 
-function parseMathFormulaUnchecked(raw: string): ParseFormulaOutcome {
+function parseMathFormulaUnchecked(raw: string, emit?: Trace): ParseFormulaOutcome {
   const cleaned = preprocessExpression(raw);
   if (!cleaned) {
     return { ok: false, error: 'Bitte eine Formel eingeben' };
@@ -226,6 +228,7 @@ function parseMathFormulaUnchecked(raw: string): ParseFormulaOutcome {
         consume();
         const rightOrErr = parseTerm();
         if (typeof rightOrErr === 'string') return rightOrErr;
+        emit?.(tok.op);
         const prev = node;
         const right = rightOrErr;
         node =
@@ -250,6 +253,7 @@ function parseMathFormulaUnchecked(raw: string): ParseFormulaOutcome {
         consume();
         const rightOrErr = parseUnary();
         if (typeof rightOrErr === 'string') return rightOrErr;
+        emit?.(tok.op);
         const prev = node;
         const right = rightOrErr;
         node =
@@ -273,6 +277,7 @@ function parseMathFormulaUnchecked(raw: string): ParseFormulaOutcome {
       const innerOrErr = parseUnary();
       if (typeof innerOrErr === 'string') return innerOrErr;
       if (tok.op === '+') return innerOrErr;
+      emit?.('neg');
       return (x: number) => -innerOrErr(x);
     }
     return parsePower();
@@ -287,6 +292,7 @@ function parseMathFormulaUnchecked(raw: string): ParseFormulaOutcome {
       // Right-associative unary power, e.g. e^-x or 2^x
       const expOrErr = parseUnary();
       if (typeof expOrErr === 'string') return expOrErr;
+      emit?.('^');
       return (x: number) => Math.pow(baseOrErr(x), expOrErr(x));
     }
     return baseOrErr;
@@ -300,18 +306,21 @@ function parseMathFormulaUnchecked(raw: string): ParseFormulaOutcome {
     if (tok.type === 'num') {
       consume();
       const v = tok.value;
+      emit?.(v);
       return () => v;
     }
     if (tok.type === 'ident') {
       consume();
       if (tok.name === 'x' || tok.name === 't') {
+        emit?.('x');
         return (x: number) => x;
       }
-      if (tok.name in CONSTANTS) {
+      if (Object.prototype.hasOwnProperty.call(CONSTANTS, tok.name)) {
         const c = CONSTANTS[tok.name];
+        emit?.(c);
         return () => c;
       }
-      if (tok.name in FUNCTIONS) {
+      if (Object.prototype.hasOwnProperty.call(FUNCTIONS, tok.name)) {
         const fn = FUNCTIONS[tok.name];
         const next = peek();
         if (!next || next.type !== 'lparen') {
@@ -325,6 +334,7 @@ function parseMathFormulaUnchecked(raw: string): ParseFormulaOutcome {
           return 'Schließende Klammer „)“ fehlt';
         }
         consume();
+        emit?.('fn');
         return (x: number) => fn(argOrErr(x));
       }
     }

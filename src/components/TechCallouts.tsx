@@ -6,6 +6,7 @@ import React, {
   useState,
 } from 'react';
 import { ChevronDown, ChevronUp, Crosshair, Pin, RotateCcw } from 'lucide-react';
+import { analysisHints } from '../patterns/callouts/analysisHints';
 import { PATTERN_CALLOUTS } from '../patterns/callouts';
 import { resolveCalloutText } from '../patterns/callouts/types';
 import type { PaletteConfig, PatternId } from '../patterns/types';
@@ -25,6 +26,8 @@ export interface TechCalloutsHandle {
 }
 
 interface TechCalloutsProps {
+  tangent?: boolean;
+  integral?: boolean;
   anchorValues: Record<string, number>;
   onAnchorsChange: (anchors: Array<[number, number, number]>) => void;
   values: Record<string, number>;
@@ -82,7 +85,7 @@ const fmtCoord = (n: number | undefined): string => {
 export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
   (
     {
-      anchorValues,
+      tangent = false, integral = false, anchorValues,
       onAnchorsChange,
       values,
       palette,
@@ -97,7 +100,9 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
     },
     ref
   ) => {
-    const specs = PATTERN_CALLOUTS[patternId];
+    const analysis = tangent || integral;
+    const specs = React.useMemo(() => analysis
+      ? analysisHints(tangent, integral, formula) : PATTERN_CALLOUTS[patternId], [analysis, tangent, integral, patternId, formula]);
     useEffect(() => {
       if (visible) onAnchorsChange(specs.map(spec => spec.anchor(anchorValues)));
     }, [visible, specs, anchorValues, onAnchorsChange]);
@@ -144,7 +149,7 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
       setExpandedId(null);
       setHoveredId(null);
       setPinnedIds({});
-    }, [patternId]);
+    }, [patternId, specs]);
 
     // Clear cached positions when callouts are hidden so re-showing snaps cleanly
     useEffect(() => {
@@ -586,6 +591,19 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
     if (!visible) return null;
 
     return (
+      <>
+      {analysis && (
+        <aside aria-label="Rechenhinweise" className="analysis-mobile md:hidden">
+          {specs.map(spec => (
+            <details key={spec.id} name="analysis-help">
+              <summary>{spec.label} · {spec.value(values)}</summary>
+              <p>{spec.detail(values)}</p>
+              <strong>{resolveCalloutText(spec.subFormula,values)}</strong>
+              <p>{resolveCalloutText(spec.note,values)}</p>
+            </details>
+          ))}
+        </aside>
+      )}
       <div
         className="pointer-events-none fixed inset-0 z-10 hidden md:block overflow-hidden"
         aria-label="Dynamische Callout-Boxen"
@@ -739,7 +757,7 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
                       />
                     </button>
                   )}
-                  <button
+                  {!analysis && <button
                     type="button"
                     data-callout-action="focus"
                     onClick={(e) => {
@@ -751,7 +769,7 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
                     className="p-0.5 rounded text-neutral-300 hover:text-white transition-colors cursor-pointer"
                   >
                     <Crosshair className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
+                  </button>}
                   <span
                     className="font-mono-math text-[11px] font-medium"
                     style={{ color: palette.accentHex }}
@@ -783,7 +801,7 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
               </div>
 
               {/* Primary Live Value */}
-              <div className="font-mono-math mt-1 text-[13.5px] leading-snug font-semibold text-white truncate">
+              <div className="font-mono-math mt-1 text-[13.5px] leading-snug font-semibold text-white break-words">
                 {spec.value(values)}
               </div>
 
@@ -808,7 +826,7 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
                       {resolveCalloutText(spec.note, values) ?? modelNote}
                     </p>
                   )}
-                  <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-white/10 text-[10.5px] font-mono-math text-neutral-400">
+                  <div hidden={analysis} className="flex items-center justify-between gap-2 pt-1.5 border-t border-white/10 text-[10.5px] font-mono-math text-neutral-400">
                     <span>XYZ</span>
                     <span
                       ref={(el) => {
@@ -836,6 +854,7 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
           );
         })}
       </div>
+      </>
     );
   }
 );

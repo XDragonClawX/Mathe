@@ -89,6 +89,7 @@ interface ValuesPanelProps {
   onChangeSpiralMode: (mode: SpiralMode) => void;
   stepActive: boolean;
   canWalk: boolean;
+  onCurve?: () => void;
   onStartStep: () => void;
 }
 
@@ -112,7 +113,7 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
   onChangeSpiralMode,
   stepActive,
   canWalk,
-  onStartStep,
+  onCurve, onStartStep,
   bookmarks,
   onSaveBookmark,
   onLoadBookmark,
@@ -361,6 +362,7 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
             </React.Suspense>
           </ErrorBoundary>
         )}
+        {onCurve && <button className="walk-start" type="button" onClick={onCurve}>Kurvendiskussion</button>}
         <div className="live-formula"><span>Formel</span><code>{formula}</code></div>
         {activePattern.id !== 'fibonacci' && canWalk && (
           <button type="button" className="walk-start" onClick={onStartStep}>

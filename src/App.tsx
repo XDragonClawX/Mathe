@@ -1,7 +1,6 @@
 import { worldFor } from './patterns/worlds';
 import type { WalkId } from './patterns/walkthroughs';
 import type { LibrarySection } from './components/librarySections';
-import { dragHints } from './patterns/discovery';
 import {
   CSSProperties,
   lazy,
@@ -22,7 +21,6 @@ import { AmbientSynth } from './audio/AmbientSynth';
 import { micModel } from './audio/micMapping';
 import { AppHeader, HeaderMenuId } from './components/AppHeader';
 import type { CommandAction } from './components/CommandPalette';
-import type { KnowledgeTab } from './components/Knowledge';
 import type { SeriesBook } from './patterns/series';
 import { MeasureOverlay } from './components/MeasureOverlay';
 import { MicControls } from './components/MicControls';
@@ -270,7 +268,6 @@ export default function App() {
   const [compactValues, setCompactValues] = useState(false);
   const [labOpen, setLabOpen] = useState(false);
   const seriesBook = useRef<SeriesBook>({});
-  const [readingTab, setReadingTab] = useState<KnowledgeTab>('intro');
   const [discoveries, setDiscoveries] = useState<ReadonlySet<PatternId>>(() =>
     loadDiscoveries()
   );
@@ -329,7 +326,6 @@ export default function App() {
     setExplored(initial);
     setDiscoveries(new Set());
     setQuizSolved(new Set());
-    setLearningNotes({});
   }, []);
   useEffect(() => {
     markExplored(patternId);
@@ -369,7 +365,9 @@ export default function App() {
   const [layerError, setLayerError] = useState('');
   // Keep manually pinned hints after hiding them, but load nothing before the first use.
   const [calloutState, setCalloutsVisible] = useState<boolean | undefined>(undefined);
-  const calloutsVisible = calloutState === true;
+  const [curveOpen, setCurveOpen] = useState(false);
+  const analysisActive = supports2DAnalysis(patternId) && (showTangent || showIntegral);
+  const calloutsVisible = calloutState ?? analysisActive;
   const [spiralGuideVisible, setSpiralGuideVisible] = useState<boolean>(false);
   const [wireframe, setWireframe] = useState<boolean>(DEFAULT_WIREFRAME);
   const [autoOrbit, setAutoOrbit] = useState<boolean>(true);
@@ -672,9 +670,9 @@ export default function App() {
   const [particlesVisible, handleToggleParticles] = useSceneLayer(controllerRef, 'particles', setLayerError);
   const [quantumWebEnabled, handleToggleQuantumWeb] = useSceneLayer(controllerRef, 'quantumStorm', setLayerError, true);
 
-  useEffect(() => {
-    controllerRef.current?.setGuidedHandle(labOpen ? dragHints[patternId]?.[0] ?? null : null);
-  }, [labOpen, patternId]);
+  const guideLab = useCallback((handle: string | null) => {
+    controllerRef.current?.setGuidedHandle(handle);
+  }, []);
 
   const updateAnchors = useCallback((points: Array<[number, number, number]>) => {
     controllerRef.current?.setCalloutAnchors(points);
@@ -834,7 +832,7 @@ export default function App() {
   }, [modelMenuOpen, openSection]);
 
   const toggleMenu = useCallback((id: MenuId) => {
-    if (id === 'info') setReadingTab('intro');
+    setCurveOpen(false);
     setOpenMenu((prev) => (prev === id ? null : id));
     setModelMenuOpen(false);
     setCompactValues(false);
@@ -1385,8 +1383,8 @@ export default function App() {
   }, []);
 
   const handleToggleCallouts = useCallback(() => {
-    setCalloutsVisible((prev) => !prev);
-  }, []);
+    setCalloutsVisible((prev) => !(prev ?? analysisActive));
+  }, [analysisActive]);
 
   const handleToggleSpiral = useCallback(() => {
     setSpiralGuideVisible((prev) => !prev);
@@ -1752,10 +1750,12 @@ export default function App() {
         </ErrorBoundary>
       )}
       {/* Dynamic 3D-Tracked Callout Boxes */}
-      {calloutState !== undefined && (
-        <OptionalPanel label="Hinweisansicht" onClose={() => setCalloutsVisible(undefined)}>
+      {calloutsVisible && (
+        <OptionalPanel label="Hinweisansicht" onClose={() => setCalloutsVisible(false)}>
           <TechCallouts
             ref={calloutsRef}
+            tangent={has2DAnalysis && showTangent}
+            integral={has2DAnalysis && showIntegral}
             anchorValues={activeValues}
             onAnchorsChange={updateAnchors}
             values={{
@@ -1963,6 +1963,8 @@ export default function App() {
                       setModelMenuOpen(false);
                       if (id !== patternId) handleSelectPattern(id);
                       if (openLab) {
+                        stopParamAnimation();
+                        if (micStatus !== 'off') stopMic();
                         setCompactValues(false);
                         setLabOpen(true);
                       }
@@ -2115,8 +2117,9 @@ export default function App() {
               <InfoDrawer
                 key={patternId}
                 pattern={activePattern}
+                curve={has2DAnalysis ? {initial:curveOpen, tangent:showTangent, integral:showIntegral,
+                  onTangent:handleToggleTangent, onIntegral:handleToggleIntegral} : undefined}
                 formula={formula}
-                initialTab={readingTab}
                 values={shownValues}
                 onChangeValue={micStatus === 'off' && !activeTour && !stepExplain ? handleUserChangeValue : undefined}
                 labOpen={labOpen}
@@ -2201,8 +2204,9 @@ export default function App() {
             <ErrorBoundary fallback={<p role="status" className="fixed top-20 left-4 z-20 text-white">Experiment konnte nicht geladen werden.</p>}>
               <Suspense fallback={null}>
                 <ExperimentPanel key={patternId} id={patternId} values={activeValues}
-                  book={seriesBook.current}
-                  onExplain={() => { setReadingTab('math'); setOpenMenu('info'); }}
+                  guide={guideLab} book={seriesBook.current}
+                  note={learningNotes[patternId] ?? ''} onNote={text=>saveNote(patternId,text)}
+                  onExplain={startWalk} onProgress={() => { setLabOpen(false); openLearn(); }}
                   formula={supportsCustomFormula(patternId) ? customFormulas[patternId as CustomFormulaId] : undefined}
                   seen={discoveries} onComplete={markDiscovered}
                   onApply={applyExperiment} onClose={closeLab}
@@ -2276,6 +2280,7 @@ export default function App() {
             stepActive={stepExplain !== null}
             canWalk={canExperiment}
             onStartStep={startWalk}
+            onCurve={has2DAnalysis ? () => { toggleMenu('info'); setCurveOpen(true); } : undefined}
           />
 
           <ViewBar

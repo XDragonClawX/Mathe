@@ -1,3 +1,5 @@
+import { calendarDay, readReviews, recordReview, reviewRound } from '../utils/reviews';
+import { EXPERIMENTS } from '../patterns/experiments';
 import { useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   ArrowLeft,
@@ -23,6 +25,8 @@ import {
   LEARNING_QUIZ,
   LEARNING_STEPS,
   LEARNING_TRACKS,
+  learningPlan,
+  quizQuestionsForModel,
   NATURE_SPOTLIGHTS,
   domainById,
   type LearningDomainId,
@@ -45,7 +49,7 @@ type LearnTab =
   | 'quiz'
   | 'glossary';
 
-type QuizFilter = 'all' | LearningFocusTopic | LearningDomainId;
+type QuizFilter = { model: PatternId } | 'all' | LearningFocusTopic | LearningDomainId;
 type QuizMode = 'round' | 'list';
 
 interface LearningEntryProps {
@@ -176,6 +180,7 @@ export default function LearningEntry({
   const filteredQuiz = useMemo(
     () =>
       LEARNING_QUIZ.filter((q) => {
+        if (typeof quizFilter === 'object') return q.patternId === quizFilter.model;
         if (quizFilter === 'all') return true;
         if (quizFilter === 'primes' || quizFilter === 'fibonacci') {
           return q.topic === quizFilter;
@@ -228,33 +233,38 @@ export default function LearningEntry({
   const currentDomainInfo =
     activeDomain === 'all' ? null : domainById(activeDomain);
 
-  // Recommend the next featured model where no experiment has been solved yet
-  const nextRecommended = useMemo(() => {
-    return (
-      FEATURED_MODELS.find(
-        (entry) => entry.level === 'Einstieg' && !explored.has(entry.id)
-      )?.id ??
-      FEATURED_MODELS.find((entry) => !explored.has(entry.id))?.id ??
-      FEATURED_MODELS.find((entry) => !discoveries.has(entry.id))?.id ??
-      currentPatternId
-    );
-  }, [explored, discoveries, currentPatternId]);
+  const order = useMemo(() => [...new Set([
+    currentPatternId, ...LEARNING_TRACKS.flatMap(track => track.stations),
+    ...FEATURED_MODELS.map(m => m.id), ...PATTERNS.map(m => m.id),
+  ])], [currentPatternId]);
+  const plan = useMemo(() => learningPlan(order, discoveries, quizSolved), [order, discoveries, quizSolved]);
+  const [history,setHistory] = useState(readReviews);
+  const today = calendarDay();
+  const round = useMemo(()=>reviewRound(plan.tasks,history,today),[plan,history,today]);
+  const totalExperimentsSolved = plan.experiments;
+  const totalQuizSolved = plan.checks;
+  type Task = NonNullable<typeof plan.next>;
+  const taskLabel = (task: Task | undefined) => task
+    ? (task.question ? 'Wissens-Check · ' : 'Experiment · ') + PATTERN_MAP[task.id].shortLabel
+    : 'Alle Aufgaben geschafft · Wiederholen';
 
-  const featuredSeenCount = useMemo(
-    () => FEATURED_MODELS.filter((m) => explored.has(m.id)).length,
-    [explored]
-  );
-  const totalExperimentsSolved = discoveries.size;
-  const totalQuizSolved = LEARNING_QUIZ.filter(q => quizSolved.has(q.id)).length;
-
-  const overallPercent = useMemo(() => {
-    const total = FEATURED_MODELS.length + LEARNING_QUIZ.length;
-    const done = featuredSeenCount + totalQuizSolved;
-    return total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
-  }, [featuredSeenCount, totalQuizSolved]);
+  function continueLearning(task: Task | undefined, first: PatternId) {
+    if (!task?.question) return onOpenModel(task?.id ?? first, true);
+    const questionId = task.question.id;
+    setQuizChoices(prev => {
+      const next = { ...prev };
+      delete next[questionId];
+      return next;
+    });
+    selectQuizFilter({ model: task.id });
+    setRoundIndex(quizQuestionsForModel(task.id).findIndex(q => q.id === questionId));
+    setQuizMode('round');
+    switchTab('quiz');
+  }
 
   const handleAnswerQuiz = (question: LearningQuizQuestion, optionIndex: number) => {
     setQuizChoices((prev) => ({ ...prev, [question.id]: optionIndex }));
+    setHistory(recordReview('quiz/'+question.id,optionIndex===question.correctIndex));
     if (optionIndex === question.correctIndex) {
       onMarkQuizSolved(question.id);
     }
@@ -268,6 +278,7 @@ export default function LearningEntry({
 
   const handleConfirmReset = () => {
     onResetProgress();
+    setHistory({});
     setQuizChoices({});
     setRoundIndex(0);
     setRoundDone(false);
@@ -312,7 +323,7 @@ export default function LearningEntry({
         <div className="learn-head-title">
           <h2 id="learn-entry-title">Lernkonzept</h2>
           <div className="learn-meta-line">
-            <span>{featuredSeenCount} / {FEATURED_MODELS.length} Kernmodelle</span>
+            <span>{explored.size} / {PATTERNS.length} besucht</span>
             <span aria-hidden="true">·</span>
             <span>{totalExperimentsSolved} Experimente</span>
             <span aria-hidden="true">·</span>
@@ -390,20 +401,16 @@ export default function LearningEntry({
                   <p className="learn-lead">
                     Hinter Pflanzenwachstum, Online-Verschlüsselung, Musikkompression
                     und Satellitenbahnen stecken oft überraschend klare Modelle. Folge
-                    einem geführten Lernpfad, löse kurze Experimente oder prüfe dein
+                    einem geführten Lernpfad, führe kurze Experimente durch oder prüfe dein
                     Wissen an echten Alltagsfragen.
                   </p>
                   <div className="learn-hero-actions">
                     <button
                       type="button"
                       className="learn-cta-primary"
-                      onClick={() => onOpenModel(nextRecommended)}
+                      onClick={() => continueLearning(plan.next, currentPatternId)}
                     >
-                      <span>
-                        {explored.size <= 1
-                          ? `Starten: ${PATTERN_MAP[nextRecommended].shortLabel}`
-                          : `Weiter mit ${PATTERN_MAP[nextRecommended].shortLabel}`}
-                      </span>
+                      <span>{taskLabel(plan.next)}</span>
                       <ArrowRight size={16} aria-hidden="true" />
                     </button>
                     <button
@@ -441,37 +448,63 @@ export default function LearningEntry({
               <section className="learn-progress-strip" aria-label="Dein Lernstand">
                 <div className="learn-stat">
                   <span className="learn-stat-value">
-                    {featuredSeenCount}
-                    <small> / {FEATURED_MODELS.length}</small>
+                    {explored.size}
+                    <small> / {PATTERNS.length}</small>
                   </span>
-                  <span className="learn-stat-label">Kernmodelle erkundet</span>
+                  <span className="learn-stat-label">Modelle besucht</span>
                 </div>
                 <div className="learn-stat">
                   <span className="learn-stat-value">
                     {totalExperimentsSolved}
                     <small> / {PATTERNS.length}</small>
                   </span>
-                  <span className="learn-stat-label">Experimente gelöst</span>
+                  <span className="learn-stat-label">Experimente abgeschlossen</span>
                 </div>
                 <div className="learn-stat">
                   <span className="learn-stat-value">
                     {totalQuizSolved}
                     <small> / {LEARNING_QUIZ.length}</small>
                   </span>
-                  <span className="learn-stat-label">Wissens-Checks gemeistert</span>
+                  <span className="learn-stat-label">Checks richtig beantwortet</span>
                 </div>
                 <div className="learn-stat learn-stat-bar">
                   <div className="learn-bar-head">
-                    <span>Gesamtstand</span>
-                    <span>{overallPercent}%</span>
+                    <span>{plan.done} / {plan.total} Aufgaben</span>
+                    <span>{plan.percent}%</span>
                   </div>
                   <div className="learn-bar-track" aria-hidden="true">
-                    <span style={{ width: `${overallPercent}%` }} />
+                    <span style={{ width: `${plan.percent}%` }} />
                   </div>
+                  <span className="learn-stat-label">Je ein Punkt pro Experiment und richtiger Antwort.</span>
                 </div>
               </section>
 
-              {/* Track Preview */}
+              <section className="learn-section review-round" aria-labelledby="round-title">
+                <div className="learn-section-head">
+                  <div>
+                    <h2 id="round-title">Deine Lernrunde</h2>
+                    <p aria-live="polite">{round.ready ? round.ready+' zum Wiederholen' : 'Keine Wiederholung offen'}
+                      {round.nextDue !== undefined && ' · Nächster Termin '+(round.nextDue===today+1 ? 'morgen' : 'in '+(round.nextDue-today)+' Tagen')}
+                    </p>
+                  </div>
+                </div>
+                <div className="review-grid">
+                  {round.cards.map(({task,key,priority}) =>
+                    <button type="button" key={key} onClick={()=>continueLearning(task,task.id)}>
+                      <small>{['Noch einmal versuchen','Heute wiederholen','Neu entdecken','Auffrischen'][priority]}</small>
+                      <strong>{taskLabel(task)} <ArrowRight size={15} aria-hidden="true"/></strong>
+                      <span>{task.question?.prompt ?? EXPERIMENTS[task.id].question}</span>
+                    </button>
+                  )}
+                </div>
+                {!round.cards.length && <p>Alles geschafft. Über die Lernpfade kannst du jederzeit weiterüben.</p>}
+                <details>
+                  <summary>Wie entsteht meine Runde?</summary>
+                  <p>Zuerst kommen offene Fehlversuche, dann fällige Wiederholungen und neue Aufgaben. Nach einer richtigen Antwort übst du nach 1, 3, 7, 14 und danach alle 30 Tage. Bei einem Fehler kannst du gleich noch einmal üben. Deine Punkte bleiben erhalten.</p>
+                  <p>Für früher gelöste Aufgaben ohne Datum startet der Rhythmus beim Auffrischen. Deine Termine bleiben in diesem Browser.</p>
+                </details>
+              </section>
+
               <section className="learn-section" aria-labelledby="ov-tracks-heading">
                 <div className="learn-section-head">
                   <div>
@@ -493,17 +526,7 @@ export default function LearningEntry({
 
                 <div className="learn-track-summary-grid">
                   {LEARNING_TRACKS.map((track) => {
-                    const seenInTrack = track.stations.filter((id) =>
-                      explored.has(id)
-                    ).length;
-                    const solvedInTrack = track.stations.filter((id) =>
-                      discoveries.has(id)
-                    ).length;
-                    const nextStation =
-                      track.stations.find((id) => !discoveries.has(id)) ??
-                      track.stations.find((id) => !explored.has(id)) ??
-                      track.stations[0];
-
+                    const path = learningPlan(track.stations, discoveries, quizSolved);
                     return (
                       <article key={track.id} className="learn-summary-card">
                         <div className="learn-track-meta">
@@ -515,16 +538,14 @@ export default function LearningEntry({
                         <p>{track.goal}</p>
                         <div className="learn-summary-foot">
                           <span className="learn-summary-progress">
-                            {seenInTrack}/{track.stations.length} erkundet
-                            <span aria-hidden="true"> · </span>
-                            {solvedInTrack}/{track.stations.length} Exp.
+                            {path.done}/{path.total} Aufgaben · {path.percent} %
                           </span>
                           <button
                             type="button"
                             className="learn-card-sub"
-                            onClick={() => onOpenModel(nextStation, false)}
+                            onClick={() => continueLearning(path.next, track.stations[0])}
                           >
-                            <span>Öffnen</span>
+                            <span>{path.next ? (path.done ? 'Weiter' : 'Starten') : 'Wiederholen'}</span>
                             <ChevronRight size={14} aria-hidden="true" />
                           </button>
                         </div>
@@ -603,7 +624,7 @@ export default function LearningEntry({
                   <h2>Geführte Lernpfade mit klarem Lernziel</h2>
                   <p>
                     Jeder Pfad bündelt vier aufeinander aufbauende Stationen. Öffne eine
-                    Station direkt im Raum oder starte ihr zugehöriges Experiment.
+                    Station direkt im Raum. Der Fortschritt zählt abgeschlossene Experimente und richtige Antworten.
                   </p>
                 </div>
               </div>
@@ -611,15 +632,8 @@ export default function LearningEntry({
               <div className="learn-tracks-full">
                 {LEARNING_TRACKS.map((track) => {
                   const tour = GUIDED_TOURS.find((item) => item.id === track.tourId);
-                  const seenCount = track.stations.filter((id) => explored.has(id)).length;
-                  const solvedCount = track.stations.filter((id) => discoveries.has(id)).length;
-                  const pct = Math.round(
-                    ((seenCount * 0.5 + solvedCount * 0.5) / track.stations.length) * 100
-                  );
-                  const nextOpen =
-                    track.stations.find((id) => !explored.has(id)) ??
-                    track.stations.find((id) => !discoveries.has(id)) ??
-                    track.stations[0];
+                  const path = learningPlan(track.stations, discoveries, quizSolved);
+                  const pct = path.percent;
 
                   return (
                     <article key={track.id} className="learn-track-block">
@@ -631,8 +645,7 @@ export default function LearningEntry({
                             <span>{track.audience}</span>
                             <span aria-hidden="true">·</span>
                             <span>
-                              {seenCount}/{track.stations.length} erkundet,{' '}
-                              {solvedCount}/{track.stations.length} Experimente gelöst
+                              {path.experiments}/{track.stations.length} Experimente · {path.checks}/{path.total - track.stations.length} Checks
                             </span>
                           </div>
                           <h3>{track.title}</h3>
@@ -653,15 +666,9 @@ export default function LearningEntry({
                           <button
                             type="button"
                             className="learn-cta-primary"
-                            onClick={() => onOpenModel(nextOpen, false)}
+                            onClick={() => continueLearning(path.next, track.stations[0])}
                           >
-                            <span>
-                              {seenCount === 0
-                                ? 'Pfad starten'
-                                : solvedCount === track.stations.length
-                                  ? 'Wiederholen'
-                                  : `Weiter: ${PATTERN_MAP[nextOpen].shortLabel}`}
-                            </span>
+                            <span>{taskLabel(path.next)}</span>
                             <ArrowRight size={15} aria-hidden="true" />
                           </button>
                           {tour && (
@@ -681,10 +688,11 @@ export default function LearningEntry({
                         {track.stations.map((id, i) => {
                           const isSeen = explored.has(id);
                           const isSolved = discoveries.has(id);
+                          const questions = quizQuestionsForModel(id);
                           const statusLabel = isSolved
-                            ? 'Experiment gelöst'
+                            ? 'Experiment abgeschlossen'
                             : isSeen
-                              ? 'Erkundet'
+                              ? 'Besucht'
                               : 'Offen';
                           return (
                             <li key={id} className="learn-station-row">
@@ -703,7 +711,7 @@ export default function LearningEntry({
                                   {(isSolved || isSeen) && (
                                     <Check size={12} aria-hidden="true" />
                                   )}
-                                  {statusLabel}
+                                  {statusLabel}{questions.length > 0 && ' · ' + questions.filter(q => quizSolved.has(q.id)).length + '/' + questions.length + ' Checks'}
                                 </span>
                               </div>
                               <div className="learn-station-actions">
@@ -1017,7 +1025,7 @@ export default function LearningEntry({
                                   <span aria-hidden="true">·</span>
                                   <span className={isSolved ? 'is-solved' : 'is-seen'}>
                                     <Check size={12} aria-hidden="true" />
-                                    {isSolved ? 'Experiment gelöst' : 'Erkundet'}
+                                    {isSolved ? 'Experiment abgeschlossen' : 'Besucht'}
                                   </span>
                                 </>
                               )}
@@ -1081,7 +1089,7 @@ export default function LearningEntry({
                     </h2>
                     <p>
                       Insgesamt {PATTERNS.length} interaktive Modelle – mit direktem
-                      Stand, wie viele Modelle je Welt du bereits erkundet hast.
+                      Stand, wie viele Modelle je Welt du bereits besucht hast.
                     </p>
                   </div>
                 </div>
@@ -1153,6 +1161,11 @@ export default function LearningEntry({
                   role="group"
                   aria-label="Quiz nach Thema filtern"
                 >
+                  {typeof quizFilter === 'object' && (
+                    <button className="learn-tab" type="button" aria-pressed="true" onClick={() => selectQuizFilter(quizFilter)}>
+                      {PATTERN_MAP[quizFilter.model].shortLabel}
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="learn-tab"
@@ -1222,7 +1235,7 @@ export default function LearningEntry({
                       <span
                         style={{
                           width: `${Math.round(
-                            ((roundDone ? filteredQuiz.length : safeRoundIndex + 1) /
+                            (roundAnsweredCount /
                               filteredQuiz.length) *
                               100
                           )}%`,
@@ -1243,7 +1256,7 @@ export default function LearningEntry({
                       <h3>
                         {roundCorrectCount === filteredQuiz.length
                           ? 'Alle Fragen dieser Runde richtig gelöst.'
-                          : `${roundCorrectCount} von ${filteredQuiz.length} Fragen auf Anhieb erkannt.`}
+                          : `${roundCorrectCount} von ${filteredQuiz.length} Fragen richtig beantwortet.`}
                       </h3>
                       <p>
                         {roundCorrectCount === filteredQuiz.length
@@ -1312,7 +1325,7 @@ export default function LearningEntry({
                               <span aria-hidden="true">·</span>
                               <span className="is-solved">
                                 <Check size={12} aria-hidden="true" />
-                                Gemeistert
+                                Richtig beantwortet
                               </span>
                             </>
                           )}
@@ -1341,6 +1354,7 @@ export default function LearningEntry({
                                 key={option}
                                 type="button"
                                 className={`learn-quiz-option ${stateClass}`}
+                                disabled={answered}
                                 aria-pressed={picked}
                                 onClick={() => handleAnswerQuiz(q, optIdx)}
                               >
@@ -1375,6 +1389,15 @@ export default function LearningEntry({
                               </strong>{' '}
                               {q.explanation}
                             </p>
+                            {!isCorrect && (
+                              <button type="button" className="learn-text-link" onClick={() => setQuizChoices(prev => {
+                                const next = { ...prev };
+                                delete next[q.id];
+                                return next;
+                              })}>
+                                <RotateCcw size={14} aria-hidden="true" /> Noch einmal versuchen
+                              </button>
+                            )}
                             <button
                               type="button"
                               className="learn-text-link"
@@ -1456,7 +1479,7 @@ export default function LearningEntry({
                               <span aria-hidden="true">·</span>
                               <span className="is-solved">
                                 <Check size={12} aria-hidden="true" />
-                                Gemeistert
+                                Richtig beantwortet
                               </span>
                             </>
                           )}
@@ -1485,6 +1508,7 @@ export default function LearningEntry({
                                 key={option}
                                 type="button"
                                 className={`learn-quiz-option ${stateClass}`}
+                                disabled={answered}
                                 aria-pressed={picked}
                                 onClick={() => handleAnswerQuiz(q, optIdx)}
                               >
@@ -1519,6 +1543,15 @@ export default function LearningEntry({
                               </strong>{' '}
                               {q.explanation}
                             </p>
+                            {!isCorrect && (
+                              <button type="button" className="learn-text-link" onClick={() => setQuizChoices(prev => {
+                                const next = { ...prev };
+                                delete next[q.id];
+                                return next;
+                              })}>
+                                <RotateCcw size={14} aria-hidden="true" /> Noch einmal versuchen
+                              </button>
+                            )}
                             <button
                               type="button"
                               className="learn-text-link"
@@ -1706,7 +1739,7 @@ export default function LearningEntry({
               </button>
             ) : (
               <div className="learn-reset-confirm" role="alert">
-                <span>Alles zurücksetzen?</span>
+                <span>Besuche, Experimente, Zusatzaufgaben, Wiederholungen und Checks löschen? Deine Notizen bleiben erhalten.</span>
                 <button
                   type="button"
                   className="learn-reset-yes"

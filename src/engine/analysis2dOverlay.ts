@@ -56,7 +56,7 @@ export function numericDerivative(fn: (x: number) => number, x: number): number 
 }
 
 /** Composite Simpson integration with discontinuity guard. */
-function simpsonIntegral(
+export function simpsonIntegral(
   fn: (x: number) => number,
   a: number,
   b: number,
@@ -69,8 +69,6 @@ function simpsonIntegral(
   const n = 120; // even
   const dx = (hi - lo) / n;
   let sum = 0;
-  let prevValid = false;
-  let validSegs = 0;
   for (let i = 0; i < n; i += 2) {
     const x0 = lo + i * dx;
     const x1 = x0 + dx;
@@ -86,15 +84,11 @@ function simpsonIntegral(
       Math.abs(y1) > yGuard ||
       Math.abs(y2) > yGuard
     ) {
-      prevValid = false;
-      continue;
+      return NaN;
     }
     sum += (y0 + 4 * y1 + y2) * (dx / 3);
-    validSegs++;
-    prevValid = true;
   }
-  void prevValid;
-  return validSegs === 0 ? Number.NaN : sum * sign;
+  return sum * sign;
 }
 
 function niceSliceStep(raw: number): number {
@@ -151,6 +145,7 @@ function makeSprite(initialText: string, colorHex: string) {
 
 export interface Analysis2DOverlay {
   group: THREE.Group;
+  hintAnchors: () => Array<[number,number,number]> | undefined;
   getState: () => Analysis2DState;
   setState: (next: Partial<Analysis2DState>) => void;
   sync: (input: AnalysisSyncInput) => AnalysisSyncOutput;
@@ -335,6 +330,7 @@ export function createAnalysis2DOverlay(initialPalette: PaletteConfig): Analysis
   let lastTangentAnchor: [number, number, number] = [1.5, 0, 0];
   let lastAnchorA: [number, number, number] = [0, 0, 0];
   let lastAnchorB: [number, number, number] = [3, 0, 0];
+  let lastDerivative = 0;
   let lastXVisualScale = 1;
   let lastXMin = -6;
   let lastXMax = 6;
@@ -394,7 +390,13 @@ export function createAnalysis2DOverlay(initialPalette: PaletteConfig): Analysis
       const y0Raw = safeEval(fn, x0);
       const y0 = Number.isFinite(y0Raw) ? y0Raw : 0;
       const slope = numericDerivative(fn, x0);
-      const safeSlope = Number.isFinite(slope) ? slope : 0;
+      // A central difference alone incorrectly reports a horizontal tangent at |x| = 0.
+      const h = Math.max(1e-4, Math.abs(x0)*1e-4);
+      const left = (y0Raw-safeEval(fn,x0-h))/h;
+      const right = (safeEval(fn,x0+h)-y0Raw)/h;
+      const regular = Number.isFinite(slope) && Math.abs(left-right) < .02*(1+Math.abs(left)+Math.abs(right));
+      const safeSlope = regular ? slope : 0;
+      tangentLine.visible = triLines.visible = regular;
 
       // Dashed derivative curve f'(x)
       let dv = 0;
@@ -473,14 +475,15 @@ export function createAnalysis2DOverlay(initialPalette: PaletteConfig): Analysis
         0.05
       );
       lblTan.setText(
-        `x₀=${formatCompactNumber(x0)} · f′=${formatCompactNumber(safeSlope)}`,
+        regular ? `x₀=${formatCompactNumber(x0)} · f′≈${formatCompactNumber(safeSlope)}` : 'Steigung unklar',
         '#ffe082'
       );
 
       lastTangentAnchor = [wx0, y0, 0];
       out.tangentX = x0;
       out.tangentY = y0;
-      out.tangentSlope = safeSlope;
+      out.tangentSlope = regular ? slope : undefined;
+      lastDerivative = safeSlope;
     }
 
     // --- 2. Integral area ∫[a, b] f(x) dx with animated stepwise fill ---
@@ -739,7 +742,7 @@ export function createAnalysis2DOverlay(initialPalette: PaletteConfig): Analysis
 
       lblInt.sprite.scale.set(lblScale * 2.5, lblScale * 0.85, 1);
       lblInt.sprite.position.set(midX, lblY, 0.05);
-      lblInt.setText(`∫ = ${formatCompactNumber(valDisplay)}`, palette.core);
+      lblInt.setText(Number.isFinite(valDisplay) ? `∫ ≈ ${formatCompactNumber(valDisplay)}` : 'Intervall prüfen', palette.core);
 
       lblA.sprite.scale.set(lblScale * 1.4, lblScale * 0.65, 1);
       lblA.sprite.position.set(wA, -markerR * 2.9, 0.04);
@@ -761,6 +764,14 @@ export function createAnalysis2DOverlay(initialPalette: PaletteConfig): Analysis
 
   return {
     group,
+    // Same order as analysisHints. World x can differ from mathematical x on growth charts.
+    hintAnchors(): Array<[number,number,number]> | undefined {
+      if (!state.showTangent && !state.showIntegral) return;
+      const points: Array<[number,number,number]> = [];
+      if (state.showTangent) points.push(lastTangentAnchor, [lastTangentAnchor[0],lastDerivative,0]);
+      if (state.showIntegral) points.push([(lastAnchorA[0]+lastAnchorB[0])/2,0,0]);
+      return points;
+    },
     getState: () => ({ ...state }),
     setState: (next) => {
       Object.assign(state, next);

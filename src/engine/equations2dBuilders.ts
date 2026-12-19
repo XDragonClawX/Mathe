@@ -567,7 +567,7 @@ function buildGrowth2D(
       distance: desiredDistance,
     }),
     getEquation2DStats: () => lastStats,
-    getCalloutAnchors: () => [anchorFront, anchorMid, anchorIntercept],
+    getCalloutAnchors: () => analysis.hintAnchors() ?? [anchorFront, anchorMid, anchorIntercept],
     getDragHandles: () => [
       ...analysis.getDragHandles(),
       {
@@ -1023,7 +1023,7 @@ export function buildParabola2D(
     },
     getDesiredCameraView: () => ({ target: [0, 0, 0], distance: 12.8 }),
     getEquation2DStats: () => lastStats,
-    getCalloutAnchors: () => [vertexAnchor, armAnchor],
+    getCalloutAnchors: () => analysis.hintAnchors() ?? [vertexAnchor, armAnchor],
     getDragHandles: () => [
       ...analysis.getDragHandles(),
       {
@@ -1275,7 +1275,7 @@ export function buildPlotter2D(
       distance: lastStats.zoomDistance,
     }),
     getEquation2DStats: () => lastStats,
-    getCalloutAnchors: () => [
+    getCalloutAnchors: () => analysis.hintAnchors() ?? [
       [
         lastStats.tangentX ?? lastStats.worldX,
         lastStats.tangentY ?? lastStats.worldY,

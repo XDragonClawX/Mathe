@@ -1,0 +1,15 @@
+.curve-scroll {min-height:0;overflow:auto;overscroll-behavior:contain;padding:16px;scrollbar-width:thin;overflow-wrap:anywhere}
+.curve-study svg {display:block;width:100%;margin:10px 0;background:#080d16;border:1px solid var(--edge);border-radius:12px}
+.curve-study .lesson-formula {margin:8px 0 12px}
+.curve-study label {display:block;font:500 13px var(--font-mono);color:#e1e8f0}
+.curve-study input {display:block;accent-color:var(--accent);width:100%;height:30px}
+.curve-switch,.curve-study output,.curve-points {display:flex;gap:6px;flex-wrap:wrap}
+.curve-study output {font:12px var(--font-mono);justify-content:space-between;margin-bottom:12px}
+.curve-study button {padding:8px 10px;min-height:38px;background:#ffffff09;color:#e3eaf3;border:1px solid var(--edge);border-radius:9px;font-size:13px}
+.curve-study button:hover,.curve-study button[aria-pressed=true] {border-color:currentColor;background:#ffffff12}
+.curve-switch button {flex:1;font:600 15px var(--font-mono)}
+.curve-study details {border-top:1px solid var(--edge);margin-top:12px}
+.curve-study summary {padding:13px 0;color:var(--accent);font-weight:550;font-size:14px}
+.curve-study p,.curve-points {font-size:13px;line-height:1.5;margin:6px 0 10px}
+.curve-study .curve-warning {border-left:2px solid #ffc96e;padding-left:9px;color:#ffdea6}
+.curve-study .curve-points:empty::after {content:'Im Inneren des Intervalls kein Wechsel gefunden.';color:var(--muted)}

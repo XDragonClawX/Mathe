@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { ArrowRight, ArrowLeft, ChevronDown, FlaskConical, List, RotateCcw } from 'lucide-react';
+import { Footprints, ArrowRight, ArrowLeft, ChevronDown, FlaskConical, List, RotateCcw } from 'lucide-react';
 import { LESSONS } from '../patterns/lessons';
 import { EXPERIMENTS } from '../patterns/experiments';
 import { MODEL_CATALOG } from '../patterns/catalog';
@@ -7,7 +7,9 @@ import { PATTERN_MAP, type PatternId } from '../patterns/types';
 import { numberText, observation } from '../patterns/discovery';
 import type { PatternDerivation } from '../patterns/derivations';
 
-export type KnowledgeTab = 'intro' | 'observe' | 'math';
+import { examples, type Level } from '../patterns/readingLevels';
+
+export type KnowledgeTab = Level;
 export interface KnowledgeProps {
   id: PatternId;
   step: number;
@@ -18,6 +20,7 @@ export interface KnowledgeProps {
   formula: string;
   tab: KnowledgeTab;
   onTab: (tab: KnowledgeTab) => void;
+  onWalk?: () => void;
   onExperiment?: () => void;
   labOpen: boolean;
 }
@@ -39,11 +42,17 @@ function Proof({ id, step, onStep }: Pick<KnowledgeProps, 'id' | 'step' | 'onSte
     ? <button className="learn-link" onClick={() => setFailed(false)}>Herleitung erneut laden</button>
     : 'Herleitung wird geladen …'}</div>;
   const { steps, keyEquation, principle, symbols } = detail;
+  const example = examples[id];
+  const symbol = symbols[step % symbols.length];
   const last = step === steps.length - 1;
   return (
     <section className="proof">
       <h3>{principle}</h3>
       <div className="lesson-formula">{keyEquation}</div>
+      <details className="symbol-key" key={step}>
+        <summary>Was bedeutet {symbol.sym}? <ChevronDown size={16}/></summary>
+        <p>{symbol.meaning}</p>
+      </details>
       <div className="proof-head">
         <h4>Schrittweise Herleitung</h4>
         <button type="button" aria-pressed={all} onClick={() => setAll(!all)}>
@@ -66,6 +75,14 @@ function Proof({ id, step, onStep }: Pick<KnowledgeProps, 'id' | 'step' | 'onSte
             </button>
           </div>
         </div>}
+      {example && <section className="depth-task">
+        <small>Zum Weiterdenken</small>
+        <p>{example.problem}</p>
+        <details className="symbol-key">
+          <summary>Lösung vergleichen <ChevronDown size={16}/></summary>
+          <p>{example.solution}</p>
+        </details>
+      </section>}
       <details className="symbol-key">
         <summary>Größen und Symbole <ChevronDown size={16}/></summary>
         <dl>{symbols.map(({sym, meaning}, i) => <div key={i}><dt>{sym}</dt><dd>{meaning}</dd></div>)}</dl>
@@ -74,7 +91,7 @@ function Proof({ id, step, onStep }: Pick<KnowledgeProps, 'id' | 'step' | 'onSte
   );
 }
 
-export default function Knowledge({ id, tab, values, starting, onChangeValue, formula, labOpen, onExperiment, onTab, step, onStep }: KnowledgeProps) {
+export default function Knowledge({ id, tab, values, starting, onChangeValue, formula, labOpen, onWalk, onExperiment, onTab, step, onStep }: KnowledgeProps) {
   const [answer, cue] = LESSONS[id];
   const pattern = PATTERN_MAP[id];
   const trial = EXPERIMENTS[id];
@@ -83,13 +100,44 @@ export default function Knowledge({ id, tab, values, starting, onChangeValue, fo
   const custom = id === 'linear2d' || id === 'exponential2d' || id === 'parabola2d' || id === 'plotter2d';
   const value = values[param.key];
   const shown = numberText(value) + (param.unit ?? '');
+  const example = examples[id];
+  const unit = param.unit ?? '';
+  const walk = onWalk && (
+    <button type="button" className="walk-start" onClick={onWalk}>
+      <Footprints size={16} aria-hidden="true"/>
+      {id === 'fibonacci' ? 'Samen für Samen erklären' : 'Schritt für Schritt am Modell'}
+    </button>
+  );
   if (tab === 'intro') return (
     <section className="lesson-intro">
       <h3>{MODEL_CATALOG[id].question}</h3>
-      <p>{answer}</p>
+      <p>{example?.explore ?? cue}</p>
+      {onChangeValue && !custom && !labOpen && (
+        <div className="depth-task">
+          <small>Vergleiche · {param.label}</small>
+          <p>{trial.question}</p>
+          <div className="depth-compare">
+            {[param.defaultValue, trial.target].map((n, i) => (
+              <button type="button" key={i} aria-pressed={Math.abs(value - n) < 1e-6}
+                onClick={() => onChangeValue(param.key, n)}>
+                {i ? 'B' : 'A'} · {numberText(n)}{unit}
+              </button>
+            ))}
+            <button type="button" title="Eigener Wert" aria-label="Eigenen Wert wiederherstellen"
+              disabled={value === starting[param.key]} onClick={() => onChangeValue(param.key, starting[param.key])}>
+              <RotateCcw size={16}/>
+            </button>
+          </div>
+        </div>
+      )}
+      {walk}
+      <details className="symbol-key">
+        <summary>Was steckt dahinter? <ChevronDown size={16}/></summary>
+        <p>{answer}</p>
+      </details>
       <div className="lesson-examples"><small>Beispiele</small><p>{pattern.natureExamples}</p></div>
       <button className="learn-next" type="button" onClick={() => onTab('observe')}>
-        Am Modell erkunden <ArrowRight size={16}/>
+        Den Zusammenhang verstehen <ArrowRight size={16}/>
       </button>
     </section>
   );
@@ -105,8 +153,11 @@ export default function Knowledge({ id, tab, values, starting, onChangeValue, fo
   );
   return (
     <section className="lesson-observe">
-      <small>Worauf du achten kannst</small>
-      <p>{cue}</p>
+      <h3>{MODEL_CATALOG[id].question}</h3>
+      <p>{answer}</p>
+      {example && <p>{example.explain}</p>}
+      <div className="lesson-formula">{formula}</div>
+      {custom && <p className="learn-hint">Die Erklärung bezieht sich auf die Grundform. Ein eigener Ausdruck kann davon abweichen.</p>}
       <div className="lesson-reading">
         <small>{custom ? 'Regler der Grundform' : 'Aktueller Reglerwert'}</small>
         <div>{param.label}<output>{shown}</output></div>
@@ -122,12 +173,18 @@ export default function Knowledge({ id, tab, values, starting, onChangeValue, fo
         </div>}
         {reading && !custom && <p>{reading}</p>}
       </div>
-      <h3>{trial.question}</h3>
+      <small>Prüfe deine Vermutung</small>
+      <p>{trial.question}</p>
+      <details className="symbol-key">
+        <summary>Begründung einblenden <ChevronDown size={16}/></summary>
+        <p>{trial.answer} · {trial.why}</p>
+      </details>
+      {walk}
       {onExperiment && <button className="learn-next" type="button" onClick={onExperiment}>
         <FlaskConical size={17}/>{labOpen ? 'Zum laufenden Experiment' : 'Experiment starten'}<ArrowRight size={16}/>
       </button>}
       {reading && onExperiment && <p className="learn-hint">Im Experiment kannst du die berechneten Werte sammeln und als CSV speichern.</p>}
-      <button type="button" className="learn-link" onClick={() => onTab('math')}>Zur Herleitung <ArrowRight size={15}/></button>
+      <button type="button" className="learn-link" onClick={() => onTab('math')}>Mit der Herleitung vertiefen <ArrowRight size={15}/></button>
     </section>
   );
 }

@@ -108,3 +108,27 @@
   .reading header small {display:none}
   .reading [role=tablist] {margin-top:4px}
 }
+
+.reading-start,.depth-compare {display:flex;align-items:center;gap:8px}
+.reading-start {justify-content:space-between;font-size:13px;color:var(--muted)}
+.reading-start select {min-width:0;max-width:78%;font-size:13px;padding:7px 9px;border-radius:9px;
+  color:#e4e9ef;background:#12161e;border:1px solid var(--edge);cursor:pointer}
+.depth-task {margin:16px 0;padding:13px 14px;border:1px solid var(--edge);border-radius:12px;background:#ffffff06}
+.depth-task p {margin:6px 0 10px}
+.depth-compare button {display:grid;place-items:center;min-height:42px;min-width:40px;
+  padding:6px;border-radius:9px;background:#ffffff0b;font:500 13px var(--font-mono)}
+.depth-compare button[aria-pressed] {flex:1}
+.depth-compare button[aria-pressed=true] {color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.reading .lesson-observe .walk-start {margin-top:12px}
+.reading .lesson-intro .walk-start {margin-top:14px}
+.reading [role=tab] {min-width:0}
+@media (max-width:360px) {
+  .reading [role=tablist] button {font-size:11px;padding-inline:0}
+  .reading-start select {font-size:12px}
+}
+
+.analysis-mobile {position:fixed;z-index:24;left:10px;right:10px;bottom:calc(var(--dock-h,64px) + var(--floor,10px) + 10px);
+  max-height:34dvh;overflow:auto;background:#0d121bee;border:1px solid var(--edge);border-radius:14px;font-size:13px;color:#eef3fa}
+.analysis-mobile summary {padding:9px 13px;color:var(--accent);cursor:pointer}
+.analysis-mobile p,.analysis-mobile strong {display:block;padding:0 13px 10px;line-height:1.45}
+[data-controls=compact] .analysis-mobile {display:none}

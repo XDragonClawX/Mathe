@@ -36,7 +36,7 @@ export interface LearningTrack {
   goal: string;
   description: string;
   stations: PatternId[];
-  tourId: string;
+  tourId?: string;
 }
 
 export type LearningFocusTopic = 'primes' | 'fibonacci';
@@ -507,7 +507,6 @@ export const LEARNING_TRACKS: LearningTrack[] = [
     description:
       'Nutze den interaktiven Primfaktor- und Zwillingsfilter zusammen mit der Klang-Erkennung, um die Bausteine unserer Verschlüsselung sichtbar und hörbar zu machen.',
     stations: ['sieve', 'primeCount', 'ulam', 'montecarlo'],
-    tourId: 'chaos-topology',
   },
   {
     id: 'school',
@@ -529,7 +528,7 @@ export const LEARNING_TRACKS: LearningTrack[] = [
     description:
       'Verfolge, wie dieselben Ideen vom Schmetterlingseffekt über Satellitenbahnen bis zu Quantenbits und Proteinen tragen.',
     stations: ['lorenz', 'hohmann', 'bloch', 'protein'],
-    tourId: 'cosmos-relativity',
+    tourId: 'chaos-topology',
   },
 ];
 
@@ -1124,4 +1123,20 @@ export function natureSpotlightsForModel(id: PatternId): NatureSpotlight[] {
 
 export function quizQuestionsForModel(id: PatternId): LearningQuizQuestion[] {
   return LEARNING_QUIZ.filter((q) => q.patternId === id);
+}
+
+// Visits are useful for orientation. Only activities count towards completion.
+export function learningPlan(stations: readonly PatternId[], discoveries: ReadonlySet<PatternId>,
+  quizSolved: ReadonlySet<string>) {
+  const tasks = stations.flatMap(id => [
+    { id, question: undefined, done: discoveries.has(id) },
+    ...quizQuestionsForModel(id).map(question => ({ id, question, done: quizSolved.has(question.id) })),
+  ]);
+  const done = tasks.filter(task => task.done).length;
+  const experiments = stations.filter(id => discoveries.has(id)).length;
+  return {
+    tasks, next: tasks.find(task => !task.done),
+    done, total: tasks.length, experiments, checks: done - experiments,
+    percent: tasks.length ? Math.round(100 * done / tasks.length) : 0,
+  };
 }

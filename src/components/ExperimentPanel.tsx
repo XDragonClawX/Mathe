@@ -1,18 +1,27 @@
+import { recordReview } from '../utils/reviews';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { ArrowRight, Check, FlaskConical, Grip, RotateCcw, X } from 'lucide-react';
 import { PATTERN_MAP, PATTERNS, type PatternId } from '../patterns/types';
 import { EXPERIMENTS } from '../patterns/experiments';
-import { dragHints, numberText, observation } from '../patterns/discovery';
+import { Gauge, useGuide, type Guide } from './LabCoach';
+import { directionHint, handleFor } from '../patterns/labCoach';
+import { LESSONS } from '../patterns/lessons';
+import { numberText, observation } from '../patterns/discovery';
 import { nextDiscovery } from '../patterns/related';
 import './experiment.css';
+import { Compare, Challenges, type Snapshot } from './Research';
 import { Series } from './Series';
 import type { SeriesBook } from '../patterns/series';
 import { formatExponentialFormula, formatLinearFormula, formatParabolaFormula } from '../utils/formulaParser';
 
 type Values = Record<string, number>;
 interface Props {
+  guide: Guide;
+  note: string;
+  onNote: (text:string) => void;
   book: SeriesBook;
   onExplain: () => void;
+  onProgress: () => void;
   id: PatternId;
   values: Values;
   formula?: string;
@@ -23,12 +32,15 @@ interface Props {
   onClose: () => void;
 }
 
-export default function ExperimentPanel({ id, values, formula, seen, onApply, onComplete, onNext, onClose, book, onExplain }: Props) {
+export default function ExperimentPanel({ guide, note, onNote, id, values, formula, seen, onApply, onComplete, onNext, onClose, book, onExplain, onProgress }: Props) {
   const { key, question, target, answer, distractor, why } = EXPERIMENTS[id];
   const param = PATTERN_MAP[id].params.find(p => p.key === key)!;
   const { min, max, step, defaultValue: start } = param;
   const original = useRef({ values: { ...values }, formula });
+  const [mode,setMode] = useState<'Vermuten' | 'Vergleichen' | 'Aufgaben'>('Vermuten');
+  const [slots,setSlots] = useState<Snapshot[]>([]);
   const [guess, setGuess] = useState<string>();
+  const [retry, setRetry] = useState(false);
   const [solved, setSolved] = useState(false);
   const [first] = useState(() => Math.random() < 0.5);
   const slider = useRef<HTMLInputElement>(null);
@@ -40,10 +52,12 @@ export default function ExperimentPanel({ id, values, formula, seen, onApply, on
   const standard = id === 'linear2d' ? formula === formatLinearFormula(values.slope, values.intercept)
     : id === 'exponential2d' ? formula === formatExponentialFormula(values.initial, values.rate)
     : id === 'parabola2d' ? formula === formatParabolaFormula(values.a, values.h, values.k) : true;
-  const reached = standard && Math.abs(value - target) < 1e-6;
+  const reached = standard && (id !== 'plotter2d' || formula === 'sin(x)') && Math.abs(value - target) < 1e-6;
   const next = nextDiscovery(id, seen);
   const result = standard ? observation(id, values) : undefined;
-  const drag = dragHints[id];
+  const guiding = mode === 'Vermuten' && guess && !solved;
+  useGuide(guide,id,guiding ? key : '');
+  const drag = guiding && handleFor(id,key);
   const changed = original.current.formula !== formula ||
     Object.entries(original.current.values).some(([k, v]) => v !== values[k]);
 
@@ -73,23 +87,29 @@ export default function ExperimentPanel({ id, values, formula, seen, onApply, on
 
   useEffect(() => {
     if (body.current) body.current.scrollTop = 0;
-    (guess ? slider.current : heading.current)?.focus({ preventScroll: true });
-  }, [guess]);
-  useEffect(() => {
-    if (guess && reached && !solved) {
-      setSolved(true);
-      onComplete(id);
+    if (mode === 'Vermuten') (guess ? slider.current : heading.current)?.focus({ preventScroll: true });
+  }, [guess, mode]);
+  function observe(choice: string) {
+    if (!reached || solved) return;
+    recordReview('lab/'+id, choice === answer);
+    if (choice !== answer) {
+      setRetry(true);
+      return;
     }
-  }, [id, guess, reached, solved, onComplete]);
+    setSolved(true);
+    onComplete(id);
+  }
 
   function predict(choice: string) {
     setGuess(choice);
-    onApply({ [key]: start });
+    onApply({ [key]: start }, id === 'plotter2d' ? 'sin(x)' : undefined);
   }
 
   function reset() {
     onApply(original.current.values, original.current.formula);
+    setMode('Vermuten');
     setGuess(undefined);
+    setRetry(false);
     setSolved(false);
   }
 
@@ -97,12 +117,25 @@ export default function ExperimentPanel({ id, values, formula, seen, onApply, on
     <aside ref={panel} className="lab" aria-labelledby="lab-heading">
       <header>
         <FlaskConical size={18} aria-hidden="true" />
-        <h2 id="lab-heading" ref={heading} tabIndex={-1}>Experiment</h2>
-        <span title="Gelöste Experimente">{seen.size} / {PATTERNS.length}</span>
+        <h2 id="lab-heading" ref={heading} tabIndex={-1}>Forschungslabor</h2>
+        <span title="Abgeschlossene Experimente">{seen.size} / {PATTERNS.length}</span>
         <button type="button" onClick={onClose} aria-label="Experiment schließen" title="Mit aktuellen Werten weiter"><X size={18}/></button>
       </header>
+      <div className="research-tabs" role="group" aria-label="Versuchsart">
+        {(['Vermuten','Vergleichen','Aufgaben'] as const).map(item=>
+          <button type="button" key={item} aria-pressed={mode===item} onClick={()=>{
+            if (item===mode) return;
+            setGuess(undefined);
+            setRetry(false);
+            setSolved(false);
+            setMode(item);
+          }}>{item}</button>
+        )}
+      </div>
       <div className="lab-body" ref={body}>
-        {!guess ? (
+        {mode==='Vergleichen' ? <Compare {...{guide,id,values,formula,standard,onApply,book,slots,setSlots,note,onNote}}/> :
+         mode==='Aufgaben' ? <Challenges {...{guide,id,values,formula,standard,onApply,onExplain}}/> :
+         !guess ? (
           <>
             <small>Was vermutest du?</small>
             <h3>{question}</h3>
@@ -111,7 +144,7 @@ export default function ExperimentPanel({ id, values, formula, seen, onApply, on
                 <button key={choice} type="button" onClick={() => predict(choice)}>{choice}<ArrowRight size={16}/></button>
               )}
             </div>
-            <p>Wähle einen Tipp und teste ihn am Modell.{formula ? ' Für den Versuch gilt die Reglerformel.' : ''}</p>
+            <p>Wähle einen Tipp und teste ihn am Modell.{id === 'plotter2d' ? ' Wir verwenden dafür sin(x).' : formula ? ' Für den Versuch gilt die Reglerformel.' : ''}</p>
           </>
         ) : (
           <>
@@ -125,11 +158,12 @@ export default function ExperimentPanel({ id, values, formula, seen, onApply, on
                 onKeyDown={e => { if (e.key === 'Escape') onClose(); }}
                 min={min} max={max} step={step} value={value}
                 aria-valuetext={show(value)} onChange={event => onApply({ [key]: event.currentTarget.valueAsNumber })} />
+              <Gauge param={param} value={value} marks={[{name:'Start',value:start},{name:'Ziel',value:target}]}/>
               <div className="lab-presets">
                 <button type="button" aria-pressed={Math.abs(start - value) < 1e-6}
-                  onClick={() => onApply({ [key]: start })}>Start · {show(start)}</button>
+                  onClick={() => onApply({ [key]: start }, id === 'plotter2d' ? 'sin(x)' : undefined)}>Start · {show(start)}</button>
                 <button type="button" aria-pressed={reached}
-                  onClick={() => onApply({ [key]: target })}>Ziel · {show(target)}</button>
+                  onClick={() => onApply({ [key]: target }, id === 'plotter2d' ? 'sin(x)' : undefined)}>Ziel · {show(target)}</button>
               </div>
               {result && <p className="lab-reading">{result}</p>}
               {!standard && <p>Wähle „Start“ für die Grundform des Experiments.</p>}
@@ -140,11 +174,25 @@ export default function ExperimentPanel({ id, values, formula, seen, onApply, on
                   <strong><Check size={16}/>{guess === answer ? 'Richtig vermutet' : 'Entdeckt'} · {answer}</strong>
                   <p>{why}</p>
                 </div>
-              ) : <p>{value < target ? 'Schiebe nach rechts' : 'Schiebe nach links'} bis {show(target)} oder wähle „Ziel“.</p>}
+              ) : reached ? (
+                <>
+                  <small>Was beobachtest du am Ziel?</small>
+                  <div className="lab-choices">
+                    {(first ? [distractor, answer] : [answer, distractor]).map(choice =>
+                      <button type="button" key={choice} onClick={() => observe(choice)}>{choice}</button>
+                    )}
+                  </div>
+                  {retry && <div className="lab-coach">
+                    <strong>Schau noch einmal hin</strong><p>{LESSONS[id][1]}</p>
+                    <details><summary>Zusammenhang erklären</summary><p>{why}</p></details>
+                  </div>}
+                </>
+              ) : <p>{standard && (id!=='plotter2d'||formula==='sin(x)') ? directionHint(value,target,param) : 'Wähle die Grundform über „Start“.'}</p>}
             </div>
-            {drag && <p className="lab-drag"><Grip size={16}/>{drag[1]}</p>}
+            {drag && <p className="lab-drag"><Grip size={16}/>Der markierte Ring am Modell steuert diesen Wert. Zieh ihn zum Vergleichen.</p>}
             {result && <Series id={id} book={book} param={param} values={values}/>}
             {solved && <button className="lab-explain" type="button" onClick={onExplain}>Schritt für Schritt verstehen<ArrowRight size={16}/></button>}
+            {solved && <button className="lab-explain" type="button" onClick={onProgress}>Zum Lernstand<ArrowRight size={16}/></button>}
             {solved && next && <button className="lab-next" type="button" onClick={() => onNext(next)}>
               Weiter mit {PATTERN_MAP[next].shortLabel}<ArrowRight size={16}/>
             </button>}
