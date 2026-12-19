@@ -7,7 +7,6 @@ export interface DeviceQualityProfile {
   particleScale: number;
   quantumScale: number;
   msaaSamples: number;
-  bloomScale: number;
   disableBloomByDefault: boolean;
 }
 
@@ -22,7 +21,6 @@ export function detectDeviceQuality(
       particleScale: 0.32,
       quantumScale: 0.32,
       msaaSamples: 0,
-      bloomScale: 0,
       disableBloomByDefault: true,
     };
   }
@@ -54,7 +52,6 @@ export function detectDeviceQuality(
       particleScale: 0.45,
       quantumScale: 0.45,
       msaaSamples: 0,
-      bloomScale: 0.72,
       disableBloomByDefault: true,
     };
   }
@@ -67,7 +64,6 @@ export function detectDeviceQuality(
       particleScale: 0.68,
       quantumScale: 0.68,
       msaaSamples: 2,
-      bloomScale: 0.85,
       disableBloomByDefault: false,
     };
   }
@@ -79,7 +75,6 @@ export function detectDeviceQuality(
     particleScale: 1,
     quantumScale: 1,
     msaaSamples: 4,
-    bloomScale: 1,
     disableBloomByDefault: false,
   };
 }

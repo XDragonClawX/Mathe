@@ -44,6 +44,7 @@ import {
   CameraPreset,
   ClippingConfig,
   DEFAULT_BLOOM_CONFIG,
+  DEFAULT_WIREFRAME,
   DEFAULT_CLIPPING_CONFIG,
   DragHudState,
   MathSceneController,
@@ -195,9 +196,10 @@ function readSharedView(): SharedView {
 function useSceneLayer(
   controller: RefObject<MathSceneController | null>,
   key: 'particles' | 'quantumStorm',
-  onError: (message: string) => void
+  onError: (message: string) => void,
+  initiallyEnabled = false
 ) {
-  const [enabled, setEnabled] = useState(false);
+  const [enabled, setEnabled] = useState(initiallyEnabled);
   const toggle = useCallback(() => setEnabled(value => !value), []);
   useEffect(() => {
     if (!enabled || !controller.current) return;
@@ -262,12 +264,11 @@ export default function App() {
   const walkOrigin = useRef<HTMLElement | null>(null);
   const mapDialog = useRef<HTMLDialogElement>(null);
   const [layerError, setLayerError] = useState('');
-  const [particlesVisible, handleToggleParticles] = useSceneLayer(controllerRef, 'particles', setLayerError);
   // Keep manually pinned hints after hiding them, but load nothing before the first use.
   const [calloutState, setCalloutsVisible] = useState<boolean | undefined>(undefined);
   const calloutsVisible = calloutState === true;
   const [spiralGuideVisible, setSpiralGuideVisible] = useState<boolean>(false);
-  const [wireframe, setWireframe] = useState<boolean>(false);
+  const [wireframe, setWireframe] = useState<boolean>(DEFAULT_WIREFRAME);
   const [autoOrbit, setAutoOrbit] = useState<boolean>(true);
   const [modelMenuOpen, setModelMenuOpen] = useState<boolean>(false);
   const [bloomConfig, setBloomConfig] = useState<BloomConfig>({
@@ -275,7 +276,6 @@ export default function App() {
   });
   const [godRaysEnabled, setGodRaysEnabled] = useState<boolean>(true);
   const [godRayColorShift, setGodRayColorShift] = useState<boolean>(true);
-  const [quantumWebEnabled, handleToggleQuantumWeb] = useSceneLayer(controllerRef, 'quantumStorm', setLayerError);
   const [clippingConfig, setClippingConfig] = useState<ClippingConfig>({
     ...DEFAULT_CLIPPING_CONFIG,
   });
@@ -534,6 +534,10 @@ export default function App() {
       synthRef.current = null;
     };
   }, [initialView]);
+
+  // Mount layers after the controller effect has populated controllerRef.
+  const [particlesVisible, handleToggleParticles] = useSceneLayer(controllerRef, 'particles', setLayerError);
+  const [quantumWebEnabled, handleToggleQuantumWeb] = useSceneLayer(controllerRef, 'quantumStorm', setLayerError, true);
 
   useEffect(() => {
     controllerRef.current?.setGuidedHandle(labOpen ? dragHints[patternId]?.[0] ?? null : null);

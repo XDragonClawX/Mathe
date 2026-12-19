@@ -47,9 +47,11 @@ export interface BloomConfig {
   exposure: number;
 }
 
+export const DEFAULT_WIREFRAME = true;
+
 export const DEFAULT_BLOOM_CONFIG: BloomConfig = {
   enabled: true,
-  strength: 0.72,
+  strength: 0.35,
   radius: 0.48,
   threshold: 0.38,
   exposure: 1.15,
@@ -145,7 +147,7 @@ export class MathSceneController {
   private currentPalette: PaletteConfig;
   private currentValues: Record<string, number>;
   private playing: boolean;
-  private wireframe = false;
+  private wireframe = DEFAULT_WIREFRAME;
   private clippingConfig: ClippingConfig = { ...DEFAULT_CLIPPING_CONFIG };
   private clipPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0);
   private clipGuideGroup: THREE.Group;
@@ -277,9 +279,6 @@ export class MathSceneController {
     if (this.quality.disableBloomByDefault) {
       this.bloomConfig.enabled = false;
     }
-    this.bloomConfig.strength = Number(
-      (DEFAULT_BLOOM_CONFIG.strength * this.quality.bloomScale).toFixed(2)
-    );
 
     const width = Math.max(1, container.clientWidth);
     const height = Math.max(1, container.clientHeight);
