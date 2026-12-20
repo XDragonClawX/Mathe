@@ -157,6 +157,8 @@ import {
 } from './utils/learningProgress';
 import { useStageFocus } from './hooks/useStageFocus';
 import { enableTasks, useTasksEnabled } from './hooks/useTasksEnabled';
+import { adjacentPattern } from './patterns/categories';
+import { EdgeSwipe } from './components/EdgeSwipe';
 
 const DEFAULT_PATTERN: PatternId = 'fibonacci';
 
@@ -1751,6 +1753,13 @@ export default function App() {
         }`}
         aria-label={`Interaktive 3D-Ansicht: ${activePattern.title}`}
       />
+
+      {!desktop && !activeTour && !stepExplain && !walk && !presenting && !measurement.active && !modelMenuOpen && (
+        <EdgeSwipe
+          onPrevious={() => handleSelectPattern(adjacentPattern(patternId, -1))}
+          onNext={() => handleSelectPattern(adjacentPattern(patternId, 1))}
+        />
+      )}
 
       {walk && (
         <ErrorBoundary fallback={<button className="walk-fallback" onClick={endWalk}>Erklärung nicht verfügbar · Zurück</button>}>

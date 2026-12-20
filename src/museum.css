@@ -481,3 +481,47 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .scene-dock, .exhibit-heading { transition: none; }
 }
+
+/* Handy: Wischzonen am Rand zum Modellwechsel.
+ * Sie beginnen unter Titel und Leitfrage und enden über der Bedienleiste,
+ * damit weder Pfeile noch Werkzeuge verdeckt werden. */
+.edge-swipe {
+  position: fixed;
+  z-index: 14;
+  top: calc(clamp(80px, 11vh, 116px) + 96px + env(safe-area-inset-top));
+  bottom: calc(112px + env(safe-area-inset-bottom));
+  width: 30px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  display: flex;
+  align-items: center;
+}
+.edge-swipe-left { left: 0; justify-content: flex-start; }
+.edge-swipe-right { right: 0; justify-content: flex-end; }
+.edge-swipe-cue {
+  --pull: 0;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 56px;
+  color: var(--ink);
+  background: rgb(var(--bg) / 55%);
+  border: 1px solid var(--edge);
+  opacity: .32;
+  transition: opacity 200ms ease-out, transform 120ms ease-out;
+}
+.edge-swipe-left .edge-swipe-cue { border-left: 0; border-radius: 0 12px 12px 0; }
+.edge-swipe-right .edge-swipe-cue { border-right: 0; border-radius: 12px 0 0 12px; }
+.edge-swipe-cue[data-active] {
+  opacity: calc(.45 + .55 * var(--pull));
+  color: color-mix(in srgb, var(--accent) calc(var(--pull) * 100%), var(--ink));
+  transition: none;
+}
+.edge-swipe-left .edge-swipe-cue[data-active] { transform: translateX(calc(var(--pull) * 14px)) scale(calc(1 + var(--pull) * .15)); }
+.edge-swipe-right .edge-swipe-cue[data-active] { transform: translateX(calc(var(--pull) * -14px)) scale(calc(1 + var(--pull) * .15)); }
+@media (min-width: 900px) { .edge-swipe { display: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .edge-swipe-cue, .edge-swipe-cue[data-active] { transition: none; transform: none !important; }
+}
