@@ -98,7 +98,6 @@ export function Challenges({guide,id,values,formula,standard,onApply,onExplain}:
   const [reference,setReference]=useState<Values>({});
   const [result,setResult]=useState('');
   const [success,setSuccess]=useState(false);
-  const [failedSave,setFailedSave]=useState(false);
   const mission=index===null?undefined:tasks[index];
   const param=researchParam(id,mission?.key);
   const {key,defaultValue,step}=param;
@@ -143,7 +142,7 @@ export function Challenges({guide,id,values,formula,standard,onApply,onExplain}:
     if(ok){
       const next=new Set([...loadResearch(), ...done, taskKey(index)]);
       setDone(next);
-      setFailedSave(!saveResearch(next));
+      saveResearch(next);
     }
   }
   return <>
@@ -158,7 +157,6 @@ export function Challenges({guide,id,values,formula,standard,onApply,onExplain}:
         : <button className="lab-next" type="button" onClick={check}>Versuch prüfen <Check size={16}/></button>}
     </>}
     {result && (success || (!inconsistent && current===attempts.at(-1))) && <div className="lab-result" role="status">{success && <strong><Check size={16}/>Aufgabe gelöst</strong>}<p>{result}</p></div>}
-    {failedSave && <p>Dein Ergebnis konnte nur für diese Sitzung gespeichert werden.</p>}
     {!success && !preview && !inconsistent && <div className="lab-coach">
       {!!attempts.length && <p>Letzter Versuch · {numberText(attempts.at(-1)!)}{param.unit}</p>}
       {level>=1 && <p>{mission?.hint ?? LESSONS[id][1]}</p>}

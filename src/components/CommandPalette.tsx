@@ -289,7 +289,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Schließen"
-            className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-white/[0.08] font-mono-math text-[10px] text-neutral-300 hover:text-white cursor-pointer"
+            className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-white/[0.08] font-mono-math text-[12px] text-neutral-300 hover:text-white cursor-pointer"
           >
             Esc
           </button>
@@ -317,7 +317,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               return (
                 <React.Fragment key={entry.key}>
                   {showHeader && (
-                    <div className="px-2.5 pt-2 pb-1 text-[11px] font-medium text-neutral-500 select-none">
+                    <div className="px-2.5 pt-2 pb-1 text-[12px] font-medium text-neutral-500 select-none">
                       {entry.group}
                     </div>
                   )}
@@ -377,12 +377,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                           {entry.title}
                         </span>
                         {isCurrentModel && (
-                          <span className="text-[10px] text-neutral-400 shrink-0">
+                          <span className="text-[12px] text-neutral-400 shrink-0">
                             · Aktiv
                           </span>
                         )}
                       </div>
-                      <p className="text-[11px] text-neutral-500 truncate">
+                      <p className="text-[12px] text-neutral-500 truncate">
                         {entry.subtitle}
                       </p>
                     </div>
@@ -422,7 +422,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                     )}
 
                     {entry.kind === 'action' && entry.action.shortcut && (
-                      <kbd className="font-mono-math rounded bg-white/[0.08] px-1.5 py-0.5 text-[10px] text-neutral-300 shrink-0">
+                      <kbd className="font-mono-math rounded bg-white/[0.08] px-1.5 py-0.5 text-[12px] text-neutral-300 shrink-0">
                         {entry.action.shortcut}
                       </kbd>
                     )}
@@ -440,7 +440,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         </div>
 
         {/* Quiet Footer Hint */}
-        <div className="flex items-center justify-between gap-3 px-4 py-2 border-t border-white/[0.07] text-[11px] text-neutral-500">
+        <div className="flex items-center justify-between gap-3 px-4 py-2 border-t border-white/[0.07] text-[12px] text-neutral-500">
           <span>↑↓ Auswählen · Eingabe Öffnen · Stern Favorit</span>
           <span className="font-mono-math hidden sm:inline">
             {PATTERNS.length} Modelle

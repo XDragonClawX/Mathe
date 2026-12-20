@@ -71,7 +71,7 @@ export const BloomSettings: React.FC<BloomSettingsProps> = ({
                 type="button"
                 onClick={() => onChange({ enabled: true, ...preset.config })}
                 aria-pressed={isMatch && config.enabled}
-                className={`px-2 py-1 text-[10px] font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40 ${
+                className={`px-2 py-1 text-[12px] font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40 ${
                   isMatch && config.enabled
                     ? 'bg-white/[0.14] text-white'
                     : 'text-neutral-400 hover:text-neutral-200 hover:bg-white/[0.06]'
@@ -145,7 +145,7 @@ export const BloomSettings: React.FC<BloomSettingsProps> = ({
           onClick={() =>
             onChange({ ...DEFAULT_BLOOM_CONFIG, enabled: config.enabled })
           }
-          className="inline-flex items-center gap-1.5 min-h-7 px-2 rounded-md text-[11px] text-neutral-400 hover:text-white hover:bg-white/[0.08] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40"
+          className="inline-flex items-center gap-1.5 min-h-7 px-2 rounded-md text-[12px] text-neutral-400 hover:text-white hover:bg-white/[0.08] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40"
         >
           <RotateCcw className="w-3 h-3" aria-hidden="true" />
           Standardwerte

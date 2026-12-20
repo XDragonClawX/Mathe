@@ -132,7 +132,8 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             onClick={onOpenLearn} title="Lernkonzept: Pfade, Wissens-Check, Begriffe & Notizen (E)">
             <BookMarked size={17} aria-hidden="true" /><span>Einstieg</span>
           </button>
-          {LIBRARY_SECTIONS.map(({ id, label, icon: Icon }) => (
+          {/* Fragen und Reisen liegen als Ansichten in der Modell-Bibliothek */}
+          {LIBRARY_SECTIONS.filter(({ id }) => id === 'models').map(({ id, label, icon: Icon }) => (
             <button type="button" key={id}
               id={id === 'models' ? 'phi-model-switcher' : 'phi-nav-' + id}
               aria-expanded={modelMenuOpen && section === id}
@@ -190,7 +191,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             >
               <label
                 htmlFor="phi-header-formula"
-                className="font-mono-math text-[11px] sm:text-xs text-neutral-400 whitespace-nowrap shrink-0 select-none"
+                className="font-mono-math text-[12px] sm:text-xs text-neutral-400 whitespace-nowrap shrink-0 select-none"
               >
                 f(x) =
               </label>
@@ -212,7 +213,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                         ? '0.2*x^3 - 1.2*x + 0.5'
                         : '0.75*x + 1'
                 }
-                className="font-mono-math w-44 sm:w-56 bg-transparent text-[11px] sm:text-xs font-medium focus:outline-none placeholder:text-neutral-600"
+                className="font-mono-math w-44 sm:w-56 bg-transparent text-[12px] sm:text-xs font-medium focus:outline-none placeholder:text-neutral-600"
                 style={{
                   color: formulaError ? '#fca5a5' : activePalette.accentHex,
                 }}
@@ -223,7 +224,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                   onClick={() => setPresetsOpen((prev) => !prev)}
                   aria-expanded={presetsOpen}
                   title="Formel-Vorlagen wählen"
-                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium text-neutral-300 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[12px] font-medium text-neutral-300 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <span>Vorlagen</span>
                   <ChevronDown className="w-3 h-3" aria-hidden="true" />
@@ -247,7 +248,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                       >
                         <span className="font-medium">{p.label.split(' (')[0]}</span>
                         <span
-                          className="font-mono-math text-[11px]"
+                          className="font-mono-math text-[12px]"
                           style={{ color: activePalette.accentHex }}
                         >
                           f(x) = {p.expr}
@@ -262,7 +263,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                 onClick={onResetGrowth}
                 title="Wachstum und Kamera-Zoom neu starten (t = 0)"
                 aria-label="Wachstum neu starten"
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium text-neutral-300 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[12px] font-medium text-neutral-300 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <RotateCcw className="w-3 h-3" aria-hidden="true" />
                 <span className="hidden sm:inline">t = 0</span>
@@ -271,7 +272,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             {formulaError && (
               <p
                 role="alert"
-                className="mt-1 inline-flex items-center gap-1 text-[11px] text-red-300 bg-[#0b101b]/90 px-2 py-0.5 rounded border border-red-400/40"
+                className="mt-1 inline-flex items-center gap-1 text-[12px] text-red-300 bg-[#0b101b]/90 px-2 py-0.5 rounded border border-red-400/40"
               >
                 <AlertCircle className="w-3 h-3 shrink-0" aria-hidden="true" />
                 <span>{formulaError}</span>

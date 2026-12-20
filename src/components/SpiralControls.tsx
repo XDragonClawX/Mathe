@@ -31,7 +31,7 @@ interface SpiralControlsProps {
 }
 
 const chipClass = (active: boolean) =>
-  `inline-flex items-center gap-1 min-h-11 sm:min-h-7 px-2 rounded-md text-[11px] transition-colors cursor-pointer whitespace-nowrap focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40 ${
+  `inline-flex items-center gap-1 min-h-11 sm:min-h-7 px-2 rounded-md text-[12px] transition-colors cursor-pointer whitespace-nowrap focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40 ${
     active
       ? 'bg-white/[0.12] text-white'
       : 'text-neutral-400 hover:bg-white/[0.08] hover:text-white'
@@ -54,7 +54,7 @@ export const SpiralControls: React.FC<SpiralControlsProps> = ({
     min: number,
     max: number
   ) => (
-    <label className="w-full flex items-center gap-2.5 text-[11px] text-neutral-400 whitespace-nowrap">
+    <label className="w-full flex items-center gap-2.5 text-[12px] text-neutral-400 whitespace-nowrap">
       <span className="w-14 shrink-0">{label}</span>
       <input
         type="range"

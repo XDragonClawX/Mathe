@@ -56,7 +56,7 @@ export const PrimeFilterControls: React.FC<PrimeFilterControlsProps> = ({
       className="pt-2.5 border-t border-white/[0.08] space-y-2.5"
     >
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-[11px] font-medium text-neutral-200">
+        <div className="flex items-center gap-1.5 text-[12px] font-medium text-neutral-200">
           <Filter
             className="w-3.5 h-3.5 shrink-0"
             style={{ color: activeAccent }}
@@ -68,13 +68,13 @@ export const PrimeFilterControls: React.FC<PrimeFilterControlsProps> = ({
           <button
             type="button"
             onClick={() => setMode(0)}
-            className="inline-flex items-center gap-1 text-[11px] text-neutral-400 hover:text-white cursor-pointer"
+            className="inline-flex items-center gap-1 text-[12px] text-neutral-400 hover:text-white cursor-pointer"
           >
             <RotateCcw className="w-3 h-3" aria-hidden="true" />
             <span>Alle zeigen</span>
           </button>
         ) : (
-          <span className="font-mono-math text-[10px] text-neutral-500">
+          <span className="font-mono-math text-[12px] text-neutral-500">
             n ≤ {limit}
           </span>
         )}
@@ -100,7 +100,7 @@ export const PrimeFilterControls: React.FC<PrimeFilterControlsProps> = ({
               type="button"
               aria-pressed={isActive}
               onClick={() => setMode(item.mode)}
-              className={`min-h-8 px-1.5 rounded-md text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
+              className={`min-h-8 px-1.5 rounded-md text-[12px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
                 isActive
                   ? 'bg-white/[0.14] text-white'
                   : 'text-neutral-400 hover:text-neutral-200 hover:bg-white/[0.05]'
@@ -120,7 +120,7 @@ export const PrimeFilterControls: React.FC<PrimeFilterControlsProps> = ({
       {/* Prime factor selector grid */}
       {mode === 1 && (
         <div className="space-y-2">
-          <div className="flex items-center justify-between text-[11px] text-neutral-400">
+          <div className="flex items-center justify-between text-[12px] text-neutral-400">
             <span>Primfaktor p</span>
             <span className="font-mono-math" style={{ color: factorColor }}>
               {multipleCount} Treffer
@@ -156,7 +156,7 @@ export const PrimeFilterControls: React.FC<PrimeFilterControlsProps> = ({
               );
             })}
           </div>
-          <p className="text-[11px] leading-snug text-neutral-400">
+          <p className="text-[12px] leading-snug text-neutral-400">
             {patternId === 'ulam'
               ? `Zeigt alle Vielfachen von ${factor} im Spiralgitter – Primzahlen meiden genau diese Linien.`
               : `Hebt ${factor} und alle durch ${factor} teilbaren Zahlen (${factor}, ${2 * factor}, ${3 * factor}, …) hervor.`}
@@ -167,16 +167,16 @@ export const PrimeFilterControls: React.FC<PrimeFilterControlsProps> = ({
       {/* Twin primes summary */}
       {mode === 2 && (
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between text-[11px] text-neutral-400">
+          <div className="flex items-center justify-between text-[12px] text-neutral-400">
             <span>Paare (p, p + 2)</span>
             <span className="font-mono-math" style={{ color: TWIN_GOLD_HEX }}>
               {twinPairs.length} {twinPairs.length === 1 ? 'Paar' : 'Paare'}
             </span>
           </div>
-          <p className="font-mono-math text-[10.5px] leading-relaxed text-neutral-300 break-words">
+          <p className="font-mono-math text-[12px] leading-relaxed text-neutral-300 break-words">
             {formatTwinSummary(twinPairs, patternId === 'ulam' ? 5 : 6)}
           </p>
-          <p className="text-[11px] leading-snug text-neutral-400">
+          <p className="text-[12px] leading-snug text-neutral-400">
             Goldene Brücken verbinden jedes Primzahlpaar im Abstand 2.
           </p>
         </div>

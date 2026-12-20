@@ -1,0 +1,50 @@
+/* PhiRaum – Schrift: Größenstufen, Lesetexte, Formelsatz */
+:root {
+  --font-serif: "Source Serif 4 Variable", "Source Serif 4", Georgia, "Times New Roman", serif;
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-md: 16px;
+  --text-lg: 20px;
+  --text-xl: 28px;
+}
+
+/* Zahlen in Reglern und Messwerten springen nicht */
+input, output, .font-mono-math { font-variant-numeric: tabular-nums; }
+
+/* Lesetexte wie in einem Buch: Erklärungen, Lektionen, Beweise */
+.reading p,
+.reading li,
+.lesson-reading p,
+.proof li,
+.walk-card p {
+  font-family: var(--font-serif);
+  font-size: var(--text-md);
+  line-height: 1.6;
+  font-optical-sizing: auto;
+  text-wrap: pretty;
+}
+.reading h2,
+.reading h3 {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+
+/* Formeln */
+.math-formula {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 1.4em;
+  row-gap: 0.25em;
+  max-width: 100%;
+  color: inherit;
+}
+.math-formula .katex { font-size: 1.1em; color: inherit; }
+.math-part { white-space: nowrap; }
+.math-plain { font-family: var(--font-mono); font-size: 0.9em; }
+.live-formula .math-formula { font-size: var(--text-sm); color: var(--accent); }
+.walk-card .walk-formula { display: flex; margin-top: 12px; font-size: var(--text-sm); color: var(--accent); }
+/* Formeln erben nie Großschreibung oder Sperrung von Beschriftungen */
+.math-formula, .math-formula * { text-transform: none; letter-spacing: normal; font-weight: inherit; }
+.live-formula > .math-formula { font-weight: 400; }

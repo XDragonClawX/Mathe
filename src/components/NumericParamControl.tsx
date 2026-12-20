@@ -256,14 +256,14 @@ export const NumericParamControl: React.FC<NumericParamControlProps> = ({
         onChange={handleChangeText}
         onKeyDown={handleKeyDown}
         className={`font-mono-math bg-transparent text-right text-neutral-100 focus:outline-none ${
-          compact ? 'text-[10px]' : 'text-[11px]'
+          compact ? 'text-[12px]' : 'text-[12px]'
         }`}
         style={{ width: `${inputWidthCh}ch` }}
       />
       {unit && (
         <span
           className={`font-mono-math text-neutral-400 ml-0.5 select-none pointer-events-none ${
-            compact ? 'text-[9px]' : 'text-[10px]'
+            compact ? 'text-[12px]' : 'text-[12px]'
           }`}
         >
           {unit}
@@ -280,7 +280,7 @@ export const NumericParamControl: React.FC<NumericParamControlProps> = ({
           title={title}
           className={
             labelClassName ??
-            'text-[11px] text-neutral-400 whitespace-nowrap shrink-0'
+            'text-[12px] text-neutral-400 whitespace-nowrap shrink-0'
           }
         >
           {label}
@@ -315,8 +315,8 @@ export const NumericParamControl: React.FC<NumericParamControlProps> = ({
           className={
             labelClassName ??
             (compact
-              ? 'font-mono-math text-[10px] text-neutral-400 whitespace-nowrap truncate'
-              : 'text-[11px] font-medium text-neutral-300 truncate')
+              ? 'font-mono-math text-[12px] text-neutral-400 whitespace-nowrap truncate'
+              : 'text-[12px] font-medium text-neutral-300 truncate')
           }
         >
           {label}

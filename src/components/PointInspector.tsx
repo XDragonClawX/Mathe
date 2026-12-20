@@ -67,10 +67,10 @@ export const PointInspector: React.FC<PointInspectorProps> = ({
               ) : (
                 <Crosshair className="h-3.5 w-3.5 shrink-0" style={{ color: accent }} aria-hidden="true" />
               )}
-              <h3 className="text-[13px] font-semibold tracking-tight text-white tabular-nums truncate">
+              <h3 className="text-[14px] font-semibold tracking-tight text-white tabular-nums truncate">
                 {item.title}
               </h3>
-              <span className="text-[11px] font-mono-math text-neutral-400 truncate">
+              <span className="text-[12px] font-mono-math text-neutral-400 truncate">
                 · {item.subtitle}
               </span>
             </div>
@@ -89,7 +89,7 @@ export const PointInspector: React.FC<PointInspectorProps> = ({
         <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 border-t border-white/[0.08] pt-2">
           {item.metrics.map((m) => (
             <div key={m.label} className="min-w-0">
-              <div className="text-[10px] uppercase tracking-wider text-neutral-400 truncate">
+              <div className="text-[12px] uppercase tracking-wider text-neutral-400 truncate">
                 {m.label}
               </div>
               <div
@@ -105,10 +105,10 @@ export const PointInspector: React.FC<PointInspectorProps> = ({
         {/* Divisors list for prime models */}
         {item.divisorsText && (
           <div className="border-t border-white/[0.08] pt-1.5">
-            <div className="text-[10px] uppercase tracking-wider text-neutral-400">
+            <div className="text-[12px] uppercase tracking-wider text-neutral-400">
               Teiler
             </div>
-            <div className="text-[11px] font-mono-math text-neutral-200 tabular-nums break-words leading-snug">
+            <div className="text-[12px] font-mono-math text-neutral-200 tabular-nums break-words leading-snug">
               {item.divisorsText}
             </div>
           </div>
@@ -118,7 +118,7 @@ export const PointInspector: React.FC<PointInspectorProps> = ({
         {canShowFactorChart && (
           <div className="rounded-lg bg-white/[0.04] border border-white/[0.08] p-2 space-y-1.5">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-[11px] font-medium text-neutral-200">
+              <div className="flex items-center gap-1.5 text-[12px] font-medium text-neutral-200">
                 <BarChart3 className="h-3.5 w-3.5 shrink-0" style={{ color: accent }} aria-hidden="true" />
                 <span>3D-Säulen über Punkt</span>
               </div>
@@ -126,7 +126,7 @@ export const PointInspector: React.FC<PointInspectorProps> = ({
                 type="button"
                 aria-pressed={show3DChart}
                 onClick={onToggle3DChart}
-                className={`rounded-md px-2 py-0.5 text-[10px] font-medium border transition-colors cursor-pointer ${
+                className={`rounded-md px-2 py-0.5 text-[12px] font-medium border transition-colors cursor-pointer ${
                   show3DChart
                     ? 'bg-white/[0.16] text-white'
                     : 'bg-transparent text-neutral-400 border-white/[0.12] hover:text-neutral-200'
@@ -156,7 +156,7 @@ export const PointInspector: React.FC<PointInspectorProps> = ({
                         type="button"
                         aria-pressed={active}
                         onClick={() => onChangeChartMode(mode)}
-                        className={`flex-1 py-0.5 px-1.5 rounded text-[10px] font-medium transition-colors cursor-pointer ${
+                        className={`flex-1 py-0.5 px-1.5 rounded text-[12px] font-medium transition-colors cursor-pointer ${
                           active
                             ? 'bg-white/[0.15] text-white'
                             : 'text-neutral-400 hover:text-neutral-200'
@@ -167,7 +167,7 @@ export const PointInspector: React.FC<PointInspectorProps> = ({
                     );
                   })}
                 </div>
-                <div className="text-[10px] text-neutral-400">
+                <div className="text-[12px] text-neutral-400">
                   Klicke auf eine 3D-Säule, um ihren Ton zu hören.
                 </div>
               </div>
@@ -177,16 +177,16 @@ export const PointInspector: React.FC<PointInspectorProps> = ({
 
         {/* Harmonic chord readout */}
         <div className="rounded-lg bg-white/[0.04] border border-white/[0.08] px-2.5 py-1.5 space-y-0.5">
-          <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-neutral-400">
+          <div className="flex items-center gap-1.5 text-[12px] uppercase tracking-wider text-neutral-400">
             <Music className="h-3 w-3 shrink-0" style={{ color: accent }} aria-hidden="true" />
             <span>Harmonische Übersetzung</span>
           </div>
-          <div className="text-[11px] font-mono-math text-neutral-100 leading-snug">
+          <div className="text-[12px] font-mono-math text-neutral-100 leading-snug">
             {item.chordLabel}
           </div>
           {lastPlayedReadout && (
             <div
-              className="text-[10px] font-mono-math truncate"
+              className="text-[12px] font-mono-math truncate"
               style={{ color: accent }}
             >
               {lastPlayedReadout}
@@ -195,7 +195,7 @@ export const PointInspector: React.FC<PointInspectorProps> = ({
         </div>
 
         {item.note && (
-          <p className="text-[11px] text-neutral-400 leading-snug">
+          <p className="text-[12px] text-neutral-400 leading-snug">
             {item.note}
           </p>
         )}
@@ -205,7 +205,7 @@ export const PointInspector: React.FC<PointInspectorProps> = ({
           <button
             type="button"
             onClick={() => onPlaySound(item)}
-            className="flex-1 flex items-center justify-center gap-1.5 rounded-lg py-1.5 px-2.5 text-[11px] font-medium text-neutral-950 transition-opacity hover:opacity-90 cursor-pointer"
+            className="flex-1 flex items-center justify-center gap-1.5 rounded-lg py-1.5 px-2.5 text-[12px] font-medium text-neutral-950 transition-opacity hover:opacity-90 cursor-pointer"
             style={{ backgroundColor: accent }}
           >
             <Volume2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -217,7 +217,7 @@ export const PointInspector: React.FC<PointInspectorProps> = ({
               <button
                 type="button"
                 onClick={() => onSetProbe(item.numericValue!)}
-                className="rounded-lg border border-white/[0.14] bg-white/[0.06] py-1.5 px-2.5 text-[11px] font-medium text-neutral-200 hover:bg-white/[0.12] transition-colors cursor-pointer whitespace-nowrap"
+                className="rounded-lg border border-white/[0.14] bg-white/[0.06] py-1.5 px-2.5 text-[12px] font-medium text-neutral-200 hover:bg-white/[0.12] transition-colors cursor-pointer whitespace-nowrap"
               >
                 Sonde = {item.numericValue}
               </button>

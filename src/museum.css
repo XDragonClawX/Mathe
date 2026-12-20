@@ -7,18 +7,14 @@
   display:flex;align-items:center;justify-content:center;gap:8px;
   cursor:pointer;min-height:42px;width:100%;padding:8px 10px;
   border:1px solid color-mix(in srgb,var(--accent) 32%,transparent);
-  background:color-mix(in srgb,var(--accent) 7%,#0d1018);
-  color:var(--accent);border-radius:10px;font-size:13px;font-weight:600;
+  background:color-mix(in srgb,var(--accent) 7%,rgb(var(--bg) / 100%));
+  color:var(--accent);border-radius:10px;font-size:14px;font-weight:600;
 }
-.walk-start:hover {background:color-mix(in srgb,var(--accent) 15%,#0d1018)}
+.walk-start:hover {background:color-mix(in srgb,var(--accent) 15%,rgb(var(--bg) / 100%))}
 .reading .walk-start {margin-bottom:14px}
 .walk-fallback {position:absolute;width:auto;z-index:45;bottom:40px;left:50%;transform:translateX(-50%)}
 #root > div {
-  --ink: #f5f5f6;
-  --muted: #b6bbc6;
-  --edge: rgb(255 255 255 / 13%);
   --accent: color-mix(in srgb, var(--panel-glow) 80%, white);
-  --surface: linear-gradient(125deg, rgb(22 26 35 / 95%), rgb(11 14 21 / 95%));
   --floor: max(16px, env(safe-area-inset-bottom));
 }
 button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
@@ -41,13 +37,13 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
   z-index: 31;
   height: 68px;
   padding: 0 24px;
-  background: linear-gradient(to bottom, rgb(7 9 14 / 97%), rgb(9 11 17 / 87%));
+  background: linear-gradient(to bottom, rgb(var(--bg) / 97%), rgb(var(--bg) / 87%));
   border-bottom: 1px solid var(--edge);
   color: var(--ink);
   backdrop-filter: blur(18px);
 }
 .museum-brand {
-  font: 550 23px/1 var(--font-display);
+  font: 550 28px/1 var(--font-display);
   letter-spacing: -.045em;
   gap: 9px;
   padding-right: 24px;
@@ -62,25 +58,25 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
   font-size: 14px;
   font-weight: 500;
   letter-spacing: 0;
-  color: #d3d6df;
+  color: var(--ink);
   border-radius: 10px;
   padding: 0 14px;
 }
 .museum-links, .museum-tools {gap: 3px}
 .museum-tools {margin-left:auto}
 .museum-tools kbd {
-  font: 11px/19px var(--font-mono);
+  font: 12px/19px var(--font-mono);
   padding: 0 5px;
   color: var(--muted);
   border: 1px solid var(--edge);
   border-radius: 5px;
 }
 .museum-header button:hover, .scene-tool:hover, .library-head button:hover, .question-list button:hover {
-  background-color: rgb(255 255 255 / 7%);
-  color: white;
+  background-color: rgb(var(--fg) / 7%);
+  color:var(--ink);
 }
 #phi-model-switcher, .museum-header button[aria-expanded=true] {
-  background-color: rgb(255 255 255 / 7%);
+  background-color: rgb(var(--fg) / 7%);
 }
 #phi-model-switcher svg, .museum-header button[aria-expanded=true], .museum-tools button:last-child {color:var(--accent)}
 .museum-tools button:last-child {
@@ -108,7 +104,7 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
   color:var(--accent);
   letter-spacing:.16em;
   text-transform: uppercase;
-  font:600 11px/24px var(--font-sans);
+  font:600 12px/24px var(--font-sans);
 }
 .exhibit-category::before,.exhibit-category::after {
   content:"";
@@ -129,10 +125,10 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
   justify-content:center;
   width:34px;
   height:34px;
-  border:1px solid rgb(255 255 255 / 22%);
+  border:1px solid rgb(var(--fg) / 22%);
   border-radius:50%;
-  color:#e0e1e6;
-  background:rgb(18 21 29 / 74%);
+  color:var(--ink);
+  background:rgb(var(--bg) / 74%);
 }
 .exhibit-title button:hover {border-color:var(--accent); color:var(--accent)}
 .exhibit-question {
@@ -140,7 +136,7 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
   margin:0 auto;
   justify-content:center;
   font:450 16px/1.35 var(--font-sans);
-  color:#e2e3e7;
+  color:var(--ink);
   padding:5px 8px;
   text-wrap:balance;
   text-shadow:inherit;
@@ -153,7 +149,7 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
 .parameter-panel, .model-library, .exhibit-info, .scene-tools {
   background:var(--surface);
   border:1px solid var(--edge);
-  box-shadow:0 12px 42px rgb(0 0 0 / 28%);
+  box-shadow:0 12px 42px rgb(var(--bg) / 28%);
   backdrop-filter:blur(20px);
 }
 .parameter-panel {top:90px;left:22px;width:292px;max-height:calc(100dvh - var(--dock-h) - 130px)}
@@ -162,11 +158,11 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
 .parameter-panel label,.parameter-panel button {font-size:12px}
 .parameter-panel label {white-space:normal;overflow-wrap:anywhere}
 .parameter-panel svg {width:16px;height:16px}
-.parameter-panel input[type="text"] {font-size:13px}
+.parameter-panel input[type="text"] {font-size:14px}
 .parameter-panel input[type="range"] {height:23px}
 .parameter-panel .phi-slider::-webkit-slider-thumb {width:14px;height:14px;margin-top:-6px}
 .live-formula {display:flex;flex-direction:column;gap:4px;padding-block:2px 6px;overflow-wrap:anywhere}
-.live-formula span {font-size:10px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.live-formula > span {font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
 .live-formula code {font:12px/1.5 var(--font-mono);color:var(--accent)}
 #phi-values-open {top:90px;left:22px;min-height:42px}
 .scene-dock {
@@ -177,7 +173,7 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
   width:fit-content;
   max-width:calc(100% - 24px);
 }
-.scene-tools {gap:2px; padding:6px 9px; border-radius:20px; color:#c8cbd3}
+.scene-tools {gap:2px; padding:6px 9px; border-radius:20px; color:var(--muted)}
 .scene-tool {
   flex-direction:column;
   justify-content:center;
@@ -185,7 +181,7 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
   border-radius:12px;
   width:70px;
   height:52px;
-  font:500 11.5px/1.1 var(--font-sans);
+  font:500 12px/1.1 var(--font-sans);
 }
 .scene-tool.is-active {
   background: color-mix(in srgb, var(--panel-glow) 12%, transparent);
@@ -196,11 +192,11 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
   width:44px;
   height:44px;
   margin:0 7px 0 2px;
-  color:#0e1016;
+  color:rgb(var(--bg) / 100%);
   background:var(--accent);
   border-radius:50%;
 }
-.play-control:hover {background:white;color:#10131a}
+.play-control:hover {background:white;color:rgb(var(--bg) / 100%)}
 .play-control svg {fill:currentColor}
 .play-control .tool-name,.compact-tool {display:none}
 #lab-trigger {color:var(--accent);width:84px}
@@ -212,7 +208,7 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
   .scene-tools #lab-trigger {width:clamp(68px,calc((100vw - 106px)/4 + 10px),86px)}
 }
 @media(max-width:369px) {
-  .scene-tools:has(#lab-trigger) .scene-tool {font-size:10px}
+  .scene-tools:has(#lab-trigger) .scene-tool {font-size:12px}
   .scene-tools:has(#lab-trigger) .scene-tool[aria-label="Klang"] {width:44px}
 }
 .model-library {
@@ -236,12 +232,12 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
   border-radius:10px;
   padding:3px;
   gap:2px;
-  background:#080b11;
+  background:rgb(var(--bg) / 100%);
   border:1px solid var(--edge);
 }
 .library-sections button {
   border-radius:7px;
-  font-size:13px;
+  font-size:14px;
   min-height:36px;
   color:var(--muted);
   justify-content:center;
@@ -264,14 +260,14 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
 .library-search input {width:0;flex:1;font-size:14px;outline:none;color:var(--ink)}
 .library-search input::-webkit-search-cancel-button {display:none}
 .library-list {min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#414553 transparent;overscroll-behavior:contain}
-.library-list button {font-size:13px;min-height:36px}
-.library-category h3 button {font-size:13px;color:#cbd0da}
+.library-list button {font-size:14px;min-height:36px}
+.library-category h3 button {font-size:14px;color:var(--muted)}
 .library-category h3 button[aria-expanded=true] {color:var(--accent)}
 .library-category li button:first-child {padding-left:29px;white-space:normal;line-height:1.35;padding-block:8px}
 .library-category li button[aria-current=true] {background:color-mix(in srgb,var(--panel-glow) 11%,transparent)}
 .library-category small,.question-list small {display:block;font-size:12px;font-weight:400;color:var(--muted);margin-top:4px}
 .question-list {padding:4px 14px 14px}
-.question-list h3 {color:var(--accent);font:500 13px/1.35 var(--font-sans);margin:15px 8px 6px}
+.question-list h3 {color:var(--accent);font:500 14px/1.35 var(--font-sans);margin:15px 8px 6px}
 .question-list p {font-size:14px;color:var(--muted);padding:16px 8px}
 .question-list button {
   display:flex;
@@ -286,15 +282,15 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
   color:var(--ink);
   font-size:14px;
 }
-.question-list button[aria-current=true] {background:#ffffff0d}
+.question-list button[aria-current=true] {background:rgb(var(--fg) / 5%)}
 .question-list button svg {flex-shrink:0;color:var(--accent)}
 .journey-list h3 {font-size:16px;line-height:1.32}
-.journey-list p,.exhibit-info p,.exhibit-info li,.exhibit-info dl {font-size:14px;line-height:1.52;color:#ced1db}
+.journey-list p,.exhibit-info p,.exhibit-info li,.exhibit-info dl {font-size:14px;line-height:1.52;color:var(--muted)}
 .journey-list button {color:var(--accent)}
 .exhibit-info {top:84px;right:20px;max-height:calc(100dvh - 106px)}
-.exhibit-info [role="tab"] {height:36px;font-size:13px}
+.exhibit-info [role="tab"] {height:36px;font-size:14px}
 .exhibit-info button[aria-label="Schließen"] {padding:9px}
-.exhibit-info h2 {font-size:18px;line-height:1.3}
+.exhibit-info h2 {font-size:20px;line-height:1.3}
 .exhibit-info .font-mono-math {white-space:normal;overflow-wrap:anywhere}
 .journey-link {
   display:flex;
@@ -310,12 +306,12 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
   text-align:left;
   cursor:pointer;
 }
-.journey-link:hover {background-color:rgb(255 255 255 / 5%)}
+.journey-link:hover {background-color:rgb(var(--fg) / 5%)}
 .journey-link span {flex:1}
 .journey-link small {display:block;font-weight:400;color:var(--muted)}
 .journey-overlay aside {max-height:calc(100dvh - var(--dock-h) - 116px);overflow-y:auto}
 .journey-overlay h3 {font-size:16px}
-.journey-overlay p {font-size:13px}
+.journey-overlay p {font-size:14px}
 .journey-overlay button:not([role=tab]) {min-height:34px}
 .journey-overlay [role=tab] {position:relative}
 .journey-overlay [role=tab]::after {content:"";position:absolute;inset:-14px -3px}
@@ -334,7 +330,7 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
   .museum-header {height:60px;padding:0 12px;gap:8px}
   .museum-brand {font-size:20px;gap:6px;padding:0;margin:0;border:none}
   .museum-brand svg {width:29px;height:29px}
-  .museum-header button {height:44px;min-width:44px;padding:0 8px;font-size:13px;gap:6px}
+  .museum-header button {height:44px;min-width:44px;padding:0 8px;font-size:14px;gap:6px}
   .museum-tools {gap:0}
   .museum-tools span,.museum-tools kbd,.museum-header .museum-links button:not(#phi-model-switcher):not(#phi-learn):not(#phi-map),
   #phi-model-switcher svg:first-child {display:none}
@@ -343,8 +339,8 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
   .exhibit-title {gap:10px;margin:1px 0}
   .exhibit-title h1 {font-size:clamp(23px,6.8vw,30px)}
   .exhibit-title button {width:44px;height:44px}
-  .exhibit-category {font-size:10px;letter-spacing:.12em}
-  .exhibit-question {font-size:15px;min-height:44px;padding:0 10px}
+  .exhibit-category {font-size:12px;letter-spacing:.12em}
+  .exhibit-question {font-size:14px;min-height:44px;padding:0 10px}
   .formula-editor input {font-size:16px}
   .parameter-panel {
     inset:auto 10px calc(var(--dock-h) + var(--floor) + 10px);
@@ -387,13 +383,13 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
   #phi-view-menu {left:0!important}
   #phi-share-menu,#phi-view-menu {padding-bottom:var(--floor)}
   .museum-tools button:last-child {display:none}
-  .exhibit-question {text-decoration:underline;text-underline-offset:4px;text-decoration-color:#ffffff55}
+  .exhibit-question {text-decoration:underline;text-underline-offset:4px;text-decoration-color:rgb(var(--fg) / 33%)}
   #phi-model-switcher {height:40px;padding:0 10px}
   .journey-overlay aside {padding:8px 12px}
   .journey-overlay [role=tablist] {gap:5px}
   .journey-overlay button:not([role=tab]) {padding-inline:6px}
   .parameter-panel .live-formula {flex-direction:row;align-items:baseline;gap:12px}
-  .parameter-panel .live-formula code {font-size:11px}
+  .parameter-panel .live-formula code {font-size:12px}
 }
 @media(max-width:899px) and (min-height:540px) {
   [data-controls=compact] .parameter-panel {max-height:37dvh}
@@ -409,7 +405,7 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
 }
 @media(max-width:365px) {
   .museum-header {gap:4px;padding-inline:7px}
-  .museum-brand {font-size:17px}
+  .museum-brand {font-size:16px}
   .museum-brand svg {width:24px}
   .scene-tool:not(.play-control) {width:66px}
   .parameter-panel h2 {font-size:14px}
@@ -419,7 +415,7 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
 @media(max-height:650px) {
   .exhibit-heading {top:72px}
   .exhibit-category {display:none}
-  .exhibit-title h1 {font-size:25px}
+  .exhibit-title h1 {font-size:28px}
   .exhibit-title {margin:0}
   .exhibit-question {font-size:14px}
   .model-library {max-height:100dvh}
@@ -445,7 +441,7 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
   position:fixed;inset:0;margin:auto;padding:0;
   width:min(1220px,96vw);height:min(840px,93dvh);
   max-width:none;max-height:none;overflow:hidden;
-  color:#eef3fc;background:#090e18;border:1px solid var(--edge);
+  color:var(--ink);background:rgb(var(--bg) / 100%);border:1px solid var(--edge);
   box-shadow:0 28px 98px #000b;border-radius:22px;
 }
 .atlas-dialog::backdrop {background:#04060beb}
@@ -471,10 +467,17 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
   .museum-header button {min-width:40px}
 }
 @media(max-width:335px) {
-  .museum-brand {font-size:15px}
+  .museum-brand {font-size:14px}
   #phi-model-switcher {padding-inline:6px}
 }
 @media(max-width:389px) {
   .journey-overlay [role=tablist]:has(>:nth-child(8)) {gap:3px}
   .journey-overlay [role=tablist]:has(>:nth-child(8)) [role=tab]::after {inset:-12px -1px}
+}
+
+/* Beim Drehen gehört die Bühne dem Modell */
+.scene-dock, .exhibit-heading { transition: opacity 360ms ease-out; }
+:root[data-orbiting] :is(.scene-dock, .exhibit-heading):not(:hover, :focus-within) { opacity: .14; }
+@media (prefers-reduced-motion: reduce) {
+  .scene-dock, .exhibit-heading { transition: none; }
 }

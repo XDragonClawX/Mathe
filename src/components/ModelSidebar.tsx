@@ -182,7 +182,7 @@ export const ModelSidebar: React.FC<ModelSidebarProps> = ({
         ) : 
 tab === 'tours' ? (
           <div className="library-list journey-list px-3 py-2.5 space-y-2.5">
-            <p className="text-[11px] leading-relaxed text-neutral-400 px-0.5">
+            <p className="text-[12px] leading-relaxed text-neutral-400 px-0.5">
               Folge einer Frage von Modell zu Modell. Du bestimmst das Tempo und kannst an jeder Station experimentieren.
             </p>
             {GUIDED_TOURS.map((tour) => {
@@ -203,7 +203,7 @@ tab === 'tours' ? (
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span
-                      className="text-[10px] font-medium uppercase tracking-wider"
+                      className="text-[12px] font-medium uppercase tracking-wider"
                       style={{ color: palette.accentHex }}
                     >
                       {tour.level}
@@ -212,7 +212,7 @@ tab === 'tours' ? (
                   <h3 className="font-display mt-0.5 text-xs font-medium text-white">
                     {tour.title}
                   </h3>
-                  <p className="mt-1 text-[11px] leading-relaxed text-neutral-400">
+                  <p className="mt-1 text-[12px] leading-relaxed text-neutral-400">
                     {tour.subtitle}
                   </p>
                   <button
@@ -240,14 +240,14 @@ tab === 'tours' ? (
         >
           {!normalizedQuery && favorites.length > 0 && (
             <div className="mb-2 pb-1.5 border-b border-white/[0.07]">
-              <div className="flex items-center gap-1.5 px-2 py-1 text-[11px] font-medium text-neutral-400">
+              <div className="flex items-center gap-1.5 px-2 py-1 text-[12px] font-medium text-neutral-400">
                 <Star
                   className="w-3 h-3"
                   style={{ color: palette.accentHex, fill: palette.accentHex }}
                   aria-hidden="true"
                 />
                 <span className="flex-1">Favoriten</span>
-                <span className="font-mono-math text-[10px] text-neutral-500">
+                <span className="font-mono-math text-[12px] text-neutral-500">
                   {favorites.length}
                 </span>
               </div>
@@ -309,7 +309,7 @@ tab === 'tours' ? (
               <button
                 type="button"
                 onClick={() => setQuery('')}
-                className="mt-2 text-[11px] font-medium hover:underline cursor-pointer"
+                className="mt-2 text-[12px] font-medium hover:underline cursor-pointer"
                 style={{ color: palette.accentHex }}
               >
                 Suche zurücksetzen
@@ -330,7 +330,7 @@ tab === 'tours' ? (
                         setOpenCategory(expanded ? null : category.label)
                       }
                       disabled={Boolean(normalizedQuery)}
-                      className="w-full min-h-11 sm:min-h-8 flex items-center gap-2 px-2 rounded-lg text-[11px] font-medium text-neutral-400 enabled:hover:text-white enabled:hover:bg-white/[0.05] enabled:cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40"
+                      className="w-full min-h-11 sm:min-h-8 flex items-center gap-2 px-2 rounded-lg text-[12px] font-medium text-neutral-400 enabled:hover:text-white enabled:hover:bg-white/[0.05] enabled:cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40"
                       style={
                         hasActive && !expanded
                           ? { color: palette.accentHex }
@@ -346,7 +346,7 @@ tab === 'tours' ? (
                       <span className="flex-1 text-left truncate">
                         {category.label}
                       </span>
-                      <span className="font-mono-math text-[10px] text-neutral-500 shrink-0">
+                      <span className="font-mono-math text-[12px] text-neutral-500 shrink-0">
                         {category.ids.length}
                       </span>
                     </button>
@@ -425,7 +425,7 @@ tab === 'tours' ? (
           <button
             type="button"
             onClick={onShowShortcuts}
-            className="w-full min-h-8 flex items-center gap-2 px-2 rounded-lg text-[11px] text-neutral-400 hover:text-white hover:bg-white/[0.05] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40"
+            className="w-full min-h-8 flex items-center gap-2 px-2 rounded-lg text-[12px] text-neutral-400 hover:text-white hover:bg-white/[0.05] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40"
           >
             <Keyboard className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Tastenkürzel (?)</span>

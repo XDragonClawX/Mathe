@@ -1,0 +1,62 @@
+/* PhiRaum – Farbtokens. Komponenten nutzen nur diese Namen, nie feste Werte.
+ *  --fg / --bg   Kanäle (r g b) für Vorder- und Hintergrund, mit Deckkraft: rgb(var(--fg) / 8%)
+ *  --ink         Haupttext        --muted   Nebentext
+ *  --edge        Ränder           --surface Panelfläche
+ *  --gold        Grund-Akzent     --accent  Akzent der Farbstimmung (in museum.css)
+ */
+:root {
+  --fg: 255 255 255;
+  --bg: 7 9 14;
+  --ink: #f2f3f6;
+  --muted: #b3b9c6;
+  --edge: rgb(var(--fg) / 13%);
+  --surface: linear-gradient(125deg, rgb(22 26 35 / 95%), rgb(11 14 21 / 95%));
+  --gold: #d9a760;
+}
+
+/* Helle Oberfläche für Beamer und helle Räume.
+ * Die 3D-Bühne bleibt dunkel, damit leuchtende Modelle sichtbar bleiben;
+ * alle Bedienelemente und Texte werden hell mit dunkler Schrift. */
+:root[data-theme='light'] {
+  --fg: 17 20 27;
+  --bg: 244 241 234;
+  --ink: #15181f;
+  --muted: #4a5160;
+  --surface: linear-gradient(125deg, rgb(250 248 243 / 97%), rgb(240 236 228 / 97%));
+  --gold: #8a5a17;
+  color-scheme: light;
+
+  /* Tailwind-Farben zentral umdrehen: text-white wird dunkel, bg-white/5 wird eine dunkle Tönung */
+  --color-white: #15181f;
+  --color-black: #faf8f3;
+  --color-neutral-50: #0e1015;
+  --color-neutral-100: #15181f;
+  --color-neutral-200: #232733;
+  --color-neutral-300: #333947;
+  --color-neutral-400: #4a5160;
+  --color-neutral-500: #5d6474;
+  --color-neutral-600: #8a90a0;
+  --color-neutral-700: #b9bdc7;
+  --color-neutral-800: #dcdfe5;
+  --color-neutral-900: #ecebe6;
+  --color-neutral-950: #f6f4ef;
+}
+:root[data-theme='light'] #root > div {
+  --accent: color-mix(in srgb, var(--panel-glow) 62%, black);
+}
+:root[data-theme='light'] body { font-weight: 450; }
+
+/* Was direkt auf der dunklen 3D-Bühne steht, bleibt hell geschrieben */
+:root[data-theme='light'] :is(.exhibit-heading, .exhibit-title, .exhibit-question, .exhibit-category) {
+  --fg: 255 255 255;
+  --ink: #f2f3f6;
+  --muted: #c9ceda;
+  --color-white: #fff;
+  --color-neutral-200: #e5e5e5;
+  --color-neutral-300: #d4d4d4;
+  --color-neutral-400: #a3a3a3;
+  color: var(--ink);
+}
+:root[data-theme='light'] #root > div .exhibit-heading {
+  --accent: color-mix(in srgb, var(--panel-glow) 80%, white);
+}

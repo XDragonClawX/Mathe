@@ -84,10 +84,10 @@ export const PiConvergenceChart: React.FC<PiConvergenceChartProps> = ({
       {/* Header bar with live Pi estimate & reset/collapse buttons */}
       <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-white/[0.08]">
         <div className="min-w-0">
-          <h2 className="text-[11px] font-medium text-neutral-200 truncate">
+          <h2 className="text-[12px] font-medium text-neutral-200 truncate">
             Pi-Konvergenz (fortlaufend)
           </h2>
-          <p className="font-mono-math text-[10px] text-neutral-400 truncate mt-0.5">
+          <p className="font-mono-math text-[12px] text-neutral-400 truncate mt-0.5">
             <span style={{ color: palette.accentHex }}>
               {hasData ? `π ≈ ${est.toFixed(5).replace('.', ',')}` : 'Warte auf Punkte …'}
             </span>
@@ -168,7 +168,7 @@ export const PiConvergenceChart: React.FC<PiConvergenceChartProps> = ({
                     if (!active || !payload || !payload.length) return null;
                     const pt = payload[0].payload as PiHistoryPoint;
                     return (
-                      <div className="phi-glass-surface rounded-lg px-2.5 py-1.5 text-[10px] font-mono-math">
+                      <div className="phi-glass-surface rounded-lg px-2.5 py-1.5 text-[12px] font-mono-math">
                         <div className="text-neutral-400 mb-0.5">
                           N = {pt.sample.toLocaleString('de-DE')} Punkte
                         </div>
@@ -213,7 +213,7 @@ export const PiConvergenceChart: React.FC<PiConvergenceChartProps> = ({
           </div>
 
           {/* Minimal unboxed legend & Archimedes bounds */}
-          <div className="mt-1 px-1 flex items-center justify-between text-[10px] text-neutral-400 gap-2">
+          <div className="mt-1 px-1 flex items-center justify-between text-[12px] text-neutral-400 gap-2">
             <div className="flex items-center gap-3">
               <span className="inline-flex items-center gap-1.5">
                 <span
@@ -230,7 +230,7 @@ export const PiConvergenceChart: React.FC<PiConvergenceChartProps> = ({
                 <span>π = 3,1416</span>
               </span>
             </div>
-            <span className="font-mono-math text-[9px] text-neutral-500 whitespace-nowrap">
+            <span className="font-mono-math text-[12px] text-neutral-500 whitespace-nowrap">
               {lowBound.toFixed(2).replace('.', ',')}–{highBound.toFixed(2).replace('.', ',')}
             </span>
           </div>

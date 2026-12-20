@@ -33,6 +33,8 @@ import {
   SHOW_MENU_TRIGGER_ID,
   VIEW_MENU_TRIGGER_ID,
 } from './ViewBar';
+import { useUiTheme } from '../hooks/useUiTheme';
+import { useTasksEnabled } from '../hooks/useTasksEnabled';
 
 interface Scenery {
   worldColors: boolean;
@@ -103,7 +105,7 @@ const PalettePicker: React.FC<{
           const groupLabel = PALETTE_GROUP_LABELS[groupKey];
           return (
             <div key={groupKey}>
-              <div className="px-2 pb-0.5 text-[10px] font-medium tracking-wide text-neutral-500">
+              <div className="px-2 pb-0.5 text-[12px] font-medium tracking-wide text-neutral-500">
                 {groupLabel}
               </div>
               <div className="grid grid-cols-6 gap-1 px-1" aria-label={groupLabel}>
@@ -143,15 +145,29 @@ const PalettePicker: React.FC<{
           );
         })}
       </div>
-      <p className="px-2 pt-0.5 pb-1 text-[11px] text-neutral-400">
+      <p className="px-2 pt-0.5 pb-1 text-[12px] text-neutral-400">
         {scenery.worldColors ? 'Automatisch' : 'Fest gewählt'} ·{' '}
         <span style={{ color: palette.accentHex }}>{palette.label}</span>
         <span className="text-neutral-500"> · {PALETTE_GROUP_LABELS[palette.group]}</span>
       </p>
       <SwitchRow label="Themenfarben" checked={scenery.worldColors} onToggle={scenery.toggleColors} palette={palette} />
       <SwitchRow label="Hintergrund" checked={scenery.backdrop} onToggle={scenery.toggleBackdrop} palette={palette} />
+      <ThemeSwitch palette={palette} />
+      <TasksSwitch palette={palette} />
     </>
   );
+};
+
+/** Helle Oberfläche für Beamer und helle Räume */
+const ThemeSwitch: React.FC<{ palette: Parameters<typeof SwitchRow>[0]['palette'] }> = ({ palette }) => {
+  const { theme, toggle } = useUiTheme();
+  return <SwitchRow label="Helle Oberfläche (Beamer)" checked={theme === 'light'} onToggle={toggle} palette={palette} />;
+};
+
+/** Aufgaben und Experimente für die ganze App ein- oder ausblenden */
+const TasksSwitch: React.FC<{ palette: Parameters<typeof SwitchRow>[0]['palette'] }> = ({ palette }) => {
+  const { enabled, toggle } = useTasksEnabled();
+  return <SwitchRow label="Aufgaben und Experimente" checked={enabled} onToggle={toggle} palette={palette} />;
 };
 
 const PresentationOptions: React.FC<{
@@ -537,7 +553,7 @@ export const ViewMenu: React.FC<ViewMenuProps> = ({
               onToggle={onToggleAxes}
             />
             {axesVisible && (
-              <div className="flex items-center gap-3 px-2 pt-0.5 pb-1 text-[11px] font-mono-math text-neutral-300" aria-label="Achsenfarben">
+              <div className="flex items-center gap-3 px-2 pt-0.5 pb-1 text-[12px] font-mono-math text-neutral-300" aria-label="Achsenfarben">
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full" style={{ backgroundColor: AXIS_COLORS.x }} aria-hidden="true" />
                   X

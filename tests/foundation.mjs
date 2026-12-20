@@ -331,7 +331,7 @@ for (const id of ids) {
     researchIds.add(id+'/'+task.slug);
   }
 }
-assert.equal(researchIds.size, ids.length+10);
+assert.equal(researchIds.size, ids.length+13);
 assert.ok(saveResearch(researchIds));
 assert.deepEqual(loadResearch(),researchIds);
 clearLearningStorage();

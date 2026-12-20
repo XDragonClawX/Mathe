@@ -66,12 +66,12 @@ export const TourOverlay: React.FC<TourOverlayProps> = ({
             aria-hidden="true"
           />
           <span
-            className="text-[11px] font-medium uppercase tracking-wider truncate"
+            className="text-[12px] font-medium uppercase tracking-wider truncate"
             style={{ color: palette.accentHex }}
           >
             Reise · {tour.title}
           </span>
-          <span className="font-mono-math text-[11px] text-neutral-400 shrink-0">
+          <span className="font-mono-math text-[12px] text-neutral-400 shrink-0">
             {stepIndex + 1}/{total}
           </span>
         </div>
@@ -88,7 +88,7 @@ export const TourOverlay: React.FC<TourOverlayProps> = ({
             aria-label={
               autoAdvance ? 'Auto-Tour pausieren' : 'Auto-Tour starten'
             }
-            className="inline-flex items-center gap-1 h-7 px-2 rounded-lg text-[11px] text-neutral-300 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 h-7 px-2 rounded-lg text-[12px] text-neutral-300 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer"
           >
             {autoAdvance ? (
               <Pause className="w-3 h-3" aria-hidden="true" />
@@ -119,7 +119,7 @@ export const TourOverlay: React.FC<TourOverlayProps> = ({
         {stop.story}
       </p>
       <p
-        className="mt-1.5 text-[11px] font-medium"
+        className="mt-1.5 text-[12px] font-medium"
         style={{ color: palette.accentHex }}
       >
         {stop.highlightParam}

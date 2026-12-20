@@ -8,6 +8,7 @@ import { numberText, observation } from '../patterns/discovery';
 import type { PatternDerivation } from '../patterns/derivations';
 
 import { examples, type Level } from '../patterns/readingLevels';
+import { MathFormula } from './MathFormula';
 
 export type KnowledgeTab = Level;
 export interface KnowledgeProps {
@@ -146,7 +147,7 @@ export default function Knowledge({ id, tab, values, starting, onChangeValue, fo
       <Proof id={id} step={step} onStep={onStep}/>
       <details className="symbol-key">
         <summary>Aktuelle Modellformel <ChevronDown size={16}/></summary>
-        <div className="lesson-formula">{formula}</div>
+        <div className="lesson-formula"><MathFormula formula={formula}/></div>
         {custom && <p>Die Herleitung gilt für die Grundform. Ein eigener Ausdruck kann davon abweichen.</p>}
       </details>
     </>
@@ -156,7 +157,7 @@ export default function Knowledge({ id, tab, values, starting, onChangeValue, fo
       <h3>{MODEL_CATALOG[id].question}</h3>
       <p>{answer}</p>
       {example && <p>{example.explain}</p>}
-      <div className="lesson-formula">{formula}</div>
+      <div className="lesson-formula"><MathFormula formula={formula}/></div>
       {custom && <p className="learn-hint">Die Erklärung bezieht sich auf die Grundform. Ein eigener Ausdruck kann davon abweichen.</p>}
       <div className="lesson-reading">
         <small>{custom ? 'Regler der Grundform' : 'Aktueller Reglerwert'}</small>

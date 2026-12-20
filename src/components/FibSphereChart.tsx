@@ -208,10 +208,10 @@ export const FibSphereChart: React.FC<FibSphereChartProps> = ({
 
       <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-white/[0.08]">
         <div className="min-w-0">
-          <h2 className="text-[11px] font-medium text-neutral-200 truncate">
+          <h2 className="text-[12px] font-medium text-neutral-200 truncate">
             Kugel-Abstandsanalyse
           </h2>
-          <p className="font-mono-math text-[10px] text-neutral-400 truncate mt-0.5 tabular-nums">
+          <p className="font-mono-math text-[12px] text-neutral-400 truncate mt-0.5 tabular-nums">
             <span style={{ color: statusColor }}>
               Streuung {stats.cvPct.toFixed(1).replace('.', ',')}%
             </span>
@@ -248,7 +248,7 @@ export const FibSphereChart: React.FC<FibSphereChartProps> = ({
               type="button"
               aria-pressed={view === 'distances'}
               onClick={() => setView('distances')}
-              className={`flex-1 py-1 text-[10px] font-medium rounded transition-colors cursor-pointer whitespace-nowrap ${
+              className={`flex-1 py-1 text-[12px] font-medium rounded transition-colors cursor-pointer whitespace-nowrap ${
                 view === 'distances'
                   ? 'bg-white/[0.12] text-white'
                   : 'text-neutral-400 hover:text-neutral-200'
@@ -260,7 +260,7 @@ export const FibSphereChart: React.FC<FibSphereChartProps> = ({
               type="button"
               aria-pressed={view === 'latitude'}
               onClick={() => setView('latitude')}
-              className={`flex-1 py-1 text-[10px] font-medium rounded transition-colors cursor-pointer whitespace-nowrap ${
+              className={`flex-1 py-1 text-[12px] font-medium rounded transition-colors cursor-pointer whitespace-nowrap ${
                 view === 'latitude'
                   ? 'bg-white/[0.12] text-white'
                   : 'text-neutral-400 hover:text-neutral-200'
@@ -299,7 +299,7 @@ export const FibSphereChart: React.FC<FibSphereChartProps> = ({
                       if (!active || !payload?.length) return null;
                       const pt = payload[0].payload as DistanceBin;
                       return (
-                        <div className="phi-glass-surface rounded-lg px-2.5 py-1.5 text-[10px] font-mono-math tabular-nums">
+                        <div className="phi-glass-surface rounded-lg px-2.5 py-1.5 text-[12px] font-mono-math tabular-nums">
                           <div className="text-neutral-300">
                             Abstand ≈ {pt.range} × Ø
                           </div>
@@ -350,7 +350,7 @@ export const FibSphereChart: React.FC<FibSphereChartProps> = ({
                       if (!active || !payload?.length) return null;
                       const pt = payload[0].payload as LatitudeBin;
                       return (
-                        <div className="phi-glass-surface rounded-lg px-2.5 py-1.5 text-[10px] font-mono-math tabular-nums">
+                        <div className="phi-glass-surface rounded-lg px-2.5 py-1.5 text-[12px] font-mono-math tabular-nums">
                           <div className="text-neutral-300">Breite {pt.lat}</div>
                           <div style={{ color: palette.accentHex }}>
                             Dichte: {pt.density}% (Ideal 100%)
@@ -373,7 +373,7 @@ export const FibSphereChart: React.FC<FibSphereChartProps> = ({
             )}
           </div>
 
-          <div className="mt-1 px-1 flex items-center justify-between text-[10px] text-neutral-400 gap-2">
+          <div className="mt-1 px-1 flex items-center justify-between text-[12px] text-neutral-400 gap-2">
             <span>
               {view === 'distances'
                 ? isUniform

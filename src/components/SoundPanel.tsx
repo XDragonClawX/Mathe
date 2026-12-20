@@ -44,7 +44,7 @@ export default function SoundPanel({ id, accent, readout, prefs, change, storage
       <summary className="flex items-center gap-2.5 px-3 py-2 cursor-pointer list-none rounded-xl" aria-label="Klangeinstellungen">
         <AudioLines aria-hidden="true" style={{ color: accent }}/>
         <span className="flex-1 min-w-0">
-          <strong className="block text-[13px] font-medium" style={{ color: accent }}>
+          <strong className="block text-[14px] font-medium" style={{ color: accent }}>
             {ambient ? space.name : chords ? 'Akkorde' : 'Daten-Sonifikation'}
           </strong>
           <span className="block text-xs text-neutral-300">{ambient ? label : chords ? 'Primfaktoren und Abstände' : 'Klarer Anschlag ohne Hall'}</span>
@@ -99,7 +99,7 @@ export default function SoundPanel({ id, accent, readout, prefs, change, storage
             Größere Bewegungen betonen den Anschlag. Halte inne und hör auf den Schlusston.
           </p>
         )}
-        <div className="font-mono-math text-[11px] break-words" style={{color:accent}}>{readout || 'Aktiv'}</div>
+        <div className="font-mono-math text-[12px] break-words" style={{color:accent}}>{readout || 'Aktiv'}</div>
       </div>
     </details>
   );

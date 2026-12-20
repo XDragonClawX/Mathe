@@ -378,10 +378,10 @@ export const TopicLiveChart: React.FC<TopicLiveChartProps> = ({
         className="w-full flex items-center justify-between gap-2 px-3 py-2 text-left hover:bg-white/[0.04] transition-colors cursor-pointer"
       >
         <div className="min-w-0">
-          <div className="text-[11px] font-semibold tracking-tight text-white truncate">
+          <div className="text-[12px] font-semibold tracking-tight text-white truncate">
             {model.title}
           </div>
-          <div className="text-[10px] font-mono-math text-neutral-400 tabular-nums truncate">
+          <div className="text-[12px] font-mono-math text-neutral-400 tabular-nums truncate">
             {model.subtitle}
           </div>
         </div>
@@ -407,7 +407,7 @@ export const TopicLiveChart: React.FC<TopicLiveChartProps> = ({
                   type="button"
                   aria-pressed={fourierTab === tab}
                   onClick={() => setFourierTab(tab)}
-                  className={`flex-1 py-0.5 px-1.5 rounded text-[10px] font-medium transition-colors cursor-pointer ${
+                  className={`flex-1 py-0.5 px-1.5 rounded text-[12px] font-medium transition-colors cursor-pointer ${
                     fourierTab === tab
                       ? 'bg-white/[0.14] text-white'
                       : 'text-neutral-400 hover:text-neutral-200'

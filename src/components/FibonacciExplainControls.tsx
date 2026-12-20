@@ -13,7 +13,7 @@ interface FibonacciExplainControlsProps {
 }
 
 const segmentClass = (active: boolean) =>
-  `inline-flex items-center justify-center gap-1 min-h-9 px-2.5 text-[11px] font-medium rounded-md transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/40 ${
+  `inline-flex items-center justify-center gap-1 min-h-9 px-2.5 text-[12px] font-medium rounded-md transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/40 ${
     active
       ? 'bg-white/[0.14] text-white'
       : 'text-neutral-400 hover:text-neutral-200 hover:bg-white/[0.06]'
@@ -45,7 +45,7 @@ export const FibonacciExplainControls: React.FC<FibonacciExplainControlsProps> =
       </button>
 
       <div className="flex items-center justify-between gap-2">
-        <span id="fib-spiral-label" className="text-[11px] font-medium text-neutral-300">
+        <span id="fib-spiral-label" className="text-[12px] font-medium text-neutral-300">
           Spiralen zählen
         </span>
         <div
@@ -84,7 +84,7 @@ export const FibonacciExplainControls: React.FC<FibonacciExplainControlsProps> =
       </div>
 
       {chosen && (
-        <p className="text-[11px] leading-relaxed text-neutral-400">
+        <p className="text-[12px] leading-relaxed text-neutral-400">
           {chosen.step} Arme, von oben gesehen{' '}
           {chosen.clockwise ? 'im' : 'gegen den'} Uhrzeigersinn.{' '}
           {families[0].clockwise !== families[1].clockwise

@@ -1,4 +1,4 @@
-.walk-stage {position:absolute;inset:0;pointer-events:none;color:#f5f6fa;z-index:45}
+.walk-stage {position:absolute;inset:0;pointer-events:none;color:var(--ink);z-index:45}
 .walk-stage header,.walk-stage button,.walk-meta,.walk-actions,.walk-track,.walk-delta,.walk-delta span {
   display:flex;align-items:center;gap:8px;
 }
@@ -8,37 +8,37 @@
 }
 .walk-stage header>svg,.walk-meta,.walk-stage button[aria-pressed=true] {color:var(--accent)}
 .walk-stage header>svg,.walk-stage header button {flex:none}
-.walk-stage h2,.walk-stage h3 {font:550 23px/1.16 var(--font-display);letter-spacing:-.02em}
+.walk-stage h2,.walk-stage h3 {font:550 28px/1.16 var(--font-display);letter-spacing:-.02em}
 .walk-stage button {min-width:40px;min-height:42px;padding:0 12px;justify-content:center;cursor:pointer;
-  border-radius:10px;font-size:13px;font-weight:550;line-height:1.2}
+  border-radius:10px;font-size:14px;font-weight:550;line-height:1.2}
 .walk-stage button:disabled {opacity:.33;cursor:default}
-.walk-stage button:enabled:hover {background:#ffffff12}
-.walk-motion {margin-left:auto;color:#c5ccda}
+.walk-stage button:enabled:hover {background:rgb(var(--fg) / 7%)}
+.walk-motion {margin-left:auto;color:var(--muted)}
 .walk-exit,.walk-actions button:first-child {border:1px solid var(--edge)}
 .walk-card {
   position:absolute;left:24px;top:calc(50% + 28px);transform:translateY(-50%);
   width:340px;max-height:calc(100dvh - 106px);overflow:auto;
   padding:21px;border-radius:20px;pointer-events:auto;
-  background:linear-gradient(130deg,color-mix(in srgb,var(--panel-glow) 8%,#131720),#0f121a 70%);
+  background:linear-gradient(130deg,color-mix(in srgb,var(--panel-glow) 8%,rgb(var(--bg) / 100%)),rgb(var(--bg) / 100%) 70%);
   border:1px solid var(--edge);box-shadow:0 20px 70px #0005;
 }
-.walk-meta {justify-content:space-between;font:600 11px/1.3 var(--font-display);letter-spacing:.11em;text-transform:uppercase}
+.walk-meta {justify-content:space-between;font:600 12px/1.3 var(--font-display);letter-spacing:.11em;text-transform:uppercase}
 .walk-meta span:last-child {font:500 12px var(--font-mono);letter-spacing:0}
 .walk-track {gap:6px;margin:0 0 6px}
 .walk-track button {padding:0;min-height:30px;flex:1}
-.walk-track button::before {content:'';height:4px;width:100%;border-radius:8px;background:#ffffff24}
+.walk-track button::before {content:'';height:4px;width:100%;border-radius:8px;background:rgb(var(--fg) / 14%)}
 .walk-track [data-done=true]::before {background:var(--accent);opacity:.5}
 .walk-track [aria-current]::before {background:var(--accent);box-shadow:0 0 12px var(--panel-glow)}
-.walk-card p {margin:10px 0 16px;font-size:15px;line-height:1.56;color:#d9dce6}
+.walk-card p {margin:10px 0 16px;font-size:14px;line-height:1.56;color:var(--ink)}
 .walk-delta {flex-wrap:wrap;gap:6px}
-.walk-delta span {font-size:12px;padding:6px 9px;border-radius:7px;background:#ffffff09;color:#c9cdd7;flex-wrap:wrap;gap:5px}
+.walk-delta span {font-size:12px;padding:6px 9px;border-radius:7px;background:rgb(var(--fg) / 4%);color:var(--muted);flex-wrap:wrap;gap:5px}
 .walk-delta b,.walk-card code {font:500 12px/1.45 var(--font-mono);color:var(--accent)}
-.walk-card code {display:block;margin-top:12px;overflow-wrap:anywhere;color:#c6cbd6}
-.walk-result {display:block;margin-top:10px;font:500 13px/1.35 var(--font-mono);color:var(--accent)}
+.walk-card code {display:block;margin-top:12px;overflow-wrap:anywhere;color:var(--muted)}
+.walk-result {display:block;margin-top:10px;font:500 14px/1.35 var(--font-mono);color:var(--accent)}
 .walk-stage .walk-exit:focus:not(:focus-visible) {outline:none}
 .walk-actions {padding-top:16px;margin-top:18px;border-top:1px solid var(--edge);gap:5px}
 .walk-actions button {padding:0 9px;gap:5px}
-.walk-actions button:last-child {background:var(--accent);color:#070913;margin-left:auto}
+.walk-actions button:last-child {background:var(--accent);color:rgb(var(--bg) / 100%);margin-left:auto}
 .walk-actions button:last-child:hover {background:color-mix(in srgb,var(--accent) 84%,white)}
 .walk-actions .walk-keep {max-width:145px}
 @media (min-width:900px) {
@@ -46,7 +46,7 @@
 }
 @media (max-width:899px) {
   .walk-stage header {height:calc(58px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 12px 0;gap:7px}
-  .walk-stage h2,.walk-stage h3 {font-size:19px}
+  .walk-stage h2,.walk-stage h3 {font-size:20px}
   .walk-motion span,.walk-card code {display:none}
   .walk-result {margin-top:6px;font-size:12px}
   .walk-stage header button {padding:0 8px;min-height:42px}
@@ -55,7 +55,7 @@
   .walk-track {margin:0}
   .walk-card p {font-size:14px;line-height:1.37;margin:6px 0 10px}
   .walk-actions {padding:0;border:none;margin-top:10px}
-  .walk-delta span {font-size:11px;padding:4px 7px}
+  .walk-delta span {font-size:12px;padding:4px 7px}
   #root>[data-walk] .scene-viewport {top:calc(58px + env(safe-area-inset-top));
     height:calc(100% - 64px - var(--walk-h,280px) - max(10px,env(safe-area-inset-bottom)) - env(safe-area-inset-top))}
 }
@@ -67,7 +67,7 @@
 @media (max-height:535px) and (min-width:600px) {
   #root>[data-walk] .scene-viewport {left:315px;width:calc(100% - 315px);top:58px;height:calc(100% - 58px)}
   .walk-card {top:64px;bottom:auto;left:8px;transform:none;width:302px;max-height:calc(100dvh - 72px)}
-  .walk-card p {font-size:13px}
+  .walk-card p {font-size:14px}
 }
 
-.walk-card .walk-listen {gap:7px;color:var(--accent);font-size:13px;text-align:left;padding:0 4px}
+.walk-card .walk-listen {gap:7px;color:var(--accent);font-size:14px;text-align:left;padding:0 4px}

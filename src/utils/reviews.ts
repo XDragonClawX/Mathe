@@ -1,3 +1,4 @@
+import { sessionMemory } from './sessionMemory';
 import type { learningPlan } from '../patterns/learningEntry';
 
 export const REVIEW_KEY = 'phiraum.review.v1';
@@ -13,7 +14,7 @@ export function calendarDay(now = new Date()) {
 
 export function readReviews(): History {
   try {
-    const data = JSON.parse(window.localStorage.getItem(REVIEW_KEY) ?? '{}');
+    const data = JSON.parse(sessionMemory.getItem(REVIEW_KEY) ?? '{}');
     return Object.fromEntries(Object.entries(data).filter(([key, value]) => {
       const row = value as State;
       return /^(quiz|lab)\//.test(key) && row && Number.isInteger(row.stage)
@@ -29,7 +30,7 @@ export function recordReview(key: string, correct: boolean, day = calendarDay())
   if (correct && prior?.stage && prior.due > day) return history;
   const stage = correct ? Math.min((prior?.stage ?? 0) + 1, intervals.length) : 0;
   history[key] = { stage, due: day + (intervals[stage - 1] ?? 0) };
-  try { window.localStorage.setItem(REVIEW_KEY, JSON.stringify(history)); }
+  try { sessionMemory.setItem(REVIEW_KEY, JSON.stringify(history)); }
   catch { /* The main learning path remains usable without storage. */ }
   return history;
 }

@@ -71,7 +71,7 @@ export const ShortcutHelp: React.FC<{ onClose: () => void }> = ({ onClose }) => 
             <div key={key} className="flex items-center justify-between gap-3">
               <dt className="text-neutral-400">{label}</dt>
               <dd>
-                <kbd className="font-mono-math rounded-md bg-white/[0.08] px-1.5 py-0.5 text-[11px] text-white">
+                <kbd className="font-mono-math rounded-md bg-white/[0.08] px-1.5 py-0.5 text-[12px] text-white">
                   {key}
                 </kbd>
               </dd>

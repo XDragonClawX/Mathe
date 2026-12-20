@@ -10,6 +10,7 @@ import { analysisHints } from '../patterns/callouts/analysisHints';
 import { PATTERN_CALLOUTS } from '../patterns/callouts';
 import { resolveCalloutText } from '../patterns/callouts/types';
 import type { PaletteConfig, PatternId } from '../patterns/types';
+import { MathFormula } from './MathFormula';
 
 export interface ProjectedAnchor {
   x: number;
@@ -737,7 +738,7 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
 
               {/* Header row: Label + Pin / Number / Expand toggle */}
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-medium tracking-wide text-neutral-200 truncate">
+                <span className="text-[12px] font-medium tracking-wide text-neutral-200 truncate">
                   {spec.label}
                 </span>
                 <div className="flex items-center gap-1 shrink-0">
@@ -771,7 +772,7 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
                     <Crosshair className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>}
                   <span
-                    className="font-mono-math text-[11px] font-medium"
+                    className="font-mono-math text-[12px] font-medium"
                     style={{ color: palette.accentHex }}
                   >
                     0{idx + 1}
@@ -801,12 +802,12 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
               </div>
 
               {/* Primary Live Value */}
-              <div className="font-mono-math mt-1 text-[13.5px] leading-snug font-semibold text-white break-words">
+              <div className="font-mono-math mt-1 text-[14px] leading-snug font-semibold text-white break-words">
                 {spec.value(values)}
               </div>
 
               {/* Concise Live Subline */}
-              <div className="mt-0.5 text-[11.5px] leading-snug text-neutral-300 truncate">
+              <div className="mt-0.5 text-[12px] leading-snug text-neutral-300 truncate">
                 {spec.detail(values)}
               </div>
 
@@ -815,18 +816,18 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
                 <div className="mt-2.5 pt-2.5 border-t border-white/15 space-y-2">
                   {(spec.subFormula || formula) && (
                     <div
-                      className="font-mono-math text-[11.5px] leading-snug break-words font-medium"
+                      className="text-[14px] leading-snug break-words"
                       style={{ color: palette.accentHex }}
                     >
-                      {resolveCalloutText(spec.subFormula, values) ?? formula}
+                      <MathFormula formula={resolveCalloutText(spec.subFormula, values) ?? formula ?? ""}/>
                     </div>
                   )}
                   {(spec.note || modelNote) && (
-                    <p className="text-[11.5px] leading-relaxed text-neutral-200">
+                    <p className="text-[12px] leading-relaxed text-neutral-200">
                       {resolveCalloutText(spec.note, values) ?? modelNote}
                     </p>
                   )}
-                  <div hidden={analysis} className="flex items-center justify-between gap-2 pt-1.5 border-t border-white/10 text-[10.5px] font-mono-math text-neutral-400">
+                  <div hidden={analysis} className="flex items-center justify-between gap-2 pt-1.5 border-t border-white/10 text-[12px] font-mono-math text-neutral-400">
                     <span>XYZ</span>
                     <span
                       ref={(el) => {
@@ -842,7 +843,7 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
                       type="button"
                       data-callout-action="reset-pos"
                       onClick={(e) => handleResetPin(spec.id, e)}
-                      className="mt-1 inline-flex items-center gap-1.5 text-[11px] text-neutral-300 hover:text-white transition-colors cursor-pointer"
+                      className="mt-1 inline-flex items-center gap-1.5 text-[12px] text-neutral-300 hover:text-white transition-colors cursor-pointer"
                     >
                       <RotateCcw className="w-3 h-3" aria-hidden="true" />
                       <span>Wieder automatisch verfolgen</span>

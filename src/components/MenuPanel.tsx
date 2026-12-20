@@ -54,7 +54,7 @@ export const ShortcutHint: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => (
   <kbd
-    className="hidden sm:inline font-mono-math text-[10px] text-neutral-500"
+    className="hidden sm:inline font-mono-math text-[12px] text-neutral-500"
     aria-hidden="true"
   >
     {children}
@@ -62,7 +62,7 @@ export const ShortcutHint: React.FC<{ children: React.ReactNode }> = ({
 );
 
 export const GroupTitle: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <h3 className="px-2 mb-1 text-[11px] font-medium text-neutral-500">
+  <h3 className="px-2 mb-1 text-[12px] font-medium text-neutral-500">
     {children}
   </h3>
 );

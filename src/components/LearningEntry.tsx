@@ -483,9 +483,7 @@ export default function LearningEntry({
                 <div className="learn-section-head">
                   <div>
                     <h2 id="round-title">Deine Lernrunde</h2>
-                    <p aria-live="polite">{round.ready ? round.ready+' zum Wiederholen' : 'Keine Wiederholung offen'}
-                      {round.nextDue !== undefined && ' · Nächster Termin '+(round.nextDue===today+1 ? 'morgen' : 'in '+(round.nextDue-today)+' Tagen')}
-                    </p>
+                    <p aria-live="polite">{round.ready ? round.ready+' zum Wiederholen' : 'Keine Wiederholung offen'}</p>
                   </div>
                 </div>
                 <div className="review-grid">
@@ -500,8 +498,8 @@ export default function LearningEntry({
                 {!round.cards.length && <p>Alles geschafft. Über die Lernpfade kannst du jederzeit weiterüben.</p>}
                 <details>
                   <summary>Wie entsteht meine Runde?</summary>
-                  <p>Zuerst kommen offene Fehlversuche, dann fällige Wiederholungen und neue Aufgaben. Nach einer richtigen Antwort übst du nach 1, 3, 7, 14 und danach alle 30 Tage. Bei einem Fehler kannst du gleich noch einmal üben. Deine Punkte bleiben erhalten.</p>
-                  <p>Für früher gelöste Aufgaben ohne Datum startet der Rhythmus beim Auffrischen. Deine Termine bleiben in diesem Browser.</p>
+                  <p>Zuerst kommen offene Fehlversuche, dann neue Aufgaben. Bei einem Fehler kannst du gleich noch einmal üben.</p>
+                  <p>Die Runde gilt nur für diese Sitzung. PhiRaum speichert keinen Lernstand: Nach dem Neuladen beginnst du frisch.</p>
                 </details>
               </section>
 
@@ -1584,14 +1582,14 @@ export default function LearningEntry({
                     <h2 id="learn-notes-heading">Deine Lernnotizen</h2>
                     <p>
                       Halte eigene Beobachtungen direkt im Erklärungs-Panel eines Modells
-                      fest – sie bleiben lokal in deinem Browser gespeichert.
+                      fest. Sie gelten nur für diese Sitzung – kopiere wichtige Notizen, bevor du die Seite schließt.
                     </p>
                   </div>
                 </div>
 
                 {noteEntries.length === 0 ? (
                   <p className="learn-notes-empty">
-                    Noch keine Notizen gespeichert. Öffne bei einem Modell den Bereich
+                    Noch keine Notizen. Öffne bei einem Modell den Bereich
                     „Info“ und trage unter „Eigene Notiz“ deine Erkenntnis ein.
                   </p>
                 ) : (
@@ -1727,7 +1725,7 @@ export default function LearningEntry({
 
           {/* Subtle footer with inline reset confirmation */}
           <footer className="learn-footer">
-            <span>Lernstand und Notizen werden lokal in diesem Browser gespeichert.</span>
+            <span>Lernstand und Notizen gelten nur für diese Sitzung und werden nicht gespeichert.</span>
             {!confirmReset ? (
               <button
                 type="button"
@@ -1739,7 +1737,7 @@ export default function LearningEntry({
               </button>
             ) : (
               <div className="learn-reset-confirm" role="alert">
-                <span>Besuche, Experimente, Zusatzaufgaben, Wiederholungen und Checks löschen? Deine Notizen bleiben erhalten.</span>
+                <span>Besuche, Experimente, Zusatzaufgaben, Wiederholungen und Checks dieser Sitzung zurücksetzen? Deine Notizen bleiben erhalten.</span>
                 <button
                   type="button"
                   className="learn-reset-yes"

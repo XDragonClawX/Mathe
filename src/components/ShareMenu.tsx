@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Check, Download, Link as LinkIcon } from 'lucide-react';
+import { Check, Download, Link as LinkIcon, GraduationCap } from 'lucide-react';
 import { PaletteConfig } from '../patterns/types';
 import { GroupTitle, MenuPanel, menuRowClass, SwitchRow } from './MenuPanel';
 
@@ -40,10 +40,11 @@ export const ShareMenu: React.FC<ShareMenuProps> = ({
   const [saveFailed, setSaveFailed] = useState(false);
   const copied = copiedLink === link;
 
-  const copy = async () => {
+  const lessonLink = `${link}${link.includes('?') ? '&' : '?'}start=unterricht`;
+  const copy = async (text: string = link) => {
     try {
-      await navigator.clipboard.writeText(link);
-      setCopiedLink(link);
+      await navigator.clipboard.writeText(text);
+      setCopiedLink(text);
       setCopyFailed(false);
     } catch {
       setCopyFailed(true);
@@ -72,7 +73,7 @@ export const ShareMenu: React.FC<ShareMenuProps> = ({
     >
       <section className="mt-3">
         <GroupTitle>Link</GroupTitle>
-        <p className="px-2 text-[11px] leading-relaxed text-neutral-400">
+        <p className="px-2 text-[12px] leading-relaxed text-neutral-400">
           Öffnet dieses Modell mit deinen Werten und deiner Farbstimmung.
         </p>
         <input
@@ -81,9 +82,9 @@ export const ShareMenu: React.FC<ShareMenuProps> = ({
           value={link}
           aria-label="Link zur aktuellen Ansicht"
           onFocus={(e) => e.target.select()}
-          className="mx-2 mt-2 w-[calc(100%-16px)] min-h-11 sm:min-h-8 rounded-lg bg-white/[0.05] border border-white/[0.1] px-2.5 font-mono-math text-[11px] text-neutral-200 select-text focus:outline-none focus:border-white/30"
+          className="mx-2 mt-2 w-[calc(100%-16px)] min-h-11 sm:min-h-8 rounded-lg bg-white/[0.05] border border-white/[0.1] px-2.5 font-mono-math text-[12px] text-neutral-200 select-text focus:outline-none focus:border-white/30"
         />
-        <button type="button" onClick={copy} className={`mt-1 ${menuRowClass}`}>
+        <button type="button" onClick={() => copy()} className={`mt-1 ${menuRowClass}`}>
           <span className="flex-1 text-left">
             {copied ? 'Link kopiert' : 'Link kopieren'}
           </span>
@@ -97,11 +98,25 @@ export const ShareMenu: React.FC<ShareMenuProps> = ({
             <LinkIcon className="w-3.5 h-3.5 text-neutral-400" aria-hidden="true" />
           )}
         </button>
+        <button type="button" onClick={() => copy(lessonLink)} className={menuRowClass}
+          aria-describedby="phi-lesson-link-hint">
+          <span className="flex-1 text-left">
+            {copiedLink === lessonLink ? 'Unterrichtslink kopiert' : 'Unterrichtslink kopieren'}
+          </span>
+          {copiedLink === lessonLink ? (
+            <Check className="w-3.5 h-3.5" style={{ color: palette.accentHex }} aria-hidden="true" />
+          ) : (
+            <GraduationCap className="w-3.5 h-3.5 text-neutral-400" aria-hidden="true" />
+          )}
+        </button>
+        <p id="phi-lesson-link-hint" className="px-2 text-[12px] leading-relaxed text-neutral-400">
+          Für die Klasse: öffnet das Modell mit der Erklärung, Aufgaben sind eingeschaltet.
+        </p>
         <p role="status" className="sr-only">
-          {copied ? 'Link kopiert' : ''}
+          {copiedLink === lessonLink ? 'Unterrichtslink kopiert' : copied ? 'Link kopiert' : ''}
         </p>
         {copyFailed && (
-          <p role="alert" className="px-2 text-[11px] text-red-300">
+          <p role="alert" className="px-2 text-[12px] text-red-300">
             Kopieren ging nicht. Markiere den Link oben und kopiere ihn selbst.
           </p>
         )}
@@ -164,7 +179,7 @@ export const ShareMenu: React.FC<ShareMenuProps> = ({
           <Download className="w-3.5 h-3.5 text-neutral-400" aria-hidden="true" />
         </button>
         {saveFailed && (
-          <p role="alert" className="px-2 text-[11px] text-red-300">
+          <p role="alert" className="px-2 text-[12px] text-red-300">
             Das Bild ließ sich nicht erstellen. Versuche es mit Full HD.
           </p>
         )}

@@ -1,3 +1,4 @@
+import { sessionMemory } from './sessionMemory';
 import { REVIEW_KEY } from './reviews';
 import { PATTERN_MAP, type PatternId } from '../patterns/types';
 
@@ -10,7 +11,7 @@ export type LearningNotes = Partial<Record<PatternId, string>>;
 
 function readStorageArray(key: string): string[] {
   try {
-    const raw = window.localStorage.getItem(key);
+    const raw = sessionMemory.getItem(key);
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     return Array.isArray(parsed)
@@ -23,7 +24,7 @@ function readStorageArray(key: string): string[] {
 
 function writeStorage(key: string, value: unknown): void {
   try {
-    window.localStorage.setItem(key, JSON.stringify(value));
+    sessionMemory.setItem(key, JSON.stringify(value));
   } catch {
     // Ignore quota or restricted-iframe storage errors
   }
@@ -64,7 +65,7 @@ export function saveSolvedQuiz(ids: ReadonlySet<string>): void {
 export function loadLearningNotes(): LearningNotes {
   const result: LearningNotes = {};
   try {
-    const raw = window.localStorage.getItem(NOTES_STORAGE_KEY);
+    const raw = sessionMemory.getItem(NOTES_STORAGE_KEY);
     if (!raw) return result;
     const parsed: unknown = JSON.parse(raw);
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
@@ -90,18 +91,18 @@ export function loadResearch(): Set<string> {
 }
 export function saveResearch(results: ReadonlySet<string>): boolean {
   try {
-    window.localStorage.setItem(RESEARCH_KEY, JSON.stringify([...results]));
+    sessionMemory.setItem(RESEARCH_KEY, JSON.stringify([...results]));
     return true;
   } catch { return false; }
 }
 
 export function clearLearningStorage(): void {
   try {
-    window.localStorage.removeItem(REVIEW_KEY);
-    window.localStorage.removeItem(RESEARCH_KEY);
-    window.localStorage.removeItem(EXPLORED_STORAGE_KEY);
-    window.localStorage.removeItem(DISCOVERIES_STORAGE_KEY);
-    window.localStorage.removeItem(QUIZ_STORAGE_KEY);
+    sessionMemory.removeItem(REVIEW_KEY);
+    sessionMemory.removeItem(RESEARCH_KEY);
+    sessionMemory.removeItem(EXPLORED_STORAGE_KEY);
+    sessionMemory.removeItem(DISCOVERIES_STORAGE_KEY);
+    sessionMemory.removeItem(QUIZ_STORAGE_KEY);
   } catch {
     // Ignore storage errors
   }

@@ -203,10 +203,10 @@ export const PrimeAnalyticsChart: React.FC<PrimeAnalyticsChartProps> = ({
 
       <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-white/[0.08]">
         <div className="min-w-0">
-          <h2 className="text-[11px] font-medium text-neutral-200 truncate">
+          <h2 className="text-[12px] font-medium text-neutral-200 truncate">
             Primzahl-Analyse (N={stats.limit})
           </h2>
-          <p className="font-mono-math text-[10px] text-neutral-400 truncate mt-0.5 tabular-nums">
+          <p className="font-mono-math text-[12px] text-neutral-400 truncate mt-0.5 tabular-nums">
             <span
               style={{
                 color:
@@ -260,7 +260,7 @@ export const PrimeAnalyticsChart: React.FC<PrimeAnalyticsChartProps> = ({
                 type="button"
                 aria-pressed={view === id}
                 onClick={() => setView(id)}
-                className={`flex-1 py-1 text-[10px] font-medium rounded transition-colors cursor-pointer whitespace-nowrap ${
+                className={`flex-1 py-1 text-[12px] font-medium rounded transition-colors cursor-pointer whitespace-nowrap ${
                   view === id
                     ? 'bg-white/[0.12] text-white'
                     : 'text-neutral-400 hover:text-neutral-200'
@@ -303,7 +303,7 @@ export const PrimeAnalyticsChart: React.FC<PrimeAnalyticsChartProps> = ({
                       if (!active || !payload?.length) return null;
                       const pt = payload[0].payload as DensityPoint;
                       return (
-                        <div className="phi-glass-surface rounded-lg px-2.5 py-1.5 text-[10px] font-mono-math tabular-nums">
+                        <div className="phi-glass-surface rounded-lg px-2.5 py-1.5 text-[12px] font-mono-math tabular-nums">
                           <div className="text-neutral-400 mb-0.5">Grenze x = {pt.x}</div>
                           <div style={{ color: palette.accentHex }}>π(x) = {pt.pi}</div>
                           <div style={{ color: approxColor }}>
@@ -384,7 +384,7 @@ export const PrimeAnalyticsChart: React.FC<PrimeAnalyticsChartProps> = ({
                       if (!active || !payload?.length) return null;
                       const pt = payload[0].payload as DivisorBin;
                       return (
-                        <div className="phi-glass-surface rounded-lg px-2.5 py-1.5 text-[10px] font-mono-math tabular-nums">
+                        <div className="phi-glass-surface rounded-lg px-2.5 py-1.5 text-[12px] font-mono-math tabular-nums">
                           <div className="text-neutral-300">
                             {pt.label} Teiler · {pt.hint}
                           </div>
@@ -436,7 +436,7 @@ export const PrimeAnalyticsChart: React.FC<PrimeAnalyticsChartProps> = ({
                       if (!active || !payload?.length) return null;
                       const pt = payload[0].payload as GapBin;
                       return (
-                        <div className="phi-glass-surface rounded-lg px-2.5 py-1.5 text-[10px] font-mono-math tabular-nums">
+                        <div className="phi-glass-surface rounded-lg px-2.5 py-1.5 text-[12px] font-mono-math tabular-nums">
                           <div className="text-neutral-300">
                             Abstand Δp = {pt.gap}
                             {pt.isTwin ? ' (Zwillinge)' : ''}
@@ -462,7 +462,7 @@ export const PrimeAnalyticsChart: React.FC<PrimeAnalyticsChartProps> = ({
             )}
           </div>
 
-          <div className="mt-1 px-1 flex items-center justify-between text-[10px] text-neutral-400 gap-2">
+          <div className="mt-1 px-1 flex items-center justify-between text-[12px] text-neutral-400 gap-2">
             {view === 'density' ? (
               <>
                 <div className="flex items-center gap-2.5">
@@ -489,7 +489,7 @@ export const PrimeAnalyticsChart: React.FC<PrimeAnalyticsChartProps> = ({
                   </span>
                 </div>
                 {patternId === 'ulam' && rawLimit > 400 && (
-                  <span className="font-mono-math text-[9px] text-neutral-500">
+                  <span className="font-mono-math text-[12px] text-neutral-500">
                     bis 400
                   </span>
                 )}

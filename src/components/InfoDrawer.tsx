@@ -130,17 +130,17 @@ export function InfoDrawer({
           <section className="rounded-lg bg-white/[0.03] border border-white/[0.08] p-3 space-y-2">
             {featured && (
               <>
-                <p className="text-[11px] font-medium text-neutral-400">
+                <p className="text-[12px] font-medium text-neutral-400">
                   Alltagsbezug · {featured.level}
                   {tracks.length > 0 && ` · Pfad: ${tracks[0].title}`}
                 </p>
                 <p className="text-xs leading-relaxed text-neutral-200">{featured.everyday}</p>
-                <p className="text-[11.5px] leading-relaxed text-neutral-400">{featured.relevance}</p>
+                <p className="text-[12px] leading-relaxed text-neutral-400">{featured.relevance}</p>
               </>
             )}
             <div className="flex flex-wrap items-center gap-2 pt-1">
               {experimentSolved && (
-                <span className="inline-flex items-center gap-1 text-[11.5px] text-[#f3c873]">
+                <span className="inline-flex items-center gap-1 text-[12px] text-[#f3c873]">
                   <Check size={13} aria-hidden="true" />
                   Experiment abgeschlossen
                 </span>
@@ -149,7 +149,7 @@ export function InfoDrawer({
                 <button
                   type="button"
                   onClick={onExperiment}
-                  className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-white/90 hover:text-white underline underline-offset-4 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 text-[12px] font-medium text-white/90 hover:text-white underline underline-offset-4 cursor-pointer"
                 >
                   <FlaskConical size={13} aria-hidden="true" />
                   {experimentSolved ? 'Experiment erneut öffnen' : 'Experiment starten'}
@@ -172,8 +172,8 @@ export function InfoDrawer({
                     {ex.organism}
                     <span className="font-normal text-neutral-400"> · {ex.ruleLabel}</span>
                   </p>
-                  <p className="text-[11.5px] leading-relaxed text-neutral-300">{ex.summary}</p>
-                  <p className="text-[11px] leading-relaxed text-neutral-400">{ex.comparisonFact}</p>
+                  <p className="text-[12px] leading-relaxed text-neutral-300">{ex.summary}</p>
+                  <p className="text-[12px] leading-relaxed text-neutral-400">{ex.comparisonFact}</p>
                 </div>
               ))}
             </div>
@@ -212,9 +212,9 @@ export function InfoDrawer({
                         recordReview('quiz/'+activeQuestion.id, isRight);
                         if (isRight) onMarkQuizSolved(activeQuestion.id);
                       }}
-                      className={`w-full flex items-start gap-2 rounded-lg border px-2.5 py-2 text-left text-[11.5px] leading-snug transition-colors cursor-pointer ${tone}`}
+                      className={`w-full flex items-start gap-2 rounded-lg border px-2.5 py-2 text-left text-[12px] leading-snug transition-colors cursor-pointer ${tone}`}
                     >
-                      <span className="font-mono text-[10.5px] pt-0.5 shrink-0">
+                      <span className="font-mono text-[12px] pt-0.5 shrink-0">
                         {String.fromCharCode(65 + idx)}
                       </span>
                       <span className="flex-1">{opt}</span>
@@ -225,7 +225,7 @@ export function InfoDrawer({
                 })}
               </div>
               {pickedOption !== null && (
-                <p className="text-[11.5px] leading-relaxed text-neutral-300" aria-live="polite">
+                <p className="text-[12px] leading-relaxed text-neutral-300" aria-live="polite">
                   <strong className="text-white">
                     {pickedOption === activeQuestion.correctIndex ? 'Richtig. ' : 'Nicht ganz. '}
                   </strong>
@@ -243,7 +243,7 @@ export function InfoDrawer({
                     setQuizIdx((i) => (i + 1) % modelQuestions.length);
                     setPickedOption(null);
                   }}
-                  className="inline-flex items-center gap-1 text-[11.5px] font-medium text-white/90 hover:text-white underline underline-offset-4 cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[12px] font-medium text-white/90 hover:text-white underline underline-offset-4 cursor-pointer"
                 >
                   Nächste Frage ({(quizIdx % modelQuestions.length) + 1}/{modelQuestions.length})
                   <ArrowRight size={13} aria-hidden="true" />
@@ -256,7 +256,7 @@ export function InfoDrawer({
         {onSaveNote && (
           <details className="symbol-key" open={Boolean(note && note.trim().length > 0)}>
             <summary>
-              Eigene Notiz {note?.trim() ? '· gespeichert' : ''}
+              Eigene Notiz
               <ChevronDown size={16} aria-hidden="true" />
             </summary>
             <div className="pt-2 space-y-1.5">
@@ -272,8 +272,8 @@ export function InfoDrawer({
                 placeholder="Beobachtung, Frage oder Beispiel festhalten …"
                 className="w-full rounded-lg bg-black/40 border border-white/[0.12] px-2.5 py-2 text-xs leading-relaxed text-white placeholder:text-neutral-500 focus:outline-none focus:border-white/40 resize-y"
               />
-              <p className="text-[11px] text-neutral-500">
-                Wird lokal gespeichert und erscheint im Lernkonzept unter „Begriffe &amp; Notizen“.
+              <p className="text-[12px] text-neutral-500">
+                Gilt für diese Sitzung und erscheint im Lernkonzept unter „Begriffe &amp; Notizen“.
               </p>
             </div>
           </details>
@@ -308,7 +308,7 @@ export function InfoDrawer({
             aria-label="Verwandte Modelle"
             className="pt-2.5 border-t border-white/[0.08]"
           >
-            <h3 className="text-[11px] font-medium uppercase tracking-wider text-neutral-400 mb-1.5">
+            <h3 className="text-[12px] font-medium uppercase tracking-wider text-neutral-400 mb-1.5">
               Verwandte Modelle
             </h3>
             <ul className="space-y-1">
@@ -323,7 +323,7 @@ export function InfoDrawer({
                       <span className="block text-xs font-medium text-white">
                         {PATTERN_MAP[r.id].shortLabel}
                       </span>
-                      <span className="block text-[11px] leading-snug text-neutral-400">
+                      <span className="block text-[12px] leading-snug text-neutral-400">
                         {r.reason}
                       </span>
                     </span>

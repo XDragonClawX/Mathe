@@ -62,7 +62,7 @@ export const MeasureOverlay: React.FC<MeasureOverlayProps> = ({
           {measurement.pointCount === 2 && (
             <div className="flex items-center gap-3 flex-wrap">
               <div>
-                <span className="text-[10px] uppercase tracking-wider text-neutral-400 block">
+                <span className="text-[12px] uppercase tracking-wider text-neutral-400 block">
                   Abstand d
                 </span>
                 <span
@@ -74,20 +74,20 @@ export const MeasureOverlay: React.FC<MeasureOverlayProps> = ({
               </div>
               <span className="w-px h-6 bg-white/10" aria-hidden="true" />
               <div>
-                <span className="text-[10px] uppercase tracking-wider text-neutral-400 block">
+                <span className="text-[12px] uppercase tracking-wider text-neutral-400 block">
                   Δx · Δy · Δz
                 </span>
-                <span className="font-mono-math text-[11px] text-neutral-100 tabular-nums">
+                <span className="font-mono-math text-[12px] text-neutral-100 tabular-nums">
                   {fmt(measurement.dx)} · {fmt(measurement.dy)} ·{' '}
                   {fmt(measurement.dz)}
                 </span>
               </div>
               <span className="hidden sm:block w-px h-6 bg-white/10" aria-hidden="true" />
               <div className="hidden sm:block">
-                <span className="text-[10px] uppercase tracking-wider text-neutral-400 block">
+                <span className="text-[12px] uppercase tracking-wider text-neutral-400 block">
                   ∠ AOB / rₐ·rᵦ
                 </span>
-                <span className="font-mono-math text-[11px] text-neutral-100 tabular-nums">
+                <span className="font-mono-math text-[12px] text-neutral-100 tabular-nums">
                   {fmt(measurement.angleDeg, 1)}° · {fmt(measurement.radiusA)} /{' '}
                   {fmt(measurement.radiusB)}
                 </span>

@@ -14,7 +14,7 @@ interface MicControlsProps {
 }
 
 const chipClass = (active: boolean) =>
-  `inline-flex items-center gap-1 min-h-11 sm:min-h-7 px-2 rounded-md text-[11px] transition-colors cursor-pointer whitespace-nowrap focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40 ${
+  `inline-flex items-center gap-1 min-h-11 sm:min-h-7 px-2 rounded-md text-[12px] transition-colors cursor-pointer whitespace-nowrap focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40 ${
     active
       ? 'bg-white/[0.12] text-white'
       : 'text-neutral-400 hover:bg-white/[0.08] hover:text-white'
@@ -68,18 +68,18 @@ export const MicControls: React.FC<MicControlsProps> = ({
               }}
             />
           </div>
-          <span className="font-mono-math text-[11px] text-neutral-300 min-w-[6ch] text-right">
+          <span className="font-mono-math text-[12px] text-neutral-300 min-w-[6ch] text-right">
             {frequency === null ? 'leise' : `${Math.round(frequency)} Hz`}
           </span>
         </>
       )}
 
-      <p className="w-full text-[11px] text-neutral-400">
+      <p className="w-full text-[12px] text-neutral-400">
         {hint} Wird nur im Browser ausgewertet, nichts wird gespeichert oder gesendet.
       </p>
 
       {error !== '' && (
-        <p role="alert" className="w-full text-[11px] text-red-300">
+        <p role="alert" className="w-full text-[12px] text-red-300">
           {error}
         </p>
       )}

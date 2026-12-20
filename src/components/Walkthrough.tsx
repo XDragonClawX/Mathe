@@ -5,6 +5,7 @@ import { lessonCue, WALKS, type WalkId } from '../patterns/walkthroughs';
 import { numberText, observation } from '../patterns/discovery';
 import { formatExponentialFormula, formatLinearFormula, formatParabolaFormula } from '../utils/formulaParser';
 import './walkthrough.css';
+import { MathFormula } from './MathFormula';
 
 type Values = Record<string, number>;
 interface Props {
@@ -133,7 +134,7 @@ export default function Walkthrough({ id, sound, ambient, toggleSound, onPreview
         </button>
       )}
       {result && <output className="walk-result">{result}</output>}
-      <code>{formula}</code>
+      <MathFormula formula={formula} className="walk-formula"/>
       <div className="walk-actions">
         <button type="button" disabled={!index} aria-label="Vorheriger Schritt" onClick={() => jump(index - 1)}><ArrowLeft size={17}/></button>
         {last ? <button type="button" onClick={() => jump(0)}><RotateCcw size={15}/> Nochmal</button> :

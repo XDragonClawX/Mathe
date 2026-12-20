@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Pause, Play, X } from 'lucide-react';
 import { PaletteConfig, PatternDef } from '../patterns/types';
+import { MathFormula } from './MathFormula';
 
 export interface PresentationSettings {
   /** Label of a model category, empty for all models */
@@ -97,10 +98,10 @@ export const Presentation: React.FC<PresentationProps> = ({
           {pattern.title}
         </h1>
         <p
-          className="font-mono-math mt-1 text-xs sm:text-base"
+          className="mt-1 text-sm sm:text-xl"
           style={{ color: palette.accentHex }}
         >
-          {formula}
+          <MathFormula formula={formula}/>
         </p>
       </div>
 

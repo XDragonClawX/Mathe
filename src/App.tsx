@@ -155,6 +155,8 @@ import {
   saveSolvedQuiz,
   type LearningNotes,
 } from './utils/learningProgress';
+import { useStageFocus } from './hooks/useStageFocus';
+import { enableTasks, useTasksEnabled } from './hooks/useTasksEnabled';
 
 const DEFAULT_PATTERN: PatternId = 'fibonacci';
 
@@ -254,6 +256,7 @@ function useSceneLayer(
 
 export default function App() {
   const mountRef = useRef<HTMLDivElement | null>(null);
+  useStageFocus(mountRef);
   const controllerRef = useRef<MathSceneController | null>(null);
   const synthRef = useRef<AmbientSynth | null>(null);
   const calloutsRef = useRef<TechCalloutsHandle | null>(null);
@@ -513,7 +516,16 @@ export default function App() {
   const has2DAnalysis = supports2DAnalysis(patternId);
   const leftColumnOpen = desktop && !walk && !presenting && (valuesOpen || modelMenuOpen || labOpen);
   const reading = openMenu === 'info' && !presenting;
-  const canExperiment = !activeTour && !stepExplain && !measurement.active && !webglError && !contextLost && !patternError;
+  const { enabled: tasksEnabled } = useTasksEnabled();
+  useEffect(() => { if (!tasksEnabled) setLabOpen(false); }, [tasksEnabled]);
+  // Unterrichtslink (#/pi?start=unterricht): Erklärung offen, Aufgaben eingeschaltet
+  useEffect(() => {
+    if (!/[?&]start=unterricht\b/.test(window.location.hash)) return;
+    enableTasks();
+    setOpenMenu('info');
+  }, []);
+  const canWalk = !activeTour && !stepExplain && !measurement.active && !webglError && !contextLost && !patternError;
+  const canExperiment = tasksEnabled && canWalk;
   const spiralShown = spiralGuideVisible && supportsSpiralGuide(patternId);
 
   const mic = useMicrophone(patternId, allValuesRef, controllerRef);
@@ -2278,7 +2290,7 @@ export default function App() {
             spiralMode={spiralMode}
             onChangeSpiralMode={handleChangeSpiralMode}
             stepActive={stepExplain !== null}
-            canWalk={canExperiment}
+            canWalk={canWalk}
             onStartStep={startWalk}
             onCurve={has2DAnalysis ? () => { toggleMenu('info'); setCurveOpen(true); } : undefined}
           />
@@ -2382,7 +2394,7 @@ export default function App() {
                   </span>
                 </>
               ) : (
-                <span className="text-[11px] text-neutral-400 whitespace-nowrap">
+                <span className="text-[12px] text-neutral-400 whitespace-nowrap">
                   · Ziehen
                 </span>
               )}

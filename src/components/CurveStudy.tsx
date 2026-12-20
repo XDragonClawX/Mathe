@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { analyse, expression, num, primitive } from '../utils/curveStudy';
 import './curveStudy.css';
+import { MathFormula } from './MathFormula';
 
 type Props = { formula: string; radius: number; onTangent: () => void; onIntegral: () => void;
   tangent: boolean; integral: boolean };
@@ -38,7 +39,7 @@ export default function CurveStudy({formula, radius, onTangent, onIntegral, tang
     {label} ({num(t)} | {num(f(t))})</button>;
   return <section className="curve-study">
     <h3>Kurvendiskussion</h3>
-    <div className="lesson-formula">{formula}</div>
+    <div className="lesson-formula"><MathFormula formula={formula}/></div>
     <div className="curve-switch" role="group" aria-label="Graph auswählen">
       {['f(x)','f′(x)','f″(x)'].map((name,i)=><button type="button" key={i} style={{color:colors[i]}}
         aria-pressed={layer===i} onClick={()=>setLayer(i)}>{name}</button>)}

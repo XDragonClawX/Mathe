@@ -124,10 +124,10 @@ export const FibonacciGrowthChart: React.FC<FibonacciGrowthChartProps> = ({
       {/* Header bar with live numeric metrics & collapse toggle */}
       <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-white/[0.08]">
         <div className="min-w-0">
-          <h2 className="text-[11px] font-medium text-neutral-200 truncate">
+          <h2 className="text-[12px] font-medium text-neutral-200 truncate">
             Wachstum &amp; φ-Divergenz
           </h2>
-          <p className="font-mono-math text-[10px] text-neutral-400 truncate mt-0.5">
+          <p className="font-mono-math text-[12px] text-neutral-400 truncate mt-0.5">
             <span style={{ color: palette.accentHex }}>
               {currentPoint.growth.toFixed(0)}%
             </span>
@@ -196,7 +196,7 @@ export const FibonacciGrowthChart: React.FC<FibonacciGrowthChartProps> = ({
                     if (!active || !payload || !payload.length) return null;
                     const pt = payload[0].payload as GrowthPoint;
                     return (
-                      <div className="phi-glass-surface rounded-lg px-2.5 py-1.5 text-[10px] font-mono-math">
+                      <div className="phi-glass-surface rounded-lg px-2.5 py-1.5 text-[12px] font-mono-math">
                         <div className="text-neutral-400 mb-0.5">
                           Phase {pt.pct}% · {pt.seedCount} Kerne
                         </div>
@@ -263,7 +263,7 @@ export const FibonacciGrowthChart: React.FC<FibonacciGrowthChartProps> = ({
           </div>
 
           {/* Minimal unboxed legend */}
-          <div className="mt-1 px-1 flex items-center justify-between text-[10px] text-neutral-400">
+          <div className="mt-1 px-1 flex items-center justify-between text-[12px] text-neutral-400">
             <div className="flex items-center gap-3">
               <span className="inline-flex items-center gap-1.5">
                 <span

@@ -57,7 +57,7 @@ export const StepExplainCard: React.FC<StepExplainCardProps> = ({
   } else if (early) {
     body = (
       <>
-        <p className="font-mono-math text-[13px] text-neutral-100">
+        <p className="font-mono-math text-[14px] text-neutral-100">
           {seed - 1} × {fmt(angle, 2)}° = {fmt(turns.total)}°
           {turns.turns > 0 && (
             <>
@@ -98,13 +98,13 @@ export const StepExplainCard: React.FC<StepExplainCardProps> = ({
               style={{ color: palette.accentHex }}
             />
             <span
-              className="text-[11px] font-medium uppercase tracking-wider"
+              className="text-[12px] font-medium uppercase tracking-wider"
               style={{ color: palette.accentHex }}
             >
               Samen für Samen
             </span>
           </div>
-          <span className="font-mono-math text-[11px] text-neutral-400">
+          <span className="font-mono-math text-[12px] text-neutral-400">
             {seed} / {count}
           </span>
         </div>
@@ -115,7 +115,7 @@ export const StepExplainCard: React.FC<StepExplainCardProps> = ({
         <p className="sr-only" aria-live="polite">
           {done ? 'Die Blume ist fertig.' : seed === 1 ? 'Erklärung gestartet.' : ''}
         </p>
-        <div className="mt-1 space-y-1 text-[13px] leading-relaxed text-neutral-300">
+        <div className="mt-1 space-y-1 text-[14px] leading-relaxed text-neutral-300">
           {body}
         </div>
 

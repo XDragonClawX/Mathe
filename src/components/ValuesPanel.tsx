@@ -35,6 +35,7 @@ import { supportsSpiralGuide } from '../patterns/categories';
 import { supportsPrimeFilter } from '../patterns/primeFilter';
 import type { ProfileControls } from '../audio/preferences';
 import { ErrorBoundary } from './ErrorBoundary';
+import { MathFormula } from './MathFormula';
 
 const SoundPanel = React.lazy(() => import('./SoundPanel'));
 
@@ -216,7 +217,7 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
             }
           />
           {bookmarks.length > 0 && (
-            <span className="font-mono-math text-[10px]">{bookmarks.length}</span>
+            <span className="font-mono-math text-[12px]">{bookmarks.length}</span>
           )}
         </button>
         <button
@@ -287,7 +288,7 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
               />
               <button
                 type="submit"
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-medium rounded-lg bg-white/[0.12] hover:bg-white/[0.2] text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[12px] font-medium rounded-lg bg-white/[0.12] hover:bg-white/[0.2] text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40"
                 style={{ boxShadow: `inset 0 0 0 1px ${palette.accentHex}55` }}
               >
                 <Plus className="w-3.5 h-3.5" aria-hidden="true" />
@@ -298,7 +299,7 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
             {/* Saved Bookmarks List */}
             <div className="mt-2.5 max-h-[210px] overflow-y-auto space-y-1 no-scrollbar">
               {bookmarks.length === 0 ? (
-                <p className="py-4 text-center text-[11px] text-neutral-500">
+                <p className="py-4 text-center text-[12px] text-neutral-500">
                   Noch keine Favoriten für {activePattern.shortLabel}.
                 </p>
               ) : (
@@ -331,7 +332,7 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
                         >
                           {bm.name}
                         </div>
-                        <div className="font-mono-math text-[10px] text-neutral-500 truncate mt-0.5">
+                        <div className="font-mono-math text-[12px] text-neutral-500 truncate mt-0.5">
                           {summarizeBookmarkValues(activePattern, bm.values)}
                         </div>
                       </button>
@@ -363,7 +364,7 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
           </ErrorBoundary>
         )}
         {onCurve && <button className="walk-start" type="button" onClick={onCurve}>Kurvendiskussion</button>}
-        <div className="live-formula"><span>Formel</span><code>{formula}</code></div>
+        <div className="live-formula"><span>Formel</span><MathFormula formula={formula}/></div>
         {activePattern.id !== 'fibonacci' && canWalk && (
           <button type="button" className="walk-start" onClick={onStartStep}>
             <Footprints size={16} aria-hidden="true"/> Schritt für Schritt
@@ -412,7 +413,7 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
                 type="button"
                 onClick={onReplayBloom}
                 title="Spiralförmiges Aufblühen abspielen"
-                className="inline-flex items-center justify-center gap-1.5 min-h-11 min-w-11 sm:min-h-0 sm:min-w-0 px-2.5 py-1 text-[11px] font-medium rounded-lg bg-white/[0.08] hover:bg-white/[0.15] text-neutral-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/40"
+                className="inline-flex items-center justify-center gap-1.5 min-h-11 min-w-11 sm:min-h-0 sm:min-w-0 px-2.5 py-1 text-[12px] font-medium rounded-lg bg-white/[0.08] hover:bg-white/[0.15] text-neutral-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/40"
               >
                 <Sprout
                   className="w-3.5 h-3.5"
@@ -432,7 +433,7 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
                     : 'Wachstumsschleife aktivieren'
                 }
                 aria-label="Wachstumsschleife umschalten"
-                className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/40 ${
+                className={`inline-flex items-center gap-1 px-2 py-1 text-[12px] font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/40 ${
                   bloomLoop
                     ? 'bg-white/[0.14] text-white'
                     : 'text-neutral-400 hover:text-neutral-200 hover:bg-white/[0.06]'
@@ -482,7 +483,7 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
         {activePattern.id === 'fourier' && (
           <div className="pt-2.5 border-t border-white/[0.08] flex flex-col gap-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] font-medium text-neutral-300">
+              <span className="text-[12px] font-medium text-neutral-300">
                 Obertöne (f₁ – f₈)
               </span>
               <div
@@ -502,7 +503,7 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
                       onClick={() => onApplyFourierPreset(preset)}
                       aria-pressed={isMatch}
                       disabled={lockedKeys.length > 0}
-                      className={`disabled:opacity-50 disabled:pointer-events-none px-2 py-0.5 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/40 ${
+                      className={`disabled:opacity-50 disabled:pointer-events-none px-2 py-0.5 text-[12px] font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/40 ${
                         isMatch
                           ? 'bg-white/[0.14] text-white'
                           : 'text-neutral-400 hover:text-neutral-200 hover:bg-white/[0.06]'
@@ -542,7 +543,7 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
             <button
               type="button"
               onClick={onResetPi}
-              className="inline-flex items-center justify-center gap-1.5 min-h-11 min-w-11 sm:min-h-0 sm:min-w-0 px-2.5 py-1 text-[11px] font-medium rounded-lg bg-white/[0.07] hover:bg-white/[0.14] text-neutral-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/40"
+              className="inline-flex items-center justify-center gap-1.5 min-h-11 min-w-11 sm:min-h-0 sm:min-w-0 px-2.5 py-1 text-[12px] font-medium rounded-lg bg-white/[0.07] hover:bg-white/[0.14] text-neutral-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/40"
             >
               <RotateCcw
                 className="w-3 h-3"
