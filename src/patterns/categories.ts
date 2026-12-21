@@ -10,24 +10,19 @@ export interface ModelCategory {
 
 export const MODEL_CATEGORIES: ModelCategory[] = [
   {
-    world: 'garden',
-    label: 'Natur & Wachstum',
-    ids: ['fibonacci', 'fibSphere', 'nautilus', 'rose', 'lsystem', 'barnsley', 'helix'],
+    world: 'plane',
+    label: '2D-Gleichungen & Kreisbewegung',
+    ids: ['linear2d', 'parabola2d', 'exponential2d', 'plotter2d', 'euler2d'],
   },
   {
     world: 'numbers',
     label: 'Zahlen & Funktionen',
-    ids: ['pi', 'ulam', 'sieve', 'primeCount', 'growth'],
+    ids: ['pi', 'growth', 'sieve', 'primeCount', 'ulam'],
   },
   {
-    world: 'plane',
-    label: '2D-Gleichungen & Kreisbewegung',
-    ids: ['linear2d', 'exponential2d', 'parabola2d', 'plotter2d', 'euler2d'],
-  },
-  {
-    world: 'chaos',
-    label: 'Chaos & Fraktale',
-    ids: ['lorenz', 'rossler', 'aizawa', 'pendulum', 'mandelbrot', 'cosmicfractal'],
+    world: 'garden',
+    label: 'Natur & Wachstum',
+    ids: ['fibonacci', 'fibSphere', 'nautilus', 'rose', 'lsystem', 'barnsley', 'helix'],
   },
   {
     world: 'wave',
@@ -38,14 +33,19 @@ export const MODEL_CATEGORIES: ModelCategory[] = [
     world: 'shape',
     label: 'Formen & Topologie',
     ids: [
-      'torusknot',
+      'platonic',
+      'hyperboloid',
       'mobius',
       'klein',
-      'tesseract',
-      'hyperboloid',
+      'torusknot',
       'superformula',
-      'platonic',
+      'tesseract',
     ],
+  },
+  {
+    world: 'chaos',
+    label: 'Chaos & Fraktale',
+    ids: ['pendulum', 'lorenz', 'rossler', 'aizawa', 'mandelbrot', 'cosmicfractal'],
   },
   {
     world: 'orbits',
@@ -62,19 +62,9 @@ export const MODEL_CATEGORIES: ModelCategory[] = [
     ],
   },
   {
-    world: 'gravity',
-    label: 'Relativität & Schwarze Löcher',
-    ids: ['geodesics', 'kerr', 'accretion', 'gravwaves', 'bhmerger', 'timedilation'],
-  },
-  {
-    world: 'galaxies',
-    label: 'Galaxien & Strukturen',
-    ids: ['galaxy', 'galaxyform', 'galaxymerge', 'darkmatter', 'plummer', 'voronoi'],
-  },
-  {
-    world: 'space',
-    label: 'Kosmologie & Raumzeit',
-    ids: ['inflation', 'expansion', 'friedmann', 'spacetime', 'cmb'],
+    world: 'planets',
+    label: 'Planetensysteme',
+    ids: ['saturnrings', 'retrograde', 'eclipse', 'analemma', 'lightcurve'],
   },
   {
     world: 'stars',
@@ -82,9 +72,19 @@ export const MODEL_CATEGORIES: ModelCategory[] = [
     ids: ['pulsar', 'supernova', 'pulsation', 'planck', 'hrd', 'gaussian', 'montecarlo'],
   },
   {
-    world: 'planets',
-    label: 'Planetensysteme',
-    ids: ['saturnrings', 'retrograde', 'eclipse', 'analemma', 'lightcurve'],
+    world: 'galaxies',
+    label: 'Galaxien & Strukturen',
+    ids: ['galaxy', 'galaxyform', 'galaxymerge', 'darkmatter', 'plummer', 'voronoi'],
+  },
+  {
+    world: 'gravity',
+    label: 'Relativität & Schwarze Löcher',
+    ids: ['geodesics', 'kerr', 'accretion', 'gravwaves', 'bhmerger', 'timedilation'],
+  },
+  {
+    world: 'space',
+    label: 'Kosmologie & Raumzeit',
+    ids: ['inflation', 'expansion', 'friedmann', 'spacetime', 'cmb'],
   },
   {
     world: 'plasma',
@@ -102,14 +102,14 @@ export const MODEL_CATEGORIES: ModelCategory[] = [
     ids: ['orbital_s', 'orbital_p', 'orbital_d', 'orbital_f'],
   },
   {
-    world: 'biology',
-    label: 'Biologie & Biophysik',
-    ids: ['protein', 'mitosis', 'axon'],
-  },
-  {
     world: 'crystal',
     label: 'Kristallografie & Festkörper',
     ids: ['bravais', 'buckyball', 'quasicrystal'],
+  },
+  {
+    world: 'biology',
+    label: 'Biologie & Biophysik',
+    ids: ['protein', 'mitosis', 'axon'],
   },
 ];
 

@@ -3,11 +3,32 @@ import { analyse, expression, num, primitive } from '../utils/curveStudy';
 import './curveStudy.css';
 import { MathFormula } from './MathFormula';
 
-type Props = { formula: string; radius: number; onTangent: () => void; onIntegral: () => void;
-  tangent: boolean; integral: boolean };
+type Props = {
+  formula: string;
+  radius: number;
+  onTangent: () => void;
+  onToggleAnimateTangent: () => void;
+  onChangeTangentSpeed: (next: number) => void;
+  onIntegral: () => void;
+  tangent: boolean;
+  animateTangent: boolean;
+  tangentSpeed: number;
+  integral: boolean;
+};
 const colors = ['var(--accent)', '#89dafa', '#efa4cf'];
 
-export default function CurveStudy({formula, radius, onTangent, onIntegral, tangent, integral}: Props) {
+export default function CurveStudy({
+  formula,
+  radius,
+  onTangent,
+  onToggleAnimateTangent,
+  onChangeTangentSpeed,
+  onIntegral,
+  tangent,
+  animateTangent,
+  tangentSpeed,
+  integral,
+}: Props) {
   const [range, setRange] = useState(radius);
   const [probe, setProbe] = useState(0);
   const [layer, setLayer] = useState(0);
@@ -81,7 +102,29 @@ export default function CurveStudy({formula, radius, onTangent, onIntegral, tang
       <p>{dp?'Die Potenzregel macht aus a·xⁿ den Term n·a·xⁿ⁻¹. Konstanten fallen weg.':'Die Sekantensteigung zwischen x−h und x+h nähert sich für kleine h der Ableitung, sofern diese existiert.'} Bei f′ = 0 prüfst du den Vorzeichenwechsel. Von + zu − entsteht ein Hochpunkt, umgekehrt ein Tiefpunkt.</p>
       <div className="curve-points">{points.filter(pt=>pt.label!=='Wendepunkt').slice(0,20).map(pt=>point(pt.x,pt.label))}</div>
       {rising.map(text=><p key={text}>{text}</p>)}
-      <button type="button" aria-pressed={tangent} onClick={onTangent}>Tangente und Ableitung {tangent?'ausblenden':'zeigen'}</button>
+      <div className="curve-points">
+        <button type="button" aria-pressed={tangent} onClick={onTangent}>
+          Tangente und Ableitung {tangent ? 'ausblenden' : 'zeigen'}
+        </button>
+        {tangent && (
+          <button type="button" aria-pressed={animateTangent} onClick={onToggleAnimateTangent}>
+            Steigungsdreieck {animateTangent ? 'anhalten' : 'wandern lassen'}
+          </button>
+        )}
+      </div>
+      {tangent && animateTangent && (
+        <label>
+          Geschwindigkeit {num(tangentSpeed)}×
+          <input
+            type="range"
+            min={0.2}
+            max={3.0}
+            step={0.1}
+            value={tangentSpeed}
+            onChange={(e) => onChangeTangentSpeed(+e.target.value)}
+          />
+        </label>
+      )}
     </details>
     <details open>
       <summary>4 · Krümmung und Wendepunkte</summary>

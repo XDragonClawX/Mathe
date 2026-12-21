@@ -149,6 +149,7 @@ export interface Analysis2DOverlay {
   getState: () => Analysis2DState;
   setState: (next: Partial<Analysis2DState>) => void;
   sync: (input: AnalysisSyncInput) => AnalysisSyncOutput;
+  advance: (delta: number) => void;
   getDragHandles: () => DragHandleSpec[];
   onDragHandle: (handleId: string, localPoint: THREE.Vector3) => DragUpdateResult | null;
   dispose: () => void;
@@ -156,6 +157,34 @@ export interface Analysis2DOverlay {
 
 const NEG_COLOR = new THREE.Color('#ff6b7a');
 const WHITE = new THREE.Color('#ffffff');
+
+function writeBarQuad(
+  arr: Float32Array,
+  vertOffset: number,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  halfWidth: number,
+  z: number
+): void {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const len = Math.hypot(dx, dy);
+  const o = vertOffset * 3;
+  if (len < 1e-6) {
+    arr.fill(0, o, o + 18);
+    return;
+  }
+  const nx = (-dy / len) * halfWidth;
+  const ny = (dx / len) * halfWidth;
+  arr[o] = x1 - nx; arr[o + 1] = y1 - ny; arr[o + 2] = z;
+  arr[o + 3] = x2 - nx; arr[o + 4] = y2 - ny; arr[o + 5] = z;
+  arr[o + 6] = x2 + nx; arr[o + 7] = y2 + ny; arr[o + 8] = z;
+  arr[o + 9] = x1 - nx; arr[o + 10] = y1 - ny; arr[o + 11] = z;
+  arr[o + 12] = x2 + nx; arr[o + 13] = y2 + ny; arr[o + 14] = z;
+  arr[o + 15] = x1 + nx; arr[o + 16] = y1 + ny; arr[o + 17] = z;
+}
 
 export function createAnalysis2DOverlay(initialPalette: PaletteConfig): Analysis2DOverlay {
   const group = new THREE.Group();
@@ -180,32 +209,52 @@ export function createAnalysis2DOverlay(initialPalette: PaletteConfig): Analysis
   derivLine.renderOrder = 3;
   group.add(derivLine);
 
-  // --- Tangent line & slope triangle ---
-  const tangentPos = new Float32Array(2 * 3);
+  // --- Tangent line & slope triangle (thick ribbons + fill + right-angle corner) ---
+  const tangentBarPos = new Float32Array(6 * 3);
   const tangentGeo = new THREE.BufferGeometry();
-  tangentGeo.setAttribute('position', new THREE.BufferAttribute(tangentPos, 3));
-  const tangentMat = new THREE.LineBasicMaterial({
+  tangentGeo.setAttribute('position', new THREE.BufferAttribute(tangentBarPos, 3));
+  const tangentMat = new THREE.MeshBasicMaterial({
     color: '#ffe082',
     transparent: true,
-    opacity: 0.96,
+    opacity: 0.94,
+    side: THREE.DoubleSide,
     depthWrite: false,
     toneMapped: false,
   });
-  const tangentLine = new THREE.Line(tangentGeo, tangentMat);
+  const tangentLine = new THREE.Mesh(tangentGeo, tangentMat);
   tangentLine.frustumCulled = false;
   tangentLine.renderOrder = 5;
   group.add(tangentLine);
 
-  const triPos = new Float32Array(4 * 3);
-  const triGeo = new THREE.BufferGeometry();
-  triGeo.setAttribute('position', new THREE.BufferAttribute(triPos, 3));
-  const triMat = new THREE.LineBasicMaterial({
+  const triFillPos = new Float32Array(3 * 3);
+  const triFillGeo = new THREE.BufferGeometry();
+  triFillGeo.setAttribute('position', new THREE.BufferAttribute(triFillPos, 3));
+  const triFillMat = new THREE.MeshBasicMaterial({
     color: '#ffe082',
     transparent: true,
-    opacity: 0.72,
+    opacity: 0.18,
+    side: THREE.DoubleSide,
     depthWrite: false,
+    toneMapped: false,
   });
-  const triLines = new THREE.LineSegments(triGeo, triMat);
+  const triFill = new THREE.Mesh(triFillGeo, triFillMat);
+  triFill.frustumCulled = false;
+  triFill.renderOrder = 3;
+  group.add(triFill);
+
+  // 4 ribbon segments: Δx leg, Δy leg, and 2 tiny right-angle corner legs
+  const triPos = new Float32Array(4 * 6 * 3);
+  const triGeo = new THREE.BufferGeometry();
+  triGeo.setAttribute('position', new THREE.BufferAttribute(triPos, 3));
+  const triMat = new THREE.MeshBasicMaterial({
+    color: '#ffd54f',
+    transparent: true,
+    opacity: 0.95,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const triLines = new THREE.Mesh(triGeo, triMat);
   triLines.frustumCulled = false;
   triLines.renderOrder = 4;
   group.add(triLines);
@@ -321,11 +370,21 @@ export function createAnalysis2DOverlay(initialPalette: PaletteConfig): Analysis
 
   // Labels
   const lblTan = makeSprite('f′(x₀)', '#ffe082');
+  const lblDx = makeSprite('Δx', '#ffe082');
+  const lblDy = makeSprite('Δy', '#ffe082');
   const lblDeriv = makeSprite('f′(x)', `#${derivColor.getHexString()}`);
   const lblInt = makeSprite('∫ = 0', initialPalette.core);
   const lblA = makeSprite('a', initialPalette.core);
   const lblB = makeSprite('b', initialPalette.core);
-  group.add(lblTan.sprite, lblDeriv.sprite, lblInt.sprite, lblA.sprite, lblB.sprite);
+  group.add(
+    lblTan.sprite,
+    lblDx.sprite,
+    lblDy.sprite,
+    lblDeriv.sprite,
+    lblInt.sprite,
+    lblA.sprite,
+    lblB.sprite
+  );
 
   let lastTangentAnchor: [number, number, number] = [1.5, 0, 0];
   let lastAnchorA: [number, number, number] = [0, 0, 0];
@@ -376,10 +435,13 @@ export function createAnalysis2DOverlay(initialPalette: PaletteConfig): Analysis
     const showTan = state.showTangent;
     derivLine.visible = showTan;
     tangentLine.visible = showTan;
+    triFill.visible = showTan;
     triLines.visible = showTan;
     tanDot.visible = showTan;
     tanRing.visible = showTan;
     lblTan.sprite.visible = showTan;
+    lblDx.sprite.visible = showTan;
+    lblDy.sprite.visible = showTan;
     lblDeriv.sprite.visible = showTan;
 
     if (showTan) {
@@ -391,12 +453,16 @@ export function createAnalysis2DOverlay(initialPalette: PaletteConfig): Analysis
       const y0 = Number.isFinite(y0Raw) ? y0Raw : 0;
       const slope = numericDerivative(fn, x0);
       // A central difference alone incorrectly reports a horizontal tangent at |x| = 0.
-      const h = Math.max(1e-4, Math.abs(x0)*1e-4);
-      const left = (y0Raw-safeEval(fn,x0-h))/h;
-      const right = (safeEval(fn,x0+h)-y0Raw)/h;
-      const regular = Number.isFinite(slope) && Math.abs(left-right) < .02*(1+Math.abs(left)+Math.abs(right));
+      const h = Math.max(1e-4, Math.abs(x0) * 1e-4);
+      const left = (y0Raw - safeEval(fn, x0 - h)) / h;
+      const right = (safeEval(fn, x0 + h) - y0Raw) / h;
+      const regular =
+        Number.isFinite(slope) &&
+        Math.abs(left - right) < 0.02 * (1 + Math.abs(left) + Math.abs(right));
       const safeSlope = regular ? slope : 0;
-      tangentLine.visible = triLines.visible = regular;
+      tangentLine.visible = triFill.visible = triLines.visible = regular;
+      lblDx.sprite.visible = regular;
+      lblDy.sprite.visible = regular;
 
       // Dashed derivative curve f'(x)
       let dv = 0;
@@ -438,44 +504,94 @@ export function createAnalysis2DOverlay(initialPalette: PaletteConfig): Analysis
       derivGeo.setDrawRange(0, dv);
       if (!labelPlaced) lblDeriv.sprite.visible = false;
 
-      // Tangent line spanning ±22% of domain width around x0
-      const halfTanX = spanX * 0.22;
+      // Bold tangent line spanning ±24% of domain width around x0
+      const lineHalfW = Math.max(0.018, markerR * 0.145);
+      const halfTanX = spanX * 0.24;
       const txA = x0 - halfTanX;
       const txB = x0 + halfTanX;
       const tyA = y0 + safeSlope * (txA - x0);
       const tyB = y0 + safeSlope * (txB - x0);
-      tangentPos[0] = txA * xVisualScale;
-      tangentPos[1] = tyA;
-      tangentPos[2] = 0.015;
-      tangentPos[3] = txB * xVisualScale;
-      tangentPos[4] = tyB;
-      tangentPos[5] = 0.015;
+      writeBarQuad(
+        tangentBarPos,
+        0,
+        txA * xVisualScale,
+        tyA,
+        txB * xVisualScale,
+        tyB,
+        lineHalfW * 0.85,
+        0.018
+      );
       tangentGeo.attributes.position.needsUpdate = true;
 
-      // Slope triangle at x0
-      const dxTri = spanX * 0.085;
+      // Prominent right slope triangle (Steigungsdreieck) at x0
+      const rawDx = Math.max(0.6, Math.min(spanX * 0.16, Math.abs(safeSlope) > 2.5 ? (spanY * 0.26) / Math.abs(safeSlope) : spanX * 0.13));
+      const dxSign = x0 + rawDx > xMax - padX ? -1 : 1;
+      const dxTri = dxSign * Math.max(0.35, rawDx);
       const dyTri = safeSlope * dxTri;
       const wx0 = x0 * xVisualScale;
       const wx1 = (x0 + dxTri) * xVisualScale;
-      triPos[0] = wx0; triPos[1] = y0; triPos[2] = 0.012;
-      triPos[3] = wx1; triPos[4] = y0; triPos[5] = 0.012;
-      triPos[6] = wx1; triPos[7] = y0; triPos[8] = 0.012;
-      triPos[9] = wx1; triPos[10] = y0 + dyTri; triPos[11] = 0.012;
+      const y1 = y0 + dyTri;
+
+      // Filled translucent right triangle
+      triFillPos[0] = wx0; triFillPos[1] = y0; triFillPos[2] = 0.012;
+      triFillPos[3] = wx1; triFillPos[4] = y0; triFillPos[5] = 0.012;
+      triFillPos[6] = wx1; triFillPos[7] = y1; triFillPos[8] = 0.012;
+      triFillGeo.attributes.position.needsUpdate = true;
+
+      // Bold Δx and Δy legs
+      writeBarQuad(triPos, 0, wx0, y0, wx1, y0, lineHalfW, 0.019);
+      writeBarQuad(triPos, 6, wx1, y0, wx1, y1, lineHalfW, 0.019);
+
+      // Right-angle corner square marker inside the triangle corner at (wx1, y0)
+      const wSpan = Math.abs(wx1 - wx0);
+      const hSpan = Math.abs(dyTri);
+      const showCorner = regular && wSpan > markerR * 1.4 && hSpan > markerR * 1.4;
+      if (showCorner) {
+        const cLen = Math.min(markerR * 1.15, wSpan * 0.28, hSpan * 0.28);
+        const cx = wx1 - Math.sign(wx1 - wx0) * cLen;
+        const cy = y0 + Math.sign(dyTri || 1) * cLen;
+        const cw = lineHalfW * 0.65;
+        writeBarQuad(triPos, 12, cx, y0, cx, cy, cw, 0.02);
+        writeBarQuad(triPos, 18, cx, cy, wx1, cy, cw, 0.02);
+      } else {
+        triPos.fill(0, 12 * 3, 24 * 3);
+      }
       triGeo.attributes.position.needsUpdate = true;
 
-      tanDot.position.set(wx0, y0, 0.03);
-      tanDot.scale.setScalar(markerR * 0.92);
-      tanRing.position.set(wx0, y0, 0.025);
-      tanRing.scale.setScalar(markerR * 1.05);
+      // Clear Δx and Δy labels outside the triangle legs
+      if (regular) {
+        const dxIsBelow = dyTri >= 0;
+        lblDx.sprite.scale.set(lblScale * 2.0, lblScale * 0.72, 1);
+        lblDx.sprite.position.set(
+          (wx0 + wx1) * 0.5,
+          y0 + (dxIsBelow ? -markerR * 2.35 : markerR * 2.35),
+          0.055
+        );
+        lblDx.setText(`Δx = ${formatCompactNumber(dxTri)}`, '#ffe082');
 
-      lblTan.sprite.scale.set(lblScale * 2.7, lblScale * 0.85, 1);
+        lblDy.sprite.scale.set(lblScale * 2.0, lblScale * 0.72, 1);
+        const dySide = dxSign >= 0 ? 1 : -1;
+        lblDy.sprite.position.set(
+          wx1 + dySide * lblScale * 1.15,
+          (y0 + y1) * 0.5,
+          0.055
+        );
+        lblDy.setText(`Δy = ${formatCompactNumber(dyTri)}`, '#ffe082');
+      }
+
+      tanDot.position.set(wx0, y0, 0.032);
+      tanDot.scale.setScalar(markerR * 0.96);
+      tanRing.position.set(wx0, y0, 0.026);
+      tanRing.scale.setScalar(markerR * 1.12);
+
+      lblTan.sprite.scale.set(lblScale * 2.85, lblScale * 0.88, 1);
       lblTan.sprite.position.set(
-        wx0,
-        y0 + (safeSlope >= 0 ? -markerR * 3.8 : markerR * 3.8),
-        0.05
+        wx0 - dxSign * lblScale * 0.45,
+        y0 + (dyTri >= 0 ? markerR * 3.6 : -markerR * 3.6),
+        0.06
       );
       lblTan.setText(
-        regular ? `x₀=${formatCompactNumber(x0)} · f′≈${formatCompactNumber(safeSlope)}` : 'Steigung unklar',
+        regular ? `x₀=${formatCompactNumber(x0)} · m≈${formatCompactNumber(safeSlope)}` : 'Steigung unklar',
         '#ffe082'
       );
 
@@ -777,6 +893,36 @@ export function createAnalysis2DOverlay(initialPalette: PaletteConfig): Analysis
       Object.assign(state, next);
     },
     sync,
+    advance: (() => {
+      let sweepDir: 1 | -1 = 1;
+      return (delta: number) => {
+        if (!state.showTangent || !state.animateTangent) return;
+        const span = lastXMax - lastXMin;
+        if (!Number.isFinite(span) || span < 0.8) return;
+        const dt = Math.min(0.08, Math.max(0, delta));
+        if (dt <= 0) return;
+        // Keep the right-facing slope triangle inside the visible frame without edge flipping
+        const pad = Math.max(0.45, span * 0.16);
+        const lo = lastXMin + pad * 0.65;
+        const hi = lastXMax - pad * 1.15;
+        if (hi <= lo) return;
+
+        const range = hi - lo;
+        const u = Math.max(0, Math.min(1, (state.tangentX - lo) / range));
+        const ease = 0.28 + 0.72 * Math.sin(u * Math.PI);
+        const speedScale = Math.max(0.1, Math.min(4.0, state.tangentSpeed ?? 1.0));
+        const speed = range * 0.17 * ease * speedScale;
+        let nextX = state.tangentX + sweepDir * speed * dt;
+        if (nextX >= hi) {
+          nextX = hi;
+          sweepDir = -1;
+        } else if (nextX <= lo) {
+          nextX = lo;
+          sweepDir = 1;
+        }
+        state.tangentX = nextX;
+      };
+    })(),
     getDragHandles: () => {
       const handles: DragHandleSpec[] = [];
       if (state.showTangent) {
@@ -842,6 +988,8 @@ export function createAnalysis2DOverlay(initialPalette: PaletteConfig): Analysis
       derivMat.dispose();
       tangentGeo.dispose();
       tangentMat.dispose();
+      triFillGeo.dispose();
+      triFillMat.dispose();
       triGeo.dispose();
       triMat.dispose();
       dotGeo.dispose();
@@ -859,6 +1007,8 @@ export function createAnalysis2DOverlay(initialPalette: PaletteConfig): Analysis
       boundMat.dispose();
       boundDotMat.dispose();
       lblTan.dispose();
+      lblDx.dispose();
+      lblDy.dispose();
       lblDeriv.dispose();
       lblInt.dispose();
       lblA.dispose();

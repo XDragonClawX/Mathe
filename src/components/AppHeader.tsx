@@ -34,7 +34,8 @@ export type HeaderMenuId =
   | 'look'
   | 'show'
   | 'clip'
-  | 'camera';
+  | 'camera'
+  | 'tangent';
 
 interface AppHeaderProps {
   patternId: PatternId;

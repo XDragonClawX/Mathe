@@ -31,6 +31,7 @@ import {
   CLIP_MENU_TRIGGER_ID,
   LOOK_MENU_TRIGGER_ID,
   SHOW_MENU_TRIGGER_ID,
+  TANGENT_MENU_TRIGGER_ID,
   VIEW_MENU_TRIGGER_ID,
 } from './ViewBar';
 import { useUiTheme } from '../hooks/useUiTheme';
@@ -75,8 +76,12 @@ interface ViewMenuProps {
   is2D?: boolean;
   has2DAnalysis?: boolean;
   showTangent?: boolean;
+  animateTangent?: boolean;
+  tangentSpeed?: number;
   showIntegral?: boolean;
   onToggleTangent?: () => void;
+  onToggleAnimateTangent?: () => void;
+  onChangeTangentSpeed?: (next: number) => void;
   onToggleIntegral?: () => void;
   onReset2DGrowth?: () => void;
   onResetCamera?: () => void;
@@ -406,6 +411,101 @@ export const ClipMenu: React.FC<{
   );
 };
 
+const TangentControls: React.FC<{
+  showTangent: boolean;
+  animateTangent: boolean;
+  tangentSpeed: number;
+  palette: PaletteConfig;
+  onToggleTangent: () => void;
+  onToggleAnimateTangent: () => void;
+  onChangeTangentSpeed: (next: number) => void;
+  idPrefix: string;
+}> = ({
+  showTangent,
+  animateTangent,
+  tangentSpeed,
+  palette,
+  onToggleTangent,
+  onToggleAnimateTangent,
+  onChangeTangentSpeed,
+  idPrefix,
+}) => (
+  <div className="space-y-2">
+    <SwitchRow
+      label="Tangente & Steigungsdreieck"
+      shortcut="T"
+      checked={showTangent}
+      palette={palette}
+      onToggle={onToggleTangent}
+    />
+    <SwitchRow
+      label="Wandern"
+      checked={animateTangent}
+      palette={palette}
+      onToggle={onToggleAnimateTangent}
+    />
+    <div className={`px-2 pt-0.5 ${!showTangent || !animateTangent ? 'opacity-50' : ''}`}>
+      <NumericParamControl
+        id={`${idPrefix}-tangent-speed`}
+        label="Geschwindigkeit"
+        value={tangentSpeed}
+        min={0.2}
+        max={3.0}
+        step={0.1}
+        decimals={1}
+        unit="×"
+        accentHex={palette.accentHex}
+        onChange={onChangeTangentSpeed}
+      />
+    </div>
+  </div>
+);
+
+/** Tangent, wandering motion, and speed controls, opened from the bottom bar. */
+export const TangentMenu: React.FC<{
+  paletteId: PaletteId;
+  showTangent: boolean;
+  animateTangent: boolean;
+  tangentSpeed: number;
+  onToggleTangent: () => void;
+  onToggleAnimateTangent: () => void;
+  onChangeTangentSpeed: (next: number) => void;
+  onClose: () => void;
+}> = ({
+  paletteId,
+  showTangent,
+  animateTangent,
+  tangentSpeed,
+  onToggleTangent,
+  onToggleAnimateTangent,
+  onChangeTangentSpeed,
+  onClose,
+}) => {
+  const palette = PALETTES[paletteId];
+  return (
+    <MenuPanel
+      id="phi-tangent-menu"
+      title="Tangente"
+      triggerId={TANGENT_MENU_TRIGGER_ID}
+      placement="toolbar"
+      onClose={onClose}
+    >
+      <div className="mt-2.5">
+        <TangentControls
+          idPrefix="menu"
+          showTangent={showTangent}
+          animateTangent={animateTangent}
+          tangentSpeed={tangentSpeed}
+          palette={palette}
+          onToggleTangent={onToggleTangent}
+          onToggleAnimateTangent={onToggleAnimateTangent}
+          onChangeTangentSpeed={onChangeTangentSpeed}
+        />
+      </div>
+    </MenuPanel>
+  );
+};
+
 const CAMERA_PRESETS: Array<{ id: CameraPreset; label: string; key?: string }> = [
   { id: 'default', label: 'Standard', key: 'R' },
   { id: 'top', label: 'Draufsicht', key: '1' },
@@ -512,8 +612,12 @@ export const ViewMenu: React.FC<ViewMenuProps> = ({
   is2D = false,
   has2DAnalysis = false,
   showTangent = false,
+  animateTangent = false,
+  tangentSpeed = 1.0,
   showIntegral = false,
   onToggleTangent,
+  onToggleAnimateTangent,
+  onChangeTangentSpeed,
   onToggleIntegral,
   onReset2DGrowth,
   onResetCamera,
@@ -636,13 +740,26 @@ export const ViewMenu: React.FC<ViewMenuProps> = ({
         <GroupTitle>{is2D ? 'Analyse' : 'Analyse & Schnitt-Ebene'}</GroupTitle>
         {is2D && has2DAnalysis && onToggleTangent && onToggleIntegral && (
           <>
-            <SwitchRow
-              label="Tangente & Ableitung f′(x)"
-              shortcut="T"
-              checked={showTangent}
-              palette={palette}
-              onToggle={onToggleTangent}
-            />
+            {onToggleAnimateTangent && onChangeTangentSpeed ? (
+              <TangentControls
+                idPrefix="view"
+                showTangent={showTangent}
+                animateTangent={animateTangent}
+                tangentSpeed={tangentSpeed}
+                palette={palette}
+                onToggleTangent={onToggleTangent}
+                onToggleAnimateTangent={onToggleAnimateTangent}
+                onChangeTangentSpeed={onChangeTangentSpeed}
+              />
+            ) : (
+              <SwitchRow
+                label="Tangente & Ableitung f′(x)"
+                shortcut="T"
+                checked={showTangent}
+                palette={palette}
+                onToggle={onToggleTangent}
+              />
+            )}
             <SwitchRow
               label="Fläche / Integral ∫ f(x) dx"
               shortcut="I"

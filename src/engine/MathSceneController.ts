@@ -206,6 +206,8 @@ export class MathSceneController {
   private axesVisibleFlag = false;
   private analysis2DState: Partial<Analysis2DState> = {
     showTangent: DEFAULT_ANALYSIS_2D.showTangent,
+    animateTangent: DEFAULT_ANALYSIS_2D.animateTangent,
+    tangentSpeed: DEFAULT_ANALYSIS_2D.tangentSpeed,
     showIntegral: DEFAULT_ANALYSIS_2D.showIntegral,
   };
   private mapOpen = false;

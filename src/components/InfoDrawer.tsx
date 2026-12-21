@@ -18,7 +18,17 @@ import { levels as tabs, loadPreference, preferenceKey, recommendedLevel, type P
 const CurveStudy = lazy(() => import('./CurveStudy'));
 
 interface InfoDrawerProps {
-  curve?: {initial:boolean; tangent:boolean; integral:boolean; onTangent:()=>void; onIntegral:()=>void};
+  curve?: {
+    initial: boolean;
+    tangent: boolean;
+    animateTangent: boolean;
+    tangentSpeed: number;
+    integral: boolean;
+    onTangent: () => void;
+    onToggleAnimateTangent: () => void;
+    onChangeTangentSpeed: (next: number) => void;
+    onIntegral: () => void;
+  };
   pattern: PatternDef;
   formula: string;
   values: Record<string, number>;

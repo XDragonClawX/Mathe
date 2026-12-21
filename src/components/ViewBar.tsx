@@ -30,6 +30,7 @@ export const LOOK_MENU_TRIGGER_ID = 'phi-look-trigger';
 export const SHOW_MENU_TRIGGER_ID = 'phi-show-trigger';
 export const CLIP_MENU_TRIGGER_ID = 'phi-clip-trigger';
 export const CAMERA_MENU_TRIGGER_ID = 'phi-camera-trigger';
+export const TANGENT_MENU_TRIGGER_ID = 'phi-tangent-trigger';
 
 interface ToolButtonProps {
   id?: string;
@@ -90,8 +91,9 @@ interface ViewBarProps {
   is2D: boolean;
   has2DAnalysis: boolean;
   showTangent: boolean;
+  tangentMenuOpen: boolean;
   showIntegral: boolean;
-  onToggleTangent: () => void;
+  onToggleTangentMenu: () => void;
   onToggleIntegral: () => void;
   playing: boolean;
   soundEnabled: boolean;
@@ -162,13 +164,15 @@ export const ViewBar: React.FC<ViewBarProps> = (props) => {
             {props.has2DAnalysis && (
               <>
                 <ToolButton
+                  id={TANGENT_MENU_TRIGGER_ID}
                   label="Tangente"
                   icon={TrendingUp}
-                  hint="Tangente & Ableitung f′(x) anzeigen"
+                  hint="Tangente, Wandern & Geschwindigkeit öffnen"
                   shortcut="T"
                   palette={palette}
                   pressed={props.showTangent}
-                  onClick={props.onToggleTangent}
+                  expanded={props.tangentMenuOpen}
+                  onClick={props.onToggleTangentMenu}
                 />
                 <ToolButton
                   label="Integral"

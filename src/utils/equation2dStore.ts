@@ -13,6 +13,8 @@ export type CustomFormulaId =
 
 export interface Analysis2DState {
   showTangent: boolean;
+  animateTangent: boolean;
+  tangentSpeed: number;
   showIntegral: boolean;
   tangentX: number;
   integralA: number;
@@ -20,9 +22,11 @@ export interface Analysis2DState {
 }
 
 export const DEFAULT_ANALYSIS_2D: Analysis2DState = {
-  showTangent: false,
+  showTangent: true,
+  animateTangent: true,
+  tangentSpeed: 1.0,
   showIntegral: false,
-  tangentX: 1.5,
+  tangentX: 1.8,
   integralA: 0,
   integralB: 3,
 };

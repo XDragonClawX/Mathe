@@ -71,6 +71,7 @@ import {
 } from './patterns/categories';
 import {
   CustomFormulaId,
+  DEFAULT_ANALYSIS_2D,
   Equation2DStats,
   getStoredCustomFormula,
   liveEquation2DStats,
@@ -160,7 +161,7 @@ import { enableTasks, useTasksEnabled } from './hooks/useTasksEnabled';
 import { adjacentPattern } from './patterns/categories';
 import { EdgeSwipe } from './components/EdgeSwipe';
 
-const DEFAULT_PATTERN: PatternId = 'fibonacci';
+const DEFAULT_PATTERN: PatternId = 'linear2d';
 
 const CommandPalette = lazy(() => import('./components/CommandPalette').then(m => ({ default: m.CommandPalette })));
 const KnowledgeMap = lazy(() => import('./components/KnowledgeMap'));
@@ -177,6 +178,7 @@ const LookMenu = lazy(() => loadViewMenus().then(m => ({ default: m.LookMenu }))
 const ClipMenu = lazy(() => loadViewMenus().then(m => ({ default: m.ClipMenu })));
 const CameraMenu = lazy(() => loadViewMenus().then(m => ({ default: m.CameraMenu })));
 const ShowMenu = lazy(() => loadViewMenus().then(m => ({ default: m.ShowMenu })));
+const TangentMenu = lazy(() => loadViewMenus().then(m => ({ default: m.TangentMenu })));
 
 function OptionalPanel({ children, onClose, label }: {
   children: ReactNode;
@@ -359,8 +361,10 @@ export default function App() {
   const [playing, setPlaying] = useState<boolean>(true);
   const [gridVisible, setGridVisible] = useState<boolean>(true);
   const [axesVisible, setAxesVisible] = useState<boolean>(false);
-  const [showTangent, setShowTangent] = useState<boolean>(false);
-  const [showIntegral, setShowIntegral] = useState<boolean>(false);
+  const [showTangent, setShowTangent] = useState<boolean>(DEFAULT_ANALYSIS_2D.showTangent);
+  const [animateTangent, setAnimateTangent] = useState<boolean>(DEFAULT_ANALYSIS_2D.animateTangent);
+  const [tangentSpeed, setTangentSpeed] = useState<number>(DEFAULT_ANALYSIS_2D.tangentSpeed);
+  const [showIntegral, setShowIntegral] = useState<boolean>(DEFAULT_ANALYSIS_2D.showIntegral);
   const [mapOpen, setMapOpen] = useState(false);
   const [learnOpen, setLearnOpen] = useState(false);
   const [walk, setWalk] = useState<WalkId | null>(null);
@@ -372,7 +376,7 @@ export default function App() {
   const [calloutState, setCalloutsVisible] = useState<boolean | undefined>(undefined);
   const [curveOpen, setCurveOpen] = useState(false);
   const analysisActive = supports2DAnalysis(patternId) && (showTangent || showIntegral);
-  const calloutsVisible = calloutState ?? analysisActive;
+  const calloutsVisible = calloutState ?? (supports2DAnalysis(patternId) && showIntegral);
   const [spiralGuideVisible, setSpiralGuideVisible] = useState<boolean>(false);
   const [wireframe, setWireframe] = useState<boolean>(DEFAULT_WIREFRAME);
   const [autoOrbit, setAutoOrbit] = useState<boolean>(true);
@@ -1307,6 +1311,20 @@ export default function App() {
     });
   }, []);
 
+  const handleToggleAnimateTangent = useCallback(() => {
+    setAnimateTangent((prev) => {
+      const next = !prev;
+      controllerRef.current?.setAnalysis2D({ animateTangent: next });
+      return next;
+    });
+  }, []);
+
+  const handleChangeTangentSpeed = useCallback((next: number) => {
+    const clamped = Math.max(0.2, Math.min(3.0, Math.round(next * 10) / 10));
+    setTangentSpeed(clamped);
+    controllerRef.current?.setAnalysis2D({ tangentSpeed: clamped });
+  }, []);
+
   const handleToggleIntegral = useCallback(() => {
     setShowIntegral((prev) => {
       const next = !prev;
@@ -2064,8 +2082,12 @@ export default function App() {
                 is2D={is2D}
                 has2DAnalysis={has2DAnalysis}
                 showTangent={showTangent}
+                animateTangent={animateTangent}
+                tangentSpeed={tangentSpeed}
                 showIntegral={showIntegral}
                 onToggleTangent={handleToggleTangent}
+                onToggleAnimateTangent={handleToggleAnimateTangent}
+                onChangeTangentSpeed={handleChangeTangentSpeed}
                 onToggleIntegral={handleToggleIntegral}
                 onReset2DGrowth={handleResetGrowth}
                 onResetCamera={handleResetCamera}
@@ -2114,6 +2136,19 @@ export default function App() {
               />
             )}
 
+            {is2D && has2DAnalysis && openMenu === 'tangent' && (
+              <TangentMenu
+                paletteId={paletteId}
+                showTangent={showTangent}
+                animateTangent={animateTangent}
+                tangentSpeed={tangentSpeed}
+                onToggleTangent={handleToggleTangent}
+                onToggleAnimateTangent={handleToggleAnimateTangent}
+                onChangeTangentSpeed={handleChangeTangentSpeed}
+                onClose={closeMenu}
+              />
+            )}
+
             {openMenu === 'show' && (
               <ShowMenu
                 presentation={presentation}
@@ -2138,8 +2173,17 @@ export default function App() {
               <InfoDrawer
                 key={patternId}
                 pattern={activePattern}
-                curve={has2DAnalysis ? {initial:curveOpen, tangent:showTangent, integral:showIntegral,
-                  onTangent:handleToggleTangent, onIntegral:handleToggleIntegral} : undefined}
+                curve={has2DAnalysis ? {
+                  initial: curveOpen,
+                  tangent: showTangent,
+                  animateTangent,
+                  tangentSpeed,
+                  integral: showIntegral,
+                  onTangent: handleToggleTangent,
+                  onToggleAnimateTangent: handleToggleAnimateTangent,
+                  onChangeTangentSpeed: handleChangeTangentSpeed,
+                  onIntegral: handleToggleIntegral,
+                } : undefined}
                 formula={formula}
                 values={shownValues}
                 onChangeValue={micStatus === 'off' && !activeTour && !stepExplain ? handleUserChangeValue : undefined}
@@ -2309,8 +2353,9 @@ export default function App() {
             is2D={is2D}
             has2DAnalysis={has2DAnalysis}
             showTangent={showTangent}
+            tangentMenuOpen={openMenu === 'tangent'}
             showIntegral={showIntegral}
-            onToggleTangent={handleToggleTangent}
+            onToggleTangentMenu={() => toggleMenu('tangent')}
             onToggleIntegral={handleToggleIntegral}
             playing={playing}
             soundEnabled={soundEnabled}

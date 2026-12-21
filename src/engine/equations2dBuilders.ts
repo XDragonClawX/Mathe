@@ -107,6 +107,115 @@ function createDashedLineMaterial(color: string, opacity = 0.65): THREE.LineBasi
   });
 }
 
+function writeAxisQuad(
+  arr: Float32Array,
+  vertOffset: number,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  halfWidth: number,
+  z = -0.008
+): void {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const len = Math.hypot(dx, dy);
+  const o = vertOffset * 3;
+  if (len < 1e-6) {
+    arr.fill(0, o, o + 18);
+    return;
+  }
+  const nx = (-dy / len) * halfWidth;
+  const ny = (dx / len) * halfWidth;
+  arr[o] = x1 - nx; arr[o + 1] = y1 - ny; arr[o + 2] = z;
+  arr[o + 3] = x2 - nx; arr[o + 4] = y2 - ny; arr[o + 5] = z;
+  arr[o + 6] = x2 + nx; arr[o + 7] = y2 + ny; arr[o + 8] = z;
+  arr[o + 9] = x1 - nx; arr[o + 10] = y1 - ny; arr[o + 11] = z;
+  arr[o + 12] = x2 + nx; arr[o + 13] = y2 + ny; arr[o + 14] = z;
+  arr[o + 15] = x1 + nx; arr[o + 16] = y1 + ny; arr[o + 17] = z;
+}
+
+function writeArrowTri(
+  arr: Float32Array,
+  vertOffset: number,
+  tipX: number,
+  tipY: number,
+  dirX: number,
+  dirY: number,
+  length: number,
+  halfBase: number,
+  z = -0.006
+): void {
+  const bx = tipX - dirX * length;
+  const by = tipY - dirY * length;
+  const px = -dirY * halfBase;
+  const py = dirX * halfBase;
+  const o = vertOffset * 3;
+  arr[o] = tipX; arr[o + 1] = tipY; arr[o + 2] = z;
+  arr[o + 3] = bx + px; arr[o + 4] = by + py; arr[o + 5] = z;
+  arr[o + 6] = bx - px; arr[o + 7] = by - py; arr[o + 8] = z;
+}
+
+function formatTickValue(v: number): string {
+  if (Math.abs(v) < 1e-9) return '0';
+  const abs = Math.abs(v);
+  if (abs >= 1000) return v.toExponential(0).replace('.', ',');
+  if (Number.isInteger(Math.round(v * 1000) / 1000)) return String(Math.round(v));
+  return Number(v.toFixed(2)).toString().replace('.', ',');
+}
+
+function createAxisLabelSprite(
+  initialText: string,
+  colorHex: string,
+  bold = false
+): {
+  sprite: THREE.Sprite;
+  setText: (text: string, colorHex?: string) => void;
+  dispose: () => void;
+} {
+  const canvas = document.createElement('canvas');
+  canvas.width = 160;
+  canvas.height = 80;
+  const ctx = canvas.getContext('2d')!;
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.minFilter = THREE.LinearFilter;
+  const mat = new THREE.SpriteMaterial({
+    map: tex,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+  });
+  const sprite = new THREE.Sprite(mat);
+  sprite.renderOrder = 7;
+
+  let lastKey = '';
+  const setText = (text: string, col = colorHex) => {
+    const key = `${text}|${col}`;
+    if (key === lastKey) return;
+    lastKey = key;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.font = `${bold ? '700 44px' : '600 32px'} "IBM Plex Mono", ui-monospace, monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = 'rgba(7, 9, 14, 0.94)';
+    ctx.strokeText(text, canvas.width * 0.5, canvas.height * 0.5);
+    ctx.fillStyle = col;
+    ctx.fillText(text, canvas.width * 0.5, canvas.height * 0.5);
+    tex.needsUpdate = true;
+  };
+  setText(initialText, colorHex);
+  return {
+    sprite,
+    setText,
+    dispose: () => {
+      tex.dispose();
+      mat.dispose();
+    },
+  };
+}
+
 function buildGrowth2D(
   mode: 'linear2d' | 'exponential2d',
   initialValues: Record<string, number>,
@@ -155,21 +264,65 @@ function buildGrowth2D(
   group.add(gridLines);
   disposables.push(gridGeo, gridMat);
 
-  // Main X & Y coordinate axes (2 lines + 4 arrow head segments = 12 verts)
-  const axisPos = new Float32Array(12 * 3);
-  const axisGeo = new THREE.BufferGeometry();
-  axisGeo.setAttribute('position', new THREE.BufferAttribute(axisPos, 3));
-  const axisMat = new THREE.LineBasicMaterial({
-    color: 0x94a3b8,
+  // Bold crisp X & Y coordinate axis bars (2 quads = 12 verts) + arrowheads (2 tris = 6 verts)
+  const axisBarPos = new Float32Array((2 * 6 + 2 * 3) * 3);
+  const axisBarGeo = new THREE.BufferGeometry();
+  axisBarGeo.setAttribute('position', new THREE.BufferAttribute(axisBarPos, 3));
+  const axisBarMat = new THREE.MeshBasicMaterial({
+    color: 0xf1f5f9,
     transparent: true,
-    opacity: 0.78,
+    opacity: 0.94,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const axisBars = new THREE.Mesh(axisBarGeo, axisBarMat);
+  axisBars.frustumCulled = false;
+  axisBars.renderOrder = 2;
+  group.add(axisBars);
+  disposables.push(axisBarGeo, axisBarMat);
+
+  // Tick marks along X & Y axes (max 48 ticks -> 96 verts)
+  const MAX_TICK_VERTS = 96;
+  const tickPos = new Float32Array(MAX_TICK_VERTS * 3);
+  const tickGeo = new THREE.BufferGeometry();
+  tickGeo.setAttribute('position', new THREE.BufferAttribute(tickPos, 3));
+  tickGeo.setDrawRange(0, 0);
+  const tickMat = new THREE.LineBasicMaterial({
+    color: 0xe2e8f0,
+    transparent: true,
+    opacity: 0.88,
     depthWrite: false,
   });
-  const axisLines = new THREE.LineSegments(axisGeo, axisMat);
-  axisLines.frustumCulled = false;
-  axisLines.position.z = -0.01;
-  group.add(axisLines);
-  disposables.push(axisGeo, axisMat);
+  const tickLines = new THREE.LineSegments(tickGeo, tickMat);
+  tickLines.frustumCulled = false;
+  tickLines.position.z = -0.007;
+  group.add(tickLines);
+  disposables.push(tickGeo, tickMat);
+
+  // Fixed bold axis end labels ('x', 'y') & numeric tick sprite pool
+  const lblAxisX = createAxisLabelSprite('x', '#f8fafc', true);
+  const lblAxisY = createAxisLabelSprite('y', '#f8fafc', true);
+  const lblOrigin = createAxisLabelSprite('0', '#cbd5e1', false);
+  group.add(lblAxisX.sprite, lblAxisY.sprite, lblOrigin.sprite);
+  disposables.push(lblAxisX, lblAxisY, lblOrigin);
+
+  const MAX_X_TICKS = 14;
+  const MAX_Y_TICKS = 12;
+  const xTickLabels = Array.from({ length: MAX_X_TICKS }, () => {
+    const s = createAxisLabelSprite('', '#cbd5e1', false);
+    s.sprite.visible = false;
+    group.add(s.sprite);
+    disposables.push(s);
+    return s;
+  });
+  const yTickLabels = Array.from({ length: MAX_Y_TICKS }, () => {
+    const s = createAxisLabelSprite('', '#cbd5e1', false);
+    s.sprite.visible = false;
+    group.add(s.sprite);
+    disposables.push(s);
+    return s;
+  });
 
   // Active function curve up to current growth front
   const CURVE_VERTS = 280;
@@ -412,42 +565,103 @@ function buildGrowth2D(
     gridGeo.attributes.position.needsUpdate = true;
     gridGeo.setDrawRange(0, gv);
 
-    // Axes & arrowheads
-    const arr = desiredDistance * 0.024;
-    // X axis
-    axisPos[0] = viewX0; axisPos[1] = 0; axisPos[2] = 0;
-    axisPos[3] = viewX1; axisPos[4] = 0; axisPos[5] = 0;
-    // Y axis
-    axisPos[6] = 0; axisPos[7] = viewY0; axisPos[8] = 0;
-    axisPos[9] = 0; axisPos[10] = viewY1; axisPos[11] = 0;
-    // X arrow
-    axisPos[12] = viewX1 - arr; axisPos[13] = arr * 0.45; axisPos[14] = 0;
-    axisPos[15] = viewX1; axisPos[16] = 0; axisPos[17] = 0;
-    axisPos[18] = viewX1 - arr; axisPos[19] = -arr * 0.45; axisPos[20] = 0;
-    axisPos[21] = viewX1; axisPos[22] = 0; axisPos[23] = 0;
-    // Y arrow
-    axisPos[24] = -arr * 0.45; axisPos[25] = viewY1 - arr; axisPos[26] = 0;
-    axisPos[27] = 0; axisPos[28] = viewY1; axisPos[29] = 0;
-    axisPos[30] = arr * 0.45; axisPos[31] = viewY1 - arr; axisPos[32] = 0;
-    axisPos[33] = 0; axisPos[34] = viewY1; axisPos[35] = 0;
-    axisGeo.attributes.position.needsUpdate = true;
+    // Visible viewport bounds (tighter than background grid so axis arrowheads & labels stay on-screen)
+    const visHalfH = desiredDistance * Math.tan(THREE.MathUtils.degToRad(21)) * 0.90;
+    const visHalfW = visHalfH * 1.56;
+    const visX0 = centerX - visHalfW;
+    const visX1 = centerX + visHalfW;
+    const visY0 = centerY - visHalfH;
+    const visY1 = centerY + visHalfH;
 
-    // Projection lines + slope triangle near growth front
+    // Bold X & Y axes + filled arrowheads positioned inside visible viewport
+    const arr = desiredDistance * 0.032;
+    const axisHalfW = Math.max(0.016, desiredDistance * 0.0019);
+    const arrowTipX = Math.max(0.8, visX1 - arr * 0.45);
+    const arrowTipY = Math.max(0.8, visY1 - arr * 0.45);
+    writeAxisQuad(axisBarPos, 0, viewX0, 0, arrowTipX - arr * 0.65, 0, axisHalfW, -0.006);
+    writeAxisQuad(axisBarPos, 6, 0, viewY0, 0, arrowTipY - arr * 0.65, axisHalfW, -0.006);
+    writeArrowTri(axisBarPos, 12, arrowTipX, 0, 1, 0, arr * 1.05, arr * 0.46, -0.005);
+    writeArrowTri(axisBarPos, 15, 0, arrowTipY, 0, 1, arr * 1.05, arr * 0.46, -0.005);
+    axisBarGeo.attributes.position.needsUpdate = true;
+
+    // Tick marks & numeric tick labels along X and Y axes
+    const tickHalf = desiredDistance * 0.0085;
+    const tickLblScale = desiredDistance * 0.044;
+    let tv = 0;
+    let xlIdx = 0;
+    for (let ix = startIX; ix <= endIX; ix++) {
+      if (ix === 0) continue;
+      const gx = ix * stepX * xVisualScale;
+      if (gx < visX0 + arr * 0.4 || gx > arrowTipX - arr * 1.3) continue;
+      if (tv + 2 <= MAX_TICK_VERTS) {
+        const o = tv * 3;
+        tickPos[o] = gx; tickPos[o + 1] = -tickHalf; tickPos[o + 2] = 0;
+        tickPos[o + 3] = gx; tickPos[o + 4] = tickHalf; tickPos[o + 5] = 0;
+        tv += 2;
+      }
+      if (xlIdx < MAX_X_TICKS) {
+        const s = xTickLabels[xlIdx++];
+        s.sprite.visible = true;
+        s.sprite.scale.set(tickLblScale * 1.65, tickLblScale * 0.82, 1);
+        s.sprite.position.set(gx, -tickHalf * 2.9, 0.025);
+        s.setText(formatTickValue(ix * stepX), '#cbd5e1');
+      }
+    }
+    for (let i = xlIdx; i < MAX_X_TICKS; i++) xTickLabels[i].sprite.visible = false;
+
+    let ylIdx = 0;
+    for (let iy = startIY; iy <= endIY; iy++) {
+      if (iy === 0) continue;
+      const gy = iy * stepY;
+      if (gy < visY0 + arr * 0.4 || gy > arrowTipY - arr * 1.3) continue;
+      if (tv + 2 <= MAX_TICK_VERTS) {
+        const o = tv * 3;
+        tickPos[o] = -tickHalf; tickPos[o + 1] = gy; tickPos[o + 2] = 0;
+        tickPos[o + 3] = tickHalf; tickPos[o + 4] = gy; tickPos[o + 5] = 0;
+        tv += 2;
+      }
+      if (ylIdx < MAX_Y_TICKS) {
+        const s = yTickLabels[ylIdx++];
+        s.sprite.visible = true;
+        s.sprite.scale.set(tickLblScale * 1.65, tickLblScale * 0.82, 1);
+        s.sprite.position.set(-tickHalf * 3.6, gy, 0.025);
+        s.setText(formatTickValue(gy), '#cbd5e1');
+      }
+    }
+    for (let i = ylIdx; i < MAX_Y_TICKS; i++) yTickLabels[i].sprite.visible = false;
+    tickGeo.attributes.position.needsUpdate = true;
+    tickGeo.setDrawRange(0, tv);
+
+    // Prominent fixed 'x', 'y', and '0' origin labels
+    const axisLblScale = desiredDistance * 0.068;
+    lblAxisX.sprite.scale.set(axisLblScale * 1.4, axisLblScale * 0.72, 1);
+    lblAxisX.sprite.position.set(arrowTipX - arr * 0.35, -arr * 1.15, 0.04);
+    lblAxisY.sprite.scale.set(axisLblScale * 1.4, axisLblScale * 0.72, 1);
+    lblAxisY.sprite.position.set(arr * 1.05, arrowTipY - arr * 0.35, 0.04);
+    lblOrigin.sprite.scale.set(tickLblScale * 1.3, tickLblScale * 0.68, 1);
+    lblOrigin.sprite.position.set(-tickHalf * 2.6, -tickHalf * 2.9, 0.03);
+
+    // Projection lines (front -> X-axis, front -> Y-axis) + optional front slope triangle
     projPos[0] = worldXFront; projPos[1] = yFront; projPos[2] = 0;
     projPos[3] = worldXFront; projPos[4] = 0; projPos[5] = 0;
     projPos[6] = worldXFront; projPos[7] = yFront; projPos[8] = 0;
     projPos[9] = 0; projPos[10] = yFront; projPos[11] = 0;
 
-    // Slope step triangle at front (length proportional to current span)
-    const dxTri = Math.max(0.4, (xFront - xMin) * 0.08);
-    const wDxTri = dxTri * xVisualScale;
-    const dyTri = localSlope * dxTri;
-    const tx0 = worldXFront - wDxTri;
-    const ty0 = yFront - dyTri;
-    projPos[12] = tx0; projPos[13] = ty0; projPos[14] = 0;
-    projPos[15] = worldXFront; projPos[16] = ty0; projPos[17] = 0;
-    projPos[18] = worldXFront; projPos[19] = ty0; projPos[20] = 0;
-    projPos[21] = worldXFront; projPos[22] = yFront; projPos[23] = 0;
+    if (!analysis.getState().showTangent) {
+      // Slope step triangle at front when analysis tangent triangle is hidden
+      const dxTri = Math.max(0.4, (xFront - xMin) * 0.08);
+      const wDxTri = dxTri * xVisualScale;
+      const dyTri = localSlope * dxTri;
+      const tx0 = worldXFront - wDxTri;
+      const ty0 = yFront - dyTri;
+      projPos[12] = tx0; projPos[13] = ty0; projPos[14] = 0;
+      projPos[15] = worldXFront; projPos[16] = ty0; projPos[17] = 0;
+      projPos[18] = worldXFront; projPos[19] = ty0; projPos[20] = 0;
+      projPos[21] = worldXFront; projPos[22] = yFront; projPos[23] = 0;
+      projGeo.setDrawRange(0, 8);
+    } else {
+      projGeo.setDrawRange(0, 4);
+    }
     projGeo.attributes.position.needsUpdate = true;
 
     // Distance-invariant marker sizing
@@ -467,23 +681,23 @@ function buildGrowth2D(
     projYDot.position.set(0, yFront, 0.015);
     projYDot.scale.setScalar(markerR * 0.65);
 
-    // Distance-invariant crisp text labels
+    // Distance-invariant crisp live projection labels
     const lblScale = desiredDistance * 0.055;
     lblX.sprite.scale.set(lblScale * 2.2, lblScale * 0.82, 1);
     lblX.sprite.position.set(
       worldXFront,
-      yFront >= 0 ? -markerR * 3.1 : markerR * 3.1,
+      yFront >= 0 ? markerR * 2.8 : -markerR * 2.8,
       0.03
     );
-    lblX.setText(`x=${formatCompactNumber(xFront)}`, '#cbd5e1');
+    lblX.setText(`x=${formatCompactNumber(xFront)}`, curPalette.accentHex);
 
     lblY.sprite.scale.set(lblScale * 2.2, lblScale * 0.82, 1);
     lblY.sprite.position.set(
-      worldXFront >= 0 ? -markerR * 5.2 : markerR * 5.2,
+      worldXFront >= 0 ? markerR * 4.8 : -markerR * 4.8,
       yFront,
       0.03
     );
-    lblY.setText(`y=${formatCompactNumber(yFront)}`, '#cbd5e1');
+    lblY.setText(`y=${formatCompactNumber(yFront)}`, curPalette.accentHex);
 
     lblFront.sprite.scale.set(lblScale * 2.5, lblScale * 0.9, 1);
     lblFront.sprite.position.set(
@@ -559,6 +773,7 @@ function buildGrowth2D(
       if (playing && !isDraggingHandle) {
         if (exampleTime === null) growthTime += delta;
         else exampleTime = Math.min(7, exampleTime + delta);
+        analysis.advance(delta);
       }
       syncFrame();
     },
@@ -686,7 +901,7 @@ export function buildExponential2D(
   return buildGrowth2D('exponential2d', values, palette);
 }
 
-/** Shared static Cartesian coordinate grid + axes with arrowheads for 2D function tools. */
+/** Shared static Cartesian coordinate grid + bold X/Y axes, arrowheads, ticks & labels for 2D function tools. */
 function createCartesianFrame(rangeX: number, rangeY: number) {
   const group = new THREE.Group();
   const MAX_GRID_VERTS = 600;
@@ -704,22 +919,56 @@ function createCartesianFrame(rangeX: number, rangeY: number) {
   gridLines.position.z = -0.02;
   group.add(gridLines);
 
-  const axisPos = new Float32Array(12 * 3);
-  const axisGeo = new THREE.BufferGeometry();
-  axisGeo.setAttribute('position', new THREE.BufferAttribute(axisPos, 3));
-  const axisMat = new THREE.LineBasicMaterial({
-    color: 0x94a3b8,
+  // Bold X & Y axis bars + filled arrowheads
+  const axisBarPos = new Float32Array((2 * 6 + 2 * 3) * 3);
+  const axisBarGeo = new THREE.BufferGeometry();
+  axisBarGeo.setAttribute('position', new THREE.BufferAttribute(axisBarPos, 3));
+  const axisBarMat = new THREE.MeshBasicMaterial({
+    color: 0xf1f5f9,
     transparent: true,
-    opacity: 0.82,
+    opacity: 0.94,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const axisBars = new THREE.Mesh(axisBarGeo, axisBarMat);
+  axisBars.renderOrder = 2;
+  group.add(axisBars);
+
+  const MAX_TICK_VERTS = 96;
+  const tickPos = new Float32Array(MAX_TICK_VERTS * 3);
+  const tickGeo = new THREE.BufferGeometry();
+  tickGeo.setAttribute('position', new THREE.BufferAttribute(tickPos, 3));
+  tickGeo.setDrawRange(0, 0);
+  const tickMat = new THREE.LineBasicMaterial({
+    color: 0xe2e8f0,
+    transparent: true,
+    opacity: 0.88,
     depthWrite: false,
   });
-  const axisLines = new THREE.LineSegments(axisGeo, axisMat);
-  axisLines.position.z = -0.01;
-  group.add(axisLines);
+  const tickLines = new THREE.LineSegments(tickGeo, tickMat);
+  tickLines.position.z = -0.007;
+  group.add(tickLines);
 
-  const lblX = createLabelSprite('x', '#cbd5e1', 0.52);
-  const lblY = createLabelSprite('y', '#cbd5e1', 0.52);
-  group.add(lblX.sprite, lblY.sprite);
+  const lblX = createAxisLabelSprite('x', '#f8fafc', true);
+  const lblY = createAxisLabelSprite('y', '#f8fafc', true);
+  const lblOrigin = createAxisLabelSprite('0', '#cbd5e1', false);
+  group.add(lblX.sprite, lblY.sprite, lblOrigin.sprite);
+
+  const MAX_X_TICKS = 14;
+  const MAX_Y_TICKS = 12;
+  const xTickLabels = Array.from({ length: MAX_X_TICKS }, () => {
+    const s = createAxisLabelSprite('', '#cbd5e1', false);
+    s.sprite.visible = false;
+    group.add(s.sprite);
+    return s;
+  });
+  const yTickLabels = Array.from({ length: MAX_Y_TICKS }, () => {
+    const s = createAxisLabelSprite('', '#cbd5e1', false);
+    s.sprite.visible = false;
+    group.add(s.sprite);
+    return s;
+  });
 
   const update = (rx: number, ry: number) => {
     const stepX = niceStep((rx * 2) / 10);
@@ -745,26 +994,68 @@ function createCartesianFrame(rangeX: number, rangeY: number) {
     gridGeo.attributes.position.needsUpdate = true;
     gridGeo.setDrawRange(0, gv);
 
-    const arr = Math.max(0.22, Math.min(rx, ry) * 0.048);
-    axisPos[0] = -rx; axisPos[1] = 0; axisPos[2] = 0;
-    axisPos[3] = rx; axisPos[4] = 0; axisPos[5] = 0;
-    axisPos[6] = 0; axisPos[7] = -ry; axisPos[8] = 0;
-    axisPos[9] = 0; axisPos[10] = ry; axisPos[11] = 0;
-    axisPos[12] = rx - arr; axisPos[13] = arr * 0.45; axisPos[14] = 0;
-    axisPos[15] = rx; axisPos[16] = 0; axisPos[17] = 0;
-    axisPos[18] = rx - arr; axisPos[19] = -arr * 0.45; axisPos[20] = 0;
-    axisPos[21] = rx; axisPos[22] = 0; axisPos[23] = 0;
-    axisPos[24] = -arr * 0.45; axisPos[25] = ry - arr; axisPos[26] = 0;
-    axisPos[27] = 0; axisPos[28] = ry; axisPos[29] = 0;
-    axisPos[30] = arr * 0.45; axisPos[31] = ry - arr; axisPos[32] = 0;
-    axisPos[33] = 0; axisPos[34] = ry; axisPos[35] = 0;
-    axisGeo.attributes.position.needsUpdate = true;
+    const arr = Math.max(0.28, Math.min(rx, ry) * 0.068);
+    const axisHalfW = Math.max(0.018, Math.min(rx, ry) * 0.0046);
+    writeAxisQuad(axisBarPos, 0, -rx, 0, rx - arr * 0.65, 0, axisHalfW, -0.006);
+    writeAxisQuad(axisBarPos, 6, 0, -ry, 0, ry - arr * 0.65, axisHalfW, -0.006);
+    writeArrowTri(axisBarPos, 12, rx, 0, 1, 0, arr * 1.05, arr * 0.46, -0.005);
+    writeArrowTri(axisBarPos, 15, 0, ry, 0, 1, arr * 1.05, arr * 0.46, -0.005);
+    axisBarGeo.attributes.position.needsUpdate = true;
 
-    const lblScale = Math.max(0.45, Math.min(rx, ry) * 0.11);
-    lblX.sprite.scale.set(lblScale * 2.0, lblScale * 0.78, 1);
-    lblX.sprite.position.set(rx - arr * 0.4, -arr * 1.45, 0.03);
-    lblY.sprite.scale.set(lblScale * 2.0, lblScale * 0.78, 1);
-    lblY.sprite.position.set(arr * 1.35, ry - arr * 0.5, 0.03);
+    const tickHalf = Math.max(0.09, Math.min(rx, ry) * 0.022);
+    const tickLblScale = Math.max(0.42, Math.min(rx, ry) * 0.095);
+    let tv = 0;
+    let xlIdx = 0;
+    for (let ix = Math.ceil(-rx / stepX); ix <= Math.floor(rx / stepX); ix++) {
+      if (ix === 0) continue;
+      const x = ix * stepX;
+      if (x < -rx + arr * 0.4 || x > rx - arr * 1.35) continue;
+      if (tv + 2 <= MAX_TICK_VERTS) {
+        const o = tv * 3;
+        tickPos[o] = x; tickPos[o + 1] = -tickHalf; tickPos[o + 2] = 0;
+        tickPos[o + 3] = x; tickPos[o + 4] = tickHalf; tickPos[o + 5] = 0;
+        tv += 2;
+      }
+      if (xlIdx < MAX_X_TICKS) {
+        const s = xTickLabels[xlIdx++];
+        s.sprite.visible = true;
+        s.sprite.scale.set(tickLblScale * 1.65, tickLblScale * 0.82, 1);
+        s.sprite.position.set(x, -tickHalf * 2.75, 0.025);
+        s.setText(formatTickValue(x), '#cbd5e1');
+      }
+    }
+    for (let i = xlIdx; i < MAX_X_TICKS; i++) xTickLabels[i].sprite.visible = false;
+
+    let ylIdx = 0;
+    for (let iy = Math.ceil(-ry / stepY); iy <= Math.floor(ry / stepY); iy++) {
+      if (iy === 0) continue;
+      const y = iy * stepY;
+      if (y < -ry + arr * 0.4 || y > ry - arr * 1.35) continue;
+      if (tv + 2 <= MAX_TICK_VERTS) {
+        const o = tv * 3;
+        tickPos[o] = -tickHalf; tickPos[o + 1] = y; tickPos[o + 2] = 0;
+        tickPos[o + 3] = tickHalf; tickPos[o + 4] = y; tickPos[o + 5] = 0;
+        tv += 2;
+      }
+      if (ylIdx < MAX_Y_TICKS) {
+        const s = yTickLabels[ylIdx++];
+        s.sprite.visible = true;
+        s.sprite.scale.set(tickLblScale * 1.65, tickLblScale * 0.82, 1);
+        s.sprite.position.set(-tickHalf * 3.2, y, 0.025);
+        s.setText(formatTickValue(y), '#cbd5e1');
+      }
+    }
+    for (let i = ylIdx; i < MAX_Y_TICKS; i++) yTickLabels[i].sprite.visible = false;
+    tickGeo.attributes.position.needsUpdate = true;
+    tickGeo.setDrawRange(0, tv);
+
+    const lblScale = Math.max(0.62, Math.min(rx, ry) * 0.145);
+    lblX.sprite.scale.set(lblScale * 1.4, lblScale * 0.72, 1);
+    lblX.sprite.position.set(rx - arr * 0.35, -arr * 1.15, 0.04);
+    lblY.sprite.scale.set(lblScale * 1.4, lblScale * 0.72, 1);
+    lblY.sprite.position.set(arr * 1.05, ry - arr * 0.35, 0.04);
+    lblOrigin.sprite.scale.set(tickLblScale * 1.3, tickLblScale * 0.68, 1);
+    lblOrigin.sprite.position.set(-tickHalf * 2.5, -tickHalf * 2.75, 0.03);
   };
 
   update(rangeX, rangeY);
@@ -774,10 +1065,15 @@ function createCartesianFrame(rangeX: number, rangeY: number) {
     dispose: () => {
       gridGeo.dispose();
       gridMat.dispose();
-      axisGeo.dispose();
-      axisMat.dispose();
+      axisBarGeo.dispose();
+      axisBarMat.dispose();
+      tickGeo.dispose();
+      tickMat.dispose();
       lblX.dispose();
       lblY.dispose();
+      lblOrigin.dispose();
+      xTickLabels.forEach((s) => s.dispose());
+      yTickLabels.forEach((s) => s.dispose());
     },
   };
 }
@@ -792,6 +1088,7 @@ export function buildParabola2D(
   let curValues = { ...initialValues };
   let curPalette = initialPalette;
   let exampleTime: number | null = null;
+  let isDraggingParabola = false;
   let lastStats: Equation2DStats = {
     x: 1,
     y: -1.5,
@@ -1016,9 +1313,12 @@ export function buildParabola2D(
       rootMat.color.set(palette.outer);
       syncFrame();
     },
-    updateFrame: (_elapsed, _delta, values, palette) => {
+    updateFrame: (_elapsed, delta, values, palette, playing) => {
       curValues = { ...values };
       curPalette = palette;
+      if (playing && !isDraggingParabola) {
+        analysis.advance(delta);
+      }
       syncFrame();
     },
     getDesiredCameraView: () => ({ target: [0, 0, 0], distance: 12.8 }),
@@ -1042,6 +1342,7 @@ export function buildParabola2D(
       },
     ],
     onDragHandle: (handleId, localPoint): DragUpdateResult | null => {
+      isDraggingParabola = true;
       const analysisRes = analysis.onDragHandle(handleId, localPoint);
       if (analysisRes) {
         syncFrame();
@@ -1080,6 +1381,9 @@ export function buildParabola2D(
         };
       }
       return null;
+    },
+    onDragEnd: () => {
+      isDraggingParabola = false;
     },
     setAnalysis2D: (next) => {
       analysis.setState(next);
@@ -1267,6 +1571,7 @@ export function buildPlotter2D(
       curPalette = palette;
       if (playing && !isDragging) {
         probeTime += delta * (values.speed ?? 0.65);
+        analysis.advance(delta);
       }
       syncFrame();
     },
@@ -1369,26 +1674,29 @@ export function buildEuler2D(
   group.add(new THREE.LineSegments(gridGeo, gridMat));
   disposables.push(gridGeo, gridMat);
 
-  // Re, Im & Wave centerline axes
+  // Bold Re (x), Im (y) & Wave centerline axes with filled arrowheads
+  const axisBarPos = new Float32Array((3 * 6 + 3 * 3) * 3);
+  const axisArr = 0.24;
+  const axisHW = 0.022;
+  writeAxisQuad(axisBarPos, 0, cx - U * 1.32, 0, cx + U * 1.32 - axisArr * 0.6, 0, axisHW, -0.006);
+  writeAxisQuad(axisBarPos, 6, cx, -U * 1.32, cx, U * 1.32 - axisArr * 0.6, axisHW, -0.006);
+  writeAxisQuad(axisBarPos, 12, waveX0, 0, waveX1 - axisArr * 0.6, 0, axisHW * 0.9, -0.006);
+  writeArrowTri(axisBarPos, 18, cx + U * 1.32, 0, 1, 0, axisArr, axisArr * 0.46, -0.005);
+  writeArrowTri(axisBarPos, 21, cx, U * 1.32, 0, 1, axisArr, axisArr * 0.46, -0.005);
+  writeArrowTri(axisBarPos, 24, waveX1, 0, 1, 0, axisArr * 0.9, axisArr * 0.42, -0.005);
   const axisGeo = new THREE.BufferGeometry();
-  axisGeo.setAttribute(
-    'position',
-    new THREE.Float32BufferAttribute(
-      [
-        cx - U * 1.32, 0, -0.01, cx + U * 1.32, 0, -0.01,
-        cx, -U * 1.32, -0.01, cx, U * 1.32, -0.01,
-        waveX0, 0, -0.01, waveX1, 0, -0.01,
-      ],
-      3
-    )
-  );
-  const axisMat = new THREE.LineBasicMaterial({
-    color: 0x94a3b8,
+  axisGeo.setAttribute('position', new THREE.BufferAttribute(axisBarPos, 3));
+  const axisMat = new THREE.MeshBasicMaterial({
+    color: 0xf1f5f9,
     transparent: true,
-    opacity: 0.72,
+    opacity: 0.94,
+    side: THREE.DoubleSide,
     depthWrite: false,
+    toneMapped: false,
   });
-  group.add(new THREE.LineSegments(axisGeo, axisMat));
+  const axisBars = new THREE.Mesh(axisGeo, axisMat);
+  axisBars.renderOrder = 2;
+  group.add(axisBars);
   disposables.push(axisGeo, axisMat);
 
   // Unit Circle |e^(iθ)| = 1
@@ -1532,10 +1840,12 @@ export function buildEuler2D(
   disposables.push(dotGeo, tipMat, reMat, imMat);
 
   // Complex plane & wave labels
-  const lblRe = createLabelSprite('Re', '#cbd5e1', 0.56);
-  lblRe.sprite.position.set(cx + U * 1.24, -0.34, 0.03);
-  const lblIm = createLabelSprite('Im', '#cbd5e1', 0.56);
-  lblIm.sprite.position.set(cx - 0.36, U * 1.22, 0.03);
+  const lblRe = createAxisLabelSprite('Re (x)', '#f8fafc', true);
+  lblRe.sprite.scale.set(0.86, 0.44, 1);
+  lblRe.sprite.position.set(cx + U * 1.25, -0.38, 0.04);
+  const lblIm = createAxisLabelSprite('Im (y)', '#f8fafc', true);
+  lblIm.sprite.scale.set(0.86, 0.44, 1);
+  lblIm.sprite.position.set(cx - 0.56, U * 1.22, 0.04);
   const lblPi = createLabelSprite('-1 = e^(iπ)', initialPalette.accentHex, 0.54);
   lblPi.sprite.position.set(cx - U, -0.44, 0.03);
   const lblSin = createLabelSprite('sin θ', initialPalette.outer, 0.54);
