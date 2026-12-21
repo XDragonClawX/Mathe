@@ -47,10 +47,11 @@ export const EQUATIONS_2D_DERIVATIONS = {
     ],
   },
   plotter2d: {
-    keyEquation: 'f′(x₀) = lim (f(x₀+h)−f(x₀−h))/(2h)   ·   A = ∫ₐᵇ f(x) dx',
+    keyEquation: 'f′(x₀) = lim_{h→0} (f(x₀+h)−f(x₀))/h   ·   I = ∫ₐᵇ f(x) dx',
     principle: 'Numerische Differenzial- und Integralrechnung für beliebige Ausdrücke',
     steps: [
-      'Die lokale Steigung f′(x₀) wird stabil über den zentralen Differenzenquotienten angenähert.',
+      'Für eine Tangente müssen sich die Steigungen von links und rechts demselben endlichen Wert nähern.',
+      'Bei glatten Kurven nähert (f(x₀+h) − f(x₀−h))/(2h) die Steigung an. Vorsicht bei f(x) = |x| an der Stelle 0. Der symmetrische Quotient ist dort null, aber links ist die Steigung −1 und rechts +1. Es gibt keine eindeutige Tangente.',
       'Die Tangente t(x) = f(x₀) + f′(x₀)·(x − x₀) liefert die beste lineare Näherung rund um x₀.',
       'Das bestimmte Integral ∫ₐᵇ f(x) dx wird numerisch mit der Simpson-Regel berechnet.',
       'Flächen über der x-Achse zählen positiv, Flächen darunter negativ (orientierte Flächenbilanz).',

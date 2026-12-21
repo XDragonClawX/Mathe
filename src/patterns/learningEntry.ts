@@ -1,3 +1,4 @@
+import { transferQuestions } from './transferQuestions';
 import type { PatternId } from './schema';
 
 export type LearningDomainId =
@@ -49,6 +50,7 @@ export interface LearningQuizQuestion {
   prompt: string;
   options: [string, string, string];
   correctIndex: 0 | 1 | 2;
+  hint: string;
   explanation: string;
   actionLabel: string;
 }
@@ -660,6 +662,7 @@ export const NATURE_SPOTLIGHTS: NatureSpotlight[] = [
 export const LEARNING_QUIZ: LearningQuizQuestion[] = [
   {
     id: 'q-golden-angle',
+    hint: 'Berechne, wie viele volle Runden acht Schritte zu je 135° ergeben.',
     domain: 'nature',
     topic: 'fibonacci',
     patternId: 'fibonacci',
@@ -676,6 +679,7 @@ export const LEARNING_QUIZ: LearningQuizQuestion[] = [
   },
   {
     id: 'q-pineapple-fib',
+    hint: 'Schreibe die Folge auf, in der die letzten beiden Zahlen jeweils die nächste ergeben.',
     domain: 'nature',
     topic: 'fibonacci',
     patternId: 'fibonacci',
@@ -692,6 +696,7 @@ export const LEARNING_QUIZ: LearningQuizQuestion[] = [
   },
   {
     id: 'q-fib-ratio',
+    hint: 'Berechne 55 geteilt durch 34 und vergleiche die erste Nachkommastelle.',
     domain: 'nature',
     topic: 'fibonacci',
     patternId: 'fibonacci',
@@ -708,6 +713,7 @@ export const LEARNING_QUIZ: LearningQuizQuestion[] = [
   },
   {
     id: 'q-fib-sphere',
+    hint: 'Stell dir die Abstände der Längengrade auf einem Globus vor.',
     domain: 'nature',
     topic: 'fibonacci',
     patternId: 'fibSphere',
@@ -724,6 +730,7 @@ export const LEARNING_QUIZ: LearningQuizQuestion[] = [
   },
   {
     id: 'q-fibsphere-pollen',
+    hint: 'Suche eine annähernd kugelige Oberfläche mit vielen einzelnen Strukturen.',
     domain: 'nature',
     topic: 'fibonacci',
     patternId: 'fibSphere',
@@ -740,6 +747,7 @@ export const LEARNING_QUIZ: LearningQuizQuestion[] = [
   },
   {
     id: 'q-fibsphere-sun',
+    hint: 'Vergleiche gleichmäßig verteilte Punkte mit eng übereinanderliegenden Punkten.',
     domain: 'nature',
     topic: 'fibonacci',
     patternId: 'fibSphere',
@@ -756,10 +764,11 @@ export const LEARNING_QUIZ: LearningQuizQuestion[] = [
   },
   {
     id: 'q-cicada-primes',
+    hint: 'Vergleiche die ersten gemeinsamen Vielfachen von 12 und 3 mit denen von 13 und 3.',
     domain: 'numbers',
     topic: 'primes',
     patternId: 'sieve',
-    prompt: 'Warum haben nordamerikanische periodische Zikaden genau 13- oder 17-jährige Lebenszyklen entwickelt?',
+    prompt: 'Warum könnten 13- oder 17-jährige Lebenszyklen für periodische Zikaden vorteilhaft sein?',
     options: [
       'Weil sie genau 13 Monate pro Jahr erleben',
       'Weil Primzahlen selten mit 2-, 3-, 4- oder 6-Jahres-Zyklen von Räubern zusammenfallen',
@@ -772,6 +781,7 @@ export const LEARNING_QUIZ: LearningQuizQuestion[] = [
   },
   {
     id: 'q-sieve-limit',
+    hint: 'Suche die kleinste Primzahl, deren Quadrat größer als 100 ist.',
     domain: 'numbers',
     topic: 'primes',
     patternId: 'sieve',
@@ -788,6 +798,7 @@ export const LEARNING_QUIZ: LearningQuizQuestion[] = [
   },
   {
     id: 'q-twin-primes',
+    hint: 'Bilde bei beiden Paaren jeweils die Differenz.',
     domain: 'numbers',
     topic: 'primes',
     patternId: 'primeCount',
@@ -804,6 +815,7 @@ export const LEARNING_QUIZ: LearningQuizQuestion[] = [
   },
   {
     id: 'q-prime-sound',
+    hint: 'Zerlege 12 und 17 in Primfaktoren und vergleiche die Anzahl verschiedener Faktoren.',
     domain: 'numbers',
     topic: 'primes',
     patternId: 'primeCount',
@@ -820,6 +832,7 @@ export const LEARNING_QUIZ: LearningQuizQuestion[] = [
   },
   {
     id: 'q-prime-density',
+    hint: 'Vergleiche den Anteil der Primzahlen bis 10 und bis 100. Unterscheide Anteil und Anzahl.',
     domain: 'numbers',
     topic: 'primes',
     patternId: 'primeCount',
@@ -836,6 +849,7 @@ export const LEARNING_QUIZ: LearningQuizQuestion[] = [
   },
   {
     id: 'q-ulam-diagonals',
+    hint: 'Folge vom Zentrum aus mehreren schrägen Linien im Bild.',
     domain: 'numbers',
     topic: 'primes',
     patternId: 'ulam',
@@ -852,9 +866,10 @@ export const LEARNING_QUIZ: LearningQuizQuestion[] = [
   },
   {
     id: 'q-integral-meaning',
+    hint: 'Welche Einheit ergibt sich aus Metern pro Sekunde mal Sekunden?',
     domain: 'calculus',
     patternId: 'plotter2d',
-    prompt: 'Was beschreibt die animierte Fläche zwischen einer Geschwindigkeitskurve v(t) und der Zeitachse?',
+    prompt: 'Was beschreibt die animierte Fläche zwischen einer Geschwindigkeitskurve v(t) ≥ 0 und der Zeitachse?',
     options: [
       'Die momentane Steigung an einem einzelnen Zeitpunkt',
       'Den in diesem Zeitraum insgesamt zurückgelegten Weg',
@@ -867,6 +882,7 @@ export const LEARNING_QUIZ: LearningQuizQuestion[] = [
   },
   {
     id: 'q-parabola-vertex',
+    hint: 'Wo liegt der tiefste Punkt im Verhältnis zur x-Achse?',
     domain: 'calculus',
     patternId: 'parabola2d',
     prompt: 'Eine nach oben geöffnete Parabel wird am Scheitelpunkt über die x-Achse angehoben. Wie viele reelle Nullstellen hat sie danach?',
@@ -882,6 +898,7 @@ export const LEARNING_QUIZ: LearningQuizQuestion[] = [
   },
   {
     id: 'q-fourier-music',
+    hint: 'Stell dir vor, du überlagerst einen Grundton mit mehreren Obertönen.',
     domain: 'waves',
     patternId: 'fourier',
     prompt: 'Warum eignet sich die Fourier-Zerlegung so gut für MP3-Kompression und Noise-Cancelling?',
@@ -897,6 +914,7 @@ export const LEARNING_QUIZ: LearningQuizQuestion[] = [
   },
   {
     id: 'q-chladni-nodes',
+    hint: 'Wo werden die Körner kaum von der Platte hochgeschleudert?',
     domain: 'waves',
     patternId: 'chladni',
     prompt: 'Wo sammelt sich der Sand auf einer schwingenden Chladni-Platte?',
@@ -912,6 +930,7 @@ export const LEARNING_QUIZ: LearningQuizQuestion[] = [
   },
   {
     id: 'q-lorenz-chaos',
+    hint: 'Vergleiche zwei Bahnen mit sehr ähnlichen Startwerten nach mehreren Umläufen.',
     domain: 'chaos',
     patternId: 'lorenz',
     prompt: 'Warum sind Wetterprognosen über mehrere Wochen trotz klarer Naturgesetze unsicher?',
@@ -927,6 +946,7 @@ export const LEARNING_QUIZ: LearningQuizQuestion[] = [
   },
   {
     id: 'q-mobius-sides',
+    hint: 'Zeichne in Gedanken eine Mittellinie weiter, ohne den Stift abzuheben.',
     domain: 'chaos',
     patternId: 'mobius',
     prompt: 'Wie viele Seiten hat ein Möbiusband nach einer einzelnen halben Drehung (180°) vor dem Zusammenkleben?',
@@ -942,6 +962,7 @@ export const LEARNING_QUIZ: LearningQuizQuestion[] = [
   },
   {
     id: 'q-kepler-speed',
+    hint: 'Vergleiche gleich große überstrichene Flächen bei kleinem und großem Sonnenabstand.',
     domain: 'cosmos',
     patternId: 'kepler',
     prompt: 'Wo bewegt sich ein Planet auf einer elliptischen Umlaufbahn am schnellsten?',
@@ -957,6 +978,7 @@ export const LEARNING_QUIZ: LearningQuizQuestion[] = [
   },
   {
     id: 'q-bloch-superposition',
+    hint: 'Suche die Punkte mit gleichem Abstand zu beiden Polen.',
     domain: 'cosmos',
     patternId: 'bloch',
     prompt: 'Wo liegt ein Qubit auf der Bloch-Kugel, wenn es 0 und 1 exakt gleich stark überlagert (50 % / 50 %)?',
@@ -970,6 +992,7 @@ export const LEARNING_QUIZ: LearningQuizQuestion[] = [
       'Die Pole stehen für die reinen Zustände |0⟩ und |1⟩. Am Äquator ergibt eine Messung beide Ergebnisse mit jeweils 50 % Wahrscheinlichkeit.',
     actionLabel: 'Polarwinkel θ auf der Bloch-Kugel setzen',
   },
+  ...transferQuestions.map(question => ({ ...question, actionLabel: 'Am Modell erkunden' })),
 ];
 
 export const LEARNING_GLOSSARY: LearningGlossaryTerm[] = [

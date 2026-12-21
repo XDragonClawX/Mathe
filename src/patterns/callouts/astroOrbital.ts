@@ -1,4 +1,5 @@
 import type { CalloutSpec } from './types';
+import { clockHeight, clockRadius, clockRate } from '../clockRates';
 import { fmt } from './types';
 
 export const ASTRO_ORBITAL_CALLOUTS = {
@@ -317,23 +318,23 @@ export const ASTRO_ORBITAL_CALLOUTS = {
   timedilation: [
     {
       id: 'td-clock',
-      anchor: () => [1.7, 0.5, 0.7],
+      anchor: (v) => [clockRadius(0), clockHeight(v.depth, 0) + 0.06, 0],
       side: 'right',
       slotY: 28,
-      label: 'Eigenzeit dτ',
-      value: (v) => `rₛ = ${fmt(v.mass, 2)}`,
+      label: 'Uhr A · innen',
+      value: (v) => `${fmt(10 * clockRate(v.mass, 0), 2)} s je 10 s in der Ferne`,
       detail: () => 'dτ = dt · √(1 − rₛ/r)',
       subFormula: 'Uhr im Feld geht langsamer als ferne Koordinatenzeit',
       note: 'Je tiefer ein Beobachter in den Gravitationstrichter eintaucht, desto langsamer ticken seine Uhren im Vergleich zu einem weit entfernten Beobachter.',
     },
     {
       id: 'td-red',
-      anchor: () => [-1.6, -1.0, 0.7],
+      anchor: (v) => [clockRadius(1), clockHeight(v.depth, 1) + 0.06, 0],
       side: 'left',
       slotY: 44,
-      label: 'Gravitationsrotverschiebung',
-      value: (v) => `Trichter ${fmt(v.depth, 2)}`,
-      detail: () => 'Gezeiten-Spaghettifizierung am Schlund',
+      label: 'Uhr B · außen',
+      value: (v) => `${fmt(10 * clockRate(v.mass, 1), 2)} s je 10 s in der Ferne`,
+      detail: () => 'Weiter außen läuft die Uhr schneller als innen.',
       subFormula: 'z + 1 = 1 / √(1 − rₛ/r) → ∞ am Horizont',
       note: 'Aufsteigende Photonen verlieren beim Entkommen aus dem Potentialtopf Energie und verschieben ihr Spektrum vom tiefen Blau ins dunkle Rot.',
     },

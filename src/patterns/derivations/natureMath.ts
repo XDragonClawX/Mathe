@@ -53,7 +53,7 @@ export const NATURE_MATH_DERIVATIONS = {
     steps: [
       'Ein Axiom-String kodiert Stammabschnitte (F) sowie Stapelspeicher-Marken ([ sichern, ] zurückspringen).',
       'In jeder Generation werden alle Symbole gleichzeitig nach deterministischen oder leicht stochastischen Produktionsregeln ersetzt.',
-      'Eine 3D-Turtle interpretiert Drehoperatoren (+, −, &, ^, /, \\) über Rotationsmatrizen und skaliert Astlängen nach da Vincis Flächenregel r_parent² ≈ Σ r_child².',
+      'Eine 3D-Turtle interpretiert Drehoperatoren (+, −, &, ^, /, \\) über Rotationsmatrizen und multipliziert die Astlänge je Stufe mit einem festen Faktor. Die Flächenregel r_parent² ≈ Σ r_child² betrifft die Radien der Äste.',
     ],
     symbols: [
       { sym: 'F', meaning: 'Wachstumsschritt in aktueller Ausrichtung' },

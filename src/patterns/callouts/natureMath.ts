@@ -307,7 +307,7 @@ export const NATURE_MATH_CALLOUTS = {
         (v.mode ?? 0) >= 0.5
           ? 'π ≈ 4 · T / N (Fehler ∝ 1/√N)'
           : 'A ≈ (π · r) · r = π · r²',
-      note: 'Die Kreisfläche lässt sich geometrisch als Rechteck (π·r mal r) umlegen – oder im Viertelquadrat statistisch durch Zufallspunkte abschätzen.',
+      note: 'Immer feinere Sektoren nähern sich einem Rechteck mit Breite π·r und Höhe r. Im Zufallsversuch schätzt du π über den Anteil der Treffer.',
     },
     {
       id: 'pia-height',

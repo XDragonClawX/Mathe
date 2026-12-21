@@ -308,7 +308,7 @@ export const ASTRO_COSMOS_DERIVATIONS = {
     ],
   },
   cme: {
-    keyEquation: 'ρ (dv/dt) = −∇p + J × B + ρg,   B_flux = const.',
+    keyEquation: 'ρ (dv/dt) = −∇p + J × B + ρg,   Φ = ∫ B · dA = const. (ideale MHD, mitbewegte Fläche)',
     principle: 'Magnetische Flussseil-Eruption treibt Plasmawolke durch die Heliosphäre',
     steps: [
       'Verdrillte koronale Magnetbögen verlieren durch Rekonnexion ihr Gleichgewicht und beschleunigen ein geschlossenes Flussseil per Lorentz-Kraft J × B nach außen.',

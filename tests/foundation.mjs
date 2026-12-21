@@ -80,7 +80,52 @@ for (const id of ids) {
     assert.deepEqual(data.slice(-metrics.length), expected.map(v => Number(v.toPrecision(12))), id);
   });
 }
-assert.equal(seriesCount, 29);
+assert.equal(seriesCount, 30);
+
+import { experimentStart, matchesExperiment } from '../src/patterns/experimentState.ts';
+import { buildTimeDilation } from '../src/engine/astroOrbitalBuilders.ts';
+import { clockRadius, clockRate } from '../src/patterns/clockRates.ts';
+for (const id of ids) {
+  const { key, target } = EXPERIMENTS[id];
+  const start = experimentStart(id);
+  assert.deepEqual(sanitizePatternValues(id, start), start, id);
+  const end = sanitizePatternValues(id, { ...start, [key]: target });
+  assert.equal(end[key], target, id);
+  assert.notEqual(start[key], target, id);
+  assert.ok(matchesExperiment(id, end, start), id);
+  for (const p of valueSpecs(id)) {
+    if (p.key === key || p.min === p.max) continue;
+    const changed = { ...end, [p.key]: start[p.key] === p.min ? p.max : p.min };
+    assert.ok(!matchesExperiment(id, changed, start), id + '/' + p.key);
+  }
+}
+const sectors = experimentStart('piArea');
+assert.deepEqual([sectors.mode, sectors.slices, sectors.unfold, EXPERIMENTS.piArea.target], [0,8,1,48]);
+assert.equal(sanitizePatternValues('piArea').slices, 16);
+assert.equal(experimentStart('piRoll').speed, 0);
+const initial = experimentStart('timedilation');
+const palette = PALETTES.copper;
+const clocks = buildTimeDilation(initial, palette);
+const hands = clocks.group.children.filter(o => o.geometry?.type === 'BoxGeometry');
+assert.equal(hands.length, 7);
+const positions = hands.map(o => o.position.toArray());
+for (const mass of [0.35, 0.85, 1.3, 1.35]) {
+  const values = { ...initial, mass };
+  const angles = hands.map(o => o.rotation.y);
+  clocks.updateGeometry(values, palette);
+  clocks.updateFrame(0, 1, values, palette, false);
+  assert.deepEqual(hands.map(o => o.rotation.y), angles);
+  assert.deepEqual(hands.map(o => o.position.toArray()), positions);
+  clocks.updateFrame(0, 1, values, palette, true);
+  hands.forEach((o,i) => {
+    assert.equal(o.position.x, clockRadius(i/6));
+    const rate = Math.sqrt(1 - mass / o.position.x);
+    assert.ok(Math.abs(o.rotation.y - angles[i] - 2.5 * values.speed * rate) < 1e-10);
+  });
+  assert.deepEqual(Object.values(readings('timedilation', values)), [10*clockRate(mass,0),10*clockRate(mass,1)]);
+}
+assert.ok(clockRate(1.3,0) < clockRate(0.85,0));
+clocks.dispose();
 assert.equal(readings('nbody', { bodies: 10 }).Paare, 45);
 assert.equal(readings('nautilus', { growth: 0 })['Radiusfaktor pro Runde'], 1);
 assert.ok(Math.abs(readings('pi', { polygon: 6 })['Umfang ÷ Durchmesser'] - 3) < 1e-10);
@@ -218,6 +263,18 @@ import { learningPlan, LEARNING_TRACKS, LEARNING_QUIZ } from '../src/patterns/le
 import { saveLearningNotes, loadLearningNotes, clearLearningStorage, saveDiscoveries, loadDiscoveries } from '../src/utils/learningProgress.ts';
 const allChecks = new Set(LEARNING_QUIZ.map(q => q.id));
 assert.equal(allChecks.size, LEARNING_QUIZ.length);
+for (const q of LEARNING_QUIZ) {
+  assert.ok(ids.includes(q.patternId), q.id);
+  assert.equal(new Set(q.options).size, 3, q.id);
+  assert.ok(q.options[q.correctIndex]?.trim(), q.id);
+  assert.ok(q.hint.trim().length > 20 && q.hint !== q.explanation, q.id);
+}
+for (const id of ids) {
+  const transfers = LEARNING_QUIZ.filter(q => q.patternId === id && q.id === 'transfer-' + id);
+  assert.equal(transfers.length, 1, id);
+  const oldAnswers = new Set(LEARNING_QUIZ.filter(q => q.patternId === id && !q.id.startsWith('transfer-')).map(q => q.id));
+  assert.equal(learningPlan([id], new Set([id]), oldAnswers).next?.question?.id, transfers[0].id);
+}
 const fullPlan = learningPlan(ids, new Set(ids), allChecks);
 assert.equal(fullPlan.total, ids.length + LEARNING_QUIZ.length);
 assert.equal(fullPlan.percent, 100);
@@ -268,10 +325,13 @@ for (const id of ids) {
   assert.notEqual(base[key], target, id);
   assert.equal(sanitizePatternValues(id, {...base,[key]:target})[key], target, id);
 }
-for (const id of ['fibonacci','fourier','parabola2d','lorenz','resonance']) {
-  assert.ok(Object.values(examples[id]).every(text => text.length > 30));
+assert.deepEqual(Object.keys(examples).sort(), [...ids].sort());
+for (const field of ['explore', 'explain', 'bridge', 'problem', 'solution']) {
+  const texts = ids.map(id => examples[id][field].trim());
+  assert.equal(new Set(texts).size, ids.length, field);
+  texts.forEach((text, i) => assert.ok(text.length >= 25, ids[i] + ' ' + field));
 }
-console.log('Drei Erklärungsebenen für ' + ids.length + ' Modelle und fünf Vertiefungsaufgaben geprüft.');
+console.log('Drei Erklärungsebenen für ' + ids.length + ' Modelle mit Rechenschritten, Aufgaben und Lösungen geprüft.');
 
 import { analyse, expression } from '../src/utils/curveStudy.ts';
 import { analysisHints } from '../src/patterns/callouts/analysisHints.ts';
@@ -362,7 +422,7 @@ console.log('Hinweise für 101 Aufgaben und fünf Rückmeldungen geprüft.');
 
 import { reviewRound, readReviews, recordReview, REVIEW_KEY, calendarDay } from '../src/utils/reviews.ts';
 const roundTasks = fullPlan.tasks;
-assert.equal(roundTasks.length,113);
+assert.equal(roundTasks.length, ids.length + LEARNING_QUIZ.length);
 assert.equal(calendarDay(new Date(2026,2,30))-calendarDay(new Date(2026,2,29)),1);
 window.localStorage.setItem(REVIEW_KEY,'{"quiz/x":null,"lab/a":{"stage":-1,"due":0}}');
 assert.deepEqual(readReviews(),{});

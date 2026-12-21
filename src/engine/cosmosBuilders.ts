@@ -951,6 +951,8 @@ export function buildKepler(
   }
 
   const periapsis = new THREE.Vector3();
+  const trackedPlanet = new THREE.Vector3();
+  const apoapsis = new THREE.Vector3();
   let semiMajor = 3.1;
   function rebuildOrbit(v: Record<string, number>, pal: PaletteConfig): void {
     const e = Math.min(0.84, Math.max(0, v.eccentricity ?? 0.58));
@@ -960,6 +962,7 @@ export function buildKepler(
     orbitGroup.rotation.z = inc;
     semiMajor = a;
     periapsis.set(a * (1 - e), 0, 0).applyQuaternion(orbitGroup.quaternion);
+    apoapsis.set(-a * (1 + e), 0, 0).applyQuaternion(orbitGroup.quaternion);
     starMat.color.set(pal.core);
     starMat.emissive.set(pal.mid);
     planetMat.color.set(pal.mid);
@@ -995,6 +998,7 @@ export function buildKepler(
     const E = solveKepler(M, e);
     posAtE(E, a, e, _vecA);
     planet.position.copy(_vecA);
+    trackedPlanet.copy(_vecA).applyQuaternion(orbitGroup.quaternion);
 
     const linePos = radiusLineGeo.attributes.position as THREE.BufferAttribute;
     linePos.setXYZ(0, 0, 0, 0);
@@ -1018,6 +1022,7 @@ export function buildKepler(
 
   return {
     group,
+    lessonPoints: [star.position, trackedPlanet, periapsis, apoapsis],
     getBloomScale: () => 0.36,
     getDragHandles: () => [{
       id: 'periapsis', label: 'Sternnächsten Punkt ziehen',

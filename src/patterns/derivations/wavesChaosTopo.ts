@@ -174,7 +174,7 @@ export const WAVES_CHAOS_TOPO_DERIVATIONS = {
     principle: 'Geschlossene, randlose und nicht-orientierbare 2D-Mannigfaltigkeit',
     steps: [
       'Eine Kleinsche Flasche entsteht durch Verkleben zweier Möbiusbänder entlang ihres einzigen Randes — oder durch gegenläufige Identifikation der Rechteckkanten.',
-      'In ℝ³ ist keine einbettungsfreie Darstellung möglich: Jede 3D-Realisierung (wie die hier gezeigte Achter-Immersion) muss sich selbst durchdringen, erst in ℝ⁴ verschwindet der Selbstschnitt.',
+      'In ℝ³ ist keine Einbettung ohne Selbstschnitt möglich. Jede 3D-Realisierung (wie die hier gezeigte Achter-Immersion) muss sich selbst durchdringen, erst in ℝ⁴ verschwindet der Selbstschnitt.',
     ],
     symbols: [
       { sym: 'u, v', meaning: 'Toroidale und poloidale Parameter ∈ [0, 2π)' },

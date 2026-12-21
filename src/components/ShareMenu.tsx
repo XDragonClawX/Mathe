@@ -1,9 +1,7 @@
 import React, { useState } from 'react';
 import { Check, Download, Link as LinkIcon, GraduationCap } from 'lucide-react';
 import { PaletteConfig } from '../patterns/types';
-import { GroupTitle, MenuPanel, menuRowClass, SwitchRow } from './MenuPanel';
-
-export const SHARE_MENU_TRIGGER_ID = 'phi-share-trigger';
+import { GroupTitle, MenuPanel, menuRowClass, SwitchRow, SHARE_MENU_TRIGGER_ID } from './MenuPanel';
 
 export interface ImageOptions {
   longSide: number;

@@ -1,7 +1,8 @@
 import { recordReview } from '../utils/reviews';
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { ArrowRight, Check, FlaskConical, Grip, RotateCcw, X } from 'lucide-react';
 import { PATTERN_MAP, PATTERNS, type PatternId } from '../patterns/types';
+import { experimentStart, matchesExperiment } from '../patterns/experimentState';
 import { EXPERIMENTS } from '../patterns/experiments';
 import { Gauge, useGuide, type Guide } from './LabCoach';
 import { directionHint, handleFor } from '../patterns/labCoach';
@@ -35,7 +36,10 @@ interface Props {
 export default function ExperimentPanel({ guide, note, onNote, id, values, formula, seen, onApply, onComplete, onNext, onClose, book, onExplain, onProgress }: Props) {
   const { key, question, target, answer, distractor, why } = EXPERIMENTS[id];
   const param = PATTERN_MAP[id].params.find(p => p.key === key)!;
-  const { min, max, step, defaultValue: start } = param;
+  const { min, max, step } = param;
+  const baseline = useMemo(() => experimentStart(id), [id]);
+  const start = baseline[key];
+  const applyTrial = (n: number) => onApply({ ...baseline, [key]: n }, id === 'plotter2d' ? 'sin(x)' : undefined);
   const original = useRef({ values: { ...values }, formula });
   const [mode,setMode] = useState<'Vermuten' | 'Vergleichen' | 'Aufgaben'>('Vermuten');
   const [slots,setSlots] = useState<Snapshot[]>([]);
@@ -52,7 +56,8 @@ export default function ExperimentPanel({ guide, note, onNote, id, values, formu
   const standard = id === 'linear2d' ? formula === formatLinearFormula(values.slope, values.intercept)
     : id === 'exponential2d' ? formula === formatExponentialFormula(values.initial, values.rate)
     : id === 'parabola2d' ? formula === formatParabolaFormula(values.a, values.h, values.k) : true;
-  const reached = standard && (id !== 'plotter2d' || formula === 'sin(x)') && Math.abs(value - target) < 1e-6;
+  const aligned = standard && (id !== 'plotter2d' || formula === 'sin(x)') && matchesExperiment(id, values, baseline);
+  const reached = aligned && Math.abs(value - target) < 1e-6;
   const next = nextDiscovery(id, seen);
   const result = standard ? observation(id, values) : undefined;
   const guiding = mode === 'Vermuten' && guess && !solved;
@@ -94,6 +99,7 @@ export default function ExperimentPanel({ guide, note, onNote, id, values, formu
     recordReview('lab/'+id, choice === answer);
     if (choice !== answer) {
       setRetry(true);
+      applyTrial(start);
       return;
     }
     setSolved(true);
@@ -102,7 +108,7 @@ export default function ExperimentPanel({ guide, note, onNote, id, values, formu
 
   function predict(choice: string) {
     setGuess(choice);
-    onApply({ [key]: start }, id === 'plotter2d' ? 'sin(x)' : undefined);
+    applyTrial(start);
   }
 
   function reset() {
@@ -144,7 +150,7 @@ export default function ExperimentPanel({ guide, note, onNote, id, values, formu
                 <button key={choice} type="button" onClick={() => predict(choice)}>{choice}<ArrowRight size={16}/></button>
               )}
             </div>
-            <p>Wähle einen Tipp und teste ihn am Modell.{id === 'plotter2d' ? ' Wir verwenden dafür sin(x).' : formula ? ' Für den Versuch gilt die Reglerformel.' : ''}</p>
+            <p>Mit deinem Tipp startet der Versuch mit festen Vergleichswerten. „Meine Anfangswerte“ stellt deine Werte wieder her.{id === 'plotter2d' ? ' Wir verwenden dafür sin(x).' : formula ? ' Für den Versuch gilt die Reglerformel.' : ''}</p>
           </>
         ) : (
           <>
@@ -160,16 +166,19 @@ export default function ExperimentPanel({ guide, note, onNote, id, values, formu
                 aria-valuetext={show(value)} onChange={event => onApply({ [key]: event.currentTarget.valueAsNumber })} />
               <Gauge param={param} value={value} marks={[{name:'Start',value:start},{name:'Ziel',value:target}]}/>
               <div className="lab-presets">
-                <button type="button" aria-pressed={Math.abs(start - value) < 1e-6}
-                  onClick={() => onApply({ [key]: start }, id === 'plotter2d' ? 'sin(x)' : undefined)}>Start · {show(start)}</button>
+                <button type="button" aria-pressed={aligned && Math.abs(start - value) < 1e-6}
+                  onClick={() => applyTrial(start)}>Start · {show(start)}</button>
                 <button type="button" aria-pressed={reached}
-                  onClick={() => onApply({ [key]: target }, id === 'plotter2d' ? 'sin(x)' : undefined)}>Ziel · {show(target)}</button>
+                  onClick={() => applyTrial(target)}>Ziel · {show(target)}</button>
               </div>
               {result && <p className="lab-reading">{result}</p>}
-              {!standard && <p>Wähle „Start“ für die Grundform des Experiments.</p>}
             </div>
+            {retry && !solved && <div className="lab-coach">
+              <strong>Vergleiche Start und Ziel noch einmal.</strong>
+              <p>{LESSONS[id][1]}</p>
+            </div>}
             <div role="status">
-              {solved ? (
+              {solved && reached ? (
                 <div className="lab-result">
                   <strong><Check size={16}/>{guess === answer ? 'Richtig vermutet' : 'Entdeckt'} · {answer}</strong>
                   <p>{why}</p>
@@ -183,11 +192,11 @@ export default function ExperimentPanel({ guide, note, onNote, id, values, formu
                     )}
                   </div>
                   {retry && <div className="lab-coach">
-                    <strong>Schau noch einmal hin</strong><p>{LESSONS[id][1]}</p>
+                    <strong>Vergleiche deine Beobachtung</strong>
                     <details><summary>Zusammenhang erklären</summary><p>{why}</p></details>
                   </div>}
                 </>
-              ) : <p>{standard && (id!=='plotter2d'||formula==='sin(x)') ? directionHint(value,target,param) : 'Wähle die Grundform über „Start“.'}</p>}
+              ) : <p>{aligned ? directionHint(value,target,param) : 'Andere Werte sind verändert. Wähle „Start“ für den Vergleich.'}</p>}
             </div>
             {drag && <p className="lab-drag"><Grip size={16}/>Der markierte Ring am Modell steuert diesen Wert. Zieh ihn zum Vergleichen.</p>}
             {result && <Series id={id} book={book} param={param} values={values}/>}

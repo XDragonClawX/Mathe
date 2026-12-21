@@ -1516,6 +1516,7 @@ export function buildGravWaves(
 
   // Floating ring of 16 test particles demonstrating h_+ quadrupole tidal strain
   const TEST_N = 16;
+  const diameters = Array.from({ length: 4 }, () => new THREE.Vector3());
   const testRing = new THREE.InstancedMesh(
     new THREE.SphereGeometry(0.065, 8, 6),
     new THREE.MeshBasicMaterial({ color: initialPalette.core }),
@@ -1577,6 +1578,7 @@ export function buildGravWaves(
       const rx = Math.cos(a) * 1.35 * (1 + strain);
       const rz = Math.sin(a) * 1.35 * (1 - strain);
       _dummy.position.set(rx, 1.35, rz);
+      if (k % 4 === 0) diameters[k / 4].copy(_dummy.position);
       _dummy.scale.setScalar(1);
       _dummy.updateMatrix();
       testRing.setMatrixAt(k, _dummy.matrix);
@@ -1588,6 +1590,7 @@ export function buildGravWaves(
 
   return {
     group,
+    lessonPoints: diameters,
     updateGeometry(v, p) {
       update(v, p, phase);
     },
@@ -1902,6 +1905,8 @@ export function buildBhMerger(
 // ---------------------------------------------------------------------------
 // 10. Gravitative Zeitdilatation & Spaghettifizierung
 // ---------------------------------------------------------------------------
+import { clockHeight, clockRadius, clockRate } from '../patterns/clockRates';
+
 export function buildTimeDilation(
   initialValues: Record<string, number>,
   initialPalette: PaletteConfig
@@ -2010,8 +2015,8 @@ export function buildTimeDilation(
     let ptr = 0;
     for (let ir = 0; ir <= RING_SEGS; ir++) {
       const u = ir / RING_SEGS;
-      const r = rs * 0.95 + u * 2.85;
-      const y = (-1.85 / (0.35 + u * 1.25)) * depth + 0.95;
+      const r = clockRadius(u);
+      const y = clockHeight(depth, u);
       sampleGrad(u, pal, _colOut);
       for (let ia = 0; ia <= RAD_SEGS; ia++) {
         const a = (ia / RAD_SEGS) * Math.PI * 2;
@@ -2036,8 +2041,8 @@ export function buildTimeDilation(
 
     for (let i = 0; i < CLOCKS; i++) {
       const u = i / (CLOCKS - 1);
-      const r = rs * 1.15 + u * 2.55;
-      const y = (-1.85 / (0.35 + u * 1.25)) * depth + 0.95;
+      const r = clockRadius(u);
+      const y = clockHeight(depth, u);
       const g = new THREE.TorusGeometry(r, 0.02, 6, 72);
       g.rotateX(Math.PI / 2);
       sampleGrad(u, pal, _colOut);
@@ -2060,14 +2065,13 @@ export function buildTimeDilation(
     (spag.material as THREE.MeshStandardMaterial).emissive.set(pal.mid);
   }
 
-  function updateClocks(v: Record<string, number>, tPhase: number): void {
+  function updateClocks(v: Record<string, number>, tPhase: number, elapsed = 0): void {
     const rs = v.mass ?? 0.85;
     const depth = v.depth ?? 1.05;
     for (let i = 0; i < CLOCKS; i++) {
       const u = i / (CLOCKS - 1);
-      const r = rs * 1.15 + u * 2.55;
-      const rate = Math.sqrt(Math.max(0.05, 1 - rs / r));
-      hands[i].rotation.y = tPhase * 2.5 * rate;
+      // Integrate only new time. A parameter change must not rewrite earlier ticks.
+      hands[i].rotation.y += elapsed * 2.5 * clockRate(rs, u);
     }
     const fall = (tPhase * 0.25) % 1;
     const rProbe = 3.5 - fall * 2.5;
@@ -2095,6 +2099,7 @@ export function buildTimeDilation(
 
   return {
     group,
+    lessonPoints: [hubs[0].position, hubs[CLOCKS - 1].position, bhCore.position],
     updateGeometry(v, p) {
       rebuild(v, p);
       updateClocks(v, phase);
@@ -2103,10 +2108,9 @@ export function buildTimeDilation(
       rebuild(v, p);
     },
     updateFrame(_e, delta, v, _p, playing) {
-      if (playing) {
-        phase += delta * (v.speed ?? 0.9);
-      }
-      updateClocks(v, phase);
+      const elapsed = playing ? delta * (v.speed ?? 0.9) : 0;
+      phase += elapsed;
+      updateClocks(v, phase, elapsed);
     },
     dispose() {
       disposeTree(group);

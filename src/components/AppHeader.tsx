@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { adjacentPattern } from '../patterns/categories';
 import { PaletteConfig, PatternDef, PatternId } from '../patterns/types';
-import { SHARE_MENU_TRIGGER_ID } from './ShareMenu';
+import { SHARE_MENU_TRIGGER_ID } from './MenuPanel';
 
 export type HeaderMenuId =
   | 'share'

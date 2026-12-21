@@ -1584,7 +1584,10 @@ export function buildLSystem(
     depth: number;
   }
 
+  const forks = Array.from({ length: 4 }, () => new THREE.Vector3());
   function rebuild(values: Record<string, number>, palette: PaletteConfig, t: number) {
+    let nextFork = 0;
+    for (const point of forks) point.set(0, -2.35, 0);
     const gens = Math.max(2, Math.min(6, Math.round(values.generations ?? 5)));
     const angleRad = THREE.MathUtils.degToRad(values.angle ?? 28);
     const ratio = values.ratio ?? 0.72;
@@ -1637,6 +1640,9 @@ export function buildLSystem(
       bCount++;
 
       _end.copy(_start).addScaledVector(_dir, effLen);
+      if (node.depth === nextFork && nextFork < forks.length) {
+        for (let j = nextFork++; j < forks.length; j++) forks[j].copy(_end);
+      }
 
       if (node.depth <= 3 && sapCount < MAX_SAP && easeLife > 0.35) {
         const sapU = (t * 0.55 + node.depth * 0.27 + bCount * 0.13) % 1;
@@ -1791,6 +1797,7 @@ export function buildLSystem(
 
   return {
     group,
+    lessonPoints: forks,
     updateGeometry(values, palette) {
       rebuild(values, palette, phase);
     },

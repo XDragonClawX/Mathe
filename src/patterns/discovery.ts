@@ -1,5 +1,7 @@
 import type { PatternId } from './schema';
 
+import { clockRate } from './clockRates';
+
 export const dragHints: Partial<Record<PatternId, [string, string]>> = {
   fibonacci: ['domeCenter', 'Zieh den Ring in der Blütenmitte, um die Blüte zu wölben.'],
   wave: ['crest', 'Zieh den markierten Wellenberg nach oben.'],
@@ -29,8 +31,9 @@ export function readings(id: PatternId, v: Record<string, number>): Record<strin
       const chord = 2 * v.waist * Math.sin(v.twist * Math.PI / 360);
       return { Stablänge: Math.hypot(v.height, chord) };
     }
+    case 'timedilation': return { 'Uhr A innen (s)': 10 * clockRate(v.mass, 0), 'Uhr B außen (s)': 10 * clockRate(v.mass, 1) };
     case 'piRoll': return { 'Umfang U': Math.PI * (v.diameter ?? 1), 'Verhältnis U ÷ D': Math.PI };
-    case 'pi': return { 'Umfang ÷ Durchmesser': v.polygon * Math.sin(Math.PI / v.polygon) };
+    case 'pi': return { 'Umfang ÷ Durchmesser': v.polygon * Math.sin(Math.PI / v.polygon), 'Außenumfang ÷ Durchmesser': v.polygon * Math.tan(Math.PI / v.polygon) };
     case 'piArea': return { 'Fläche π·r² (r = 1)': Math.PI, 'Stücke n': v.slices ?? 16 };
     case 'ulam': return { Felder: v.size ** 2 };
     case 'sieve': {
@@ -68,6 +71,11 @@ export function observation(id: PatternId, values: Record<string, number>): stri
   const reading = readings(id, values);
   if (!reading) return;
   const [a, b] = Object.values(reading).map(numberText);
+  if (id === 'timedilation') return `In 10 s aus der Ferne · A innen ${a} s · B außen ${b} s`;
+  if (id === 'piArea' && values.mode === 1) return 'Zufallsversuch · Schätzung aus den Treffern im Viertelkreis';
+  if (id === 'piArea') return `${b} Stücke · Fläche bei r = 1 ≈ ${a}`;
+  if (id === 'pi') return `U/D innen ≈ ${a} · außen ≈ ${b}`;
+  if (id === 'piRoll') return `Umfang ≈ ${a} · U/D ≈ ${b}`;
   if (id === 'fibonacci') return `8 Schritte · ${a}° · ${b} Umdrehungen`;
   if (id === 'fibSphere') return `N = ${a} Punkte · ${b}% Polargitter`;
   if (id === 'kepler') return `Sternabstand · ${a} bis ${b}`;

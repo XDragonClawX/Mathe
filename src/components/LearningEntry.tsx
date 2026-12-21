@@ -1,3 +1,4 @@
+import { QuizFeedback } from './QuizFeedback';
 import { calendarDay, readReviews, recordReview, reviewRound } from '../utils/reviews';
 import { EXPERIMENTS } from '../patterns/experiments';
 import { useMemo, useRef, useState, type CSSProperties } from 'react';
@@ -1341,7 +1342,7 @@ export default function LearningEntry({
                             const rightOption = optIdx === q.correctIndex;
                             const stateClass = !answered
                               ? ''
-                              : rightOption
+                              : picked && rightOption
                                 ? 'is-right'
                                 : picked
                                   ? 'is-wrong'
@@ -1360,7 +1361,7 @@ export default function LearningEntry({
                                   {String.fromCharCode(65 + optIdx)}
                                 </span>
                                 <span className="learn-quiz-text">{option}</span>
-                                {answered && rightOption && (
+                                {answered && picked && rightOption && (
                                   <Check
                                     size={15}
                                     className="learn-quiz-icon"
@@ -1380,13 +1381,8 @@ export default function LearningEntry({
                         </div>
 
                         {answered && (
-                          <div className="learn-quiz-feedback" aria-live="polite">
-                            <p>
-                              <strong>
-                                {isCorrect ? 'Richtig.' : 'Noch nicht ganz.'}
-                              </strong>{' '}
-                              {q.explanation}
-                            </p>
+                          <div className="learn-quiz-feedback">
+                            <QuizFeedback question={q} correct={isCorrect}/>
                             {!isCorrect && (
                               <button type="button" className="learn-text-link" onClick={() => setQuizChoices(prev => {
                                 const next = { ...prev };
@@ -1495,7 +1491,7 @@ export default function LearningEntry({
                             const rightOption = optIdx === q.correctIndex;
                             const stateClass = !answered
                               ? ''
-                              : rightOption
+                              : picked && rightOption
                                 ? 'is-right'
                                 : picked
                                   ? 'is-wrong'
@@ -1514,7 +1510,7 @@ export default function LearningEntry({
                                   {String.fromCharCode(65 + optIdx)}
                                 </span>
                                 <span className="learn-quiz-text">{option}</span>
-                                {answered && rightOption && (
+                                {answered && picked && rightOption && (
                                   <Check
                                     size={15}
                                     className="learn-quiz-icon"
@@ -1534,13 +1530,8 @@ export default function LearningEntry({
                         </div>
 
                         {answered && (
-                          <div className="learn-quiz-feedback" aria-live="polite">
-                            <p>
-                              <strong>
-                                {isCorrect ? 'Richtig.' : 'Noch nicht ganz.'}
-                              </strong>{' '}
-                              {q.explanation}
-                            </p>
+                          <div className="learn-quiz-feedback">
+                            <QuizFeedback question={q} correct={isCorrect}/>
                             {!isCorrect && (
                               <button type="button" className="learn-text-link" onClick={() => setQuizChoices(prev => {
                                 const next = { ...prev };

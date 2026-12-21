@@ -288,6 +288,7 @@ export function buildPiRoll(
   const goldHex = '#f5c451';
   const dColors = ['#58a6ff', '#4fc3a1', '#b084f5'];
 
+  const track = Array.from({length: 5}, () => new THREE.Vector3());
   function renderRoll(roll: number, dReal: number, palette: PaletteConfig) {
     disposeChildren(stage);
 
@@ -298,6 +299,11 @@ export function buildPiRoll(
     const xStart = -totalLen * 0.5 - 0.35;
     const cx = xStart + roll * totalLen;
     const cy = BASE_Y + rVis;
+    track[0].set(xStart, BASE_Y, 0.05);
+    track[1].set(cx, BASE_Y, 0.05);
+    track[2].set(cx, BASE_Y + dVis, 0.05);
+    track[3].set(cx, cy, 0.05);
+    track[4].set(xStart + totalLen, BASE_Y, 0.05);
     const unrolled = roll * totalLen;
     const unrolledInD = roll * Math.PI;
     const uReal = Math.PI * dReal;
@@ -488,6 +494,7 @@ export function buildPiRoll(
     getDesiredCameraView(): DesiredCameraView {
       return { target: [0.35, 0.12, 0], distance: 9.2 };
     },
+    lessonPoints: track,
     getCalloutAnchors() {
       const c = currentCircleCenter();
       return [c, [0.35, BASE_Y, 0.05]];
@@ -553,6 +560,7 @@ export function buildPiArchimedes(
 
   const CIRCLE_R = 2.05;
   const CIRCLE_CY = 0.62;
+  const bounds = [new THREE.Vector3(), new THREE.Vector3()];
   const innerHex = '#58a6ff';
   const outerHex = '#f5a623';
   const piHex = '#f8fbff';
@@ -575,6 +583,9 @@ export function buildPiArchimedes(
       outerPts.push([Math.cos(ao) * rOuter, CIRCLE_CY + Math.sin(ao) * rOuter]);
     }
 
+    // The points used by the lesson lie on the two actual polygons.
+    bounds[0].set(...innerPts[Math.ceil(n / 6)], 0.05);
+    bounds[1].set(...outerPts[n - Math.ceil(n / 6)], 0.05);
     // Dezenter Kreis-Grund
     const circleFill = new THREE.Mesh(
       new THREE.CircleGeometry(CIRCLE_R, 128),
@@ -771,6 +782,7 @@ export function buildPiArchimedes(
     updateFrame() {
       // Bewusst ruhig und wackelfrei für klares mathematisches Vergleichen
     },
+    lessonPoints: bounds,
     getDesiredCameraView(): DesiredCameraView {
       return { target: [0, -0.15, 0], distance: 10.6 };
     },
@@ -820,7 +832,9 @@ export function buildPiArea(
   // -----------------------------
   // Modus 0: Kuchenstücke-Umbau
   // -----------------------------
+  const sectors: THREE.Vector3[][] = [];
   function renderWedges(n: number, unfold: number) {
+    sectors.length = 0;
     disposeChildren(wedgeStage);
     const R = 1.95;
     const dTheta = (Math.PI * 2) / n;
@@ -881,6 +895,8 @@ export function buildPiArea(
       mesh.position.y = THREE.MathUtils.lerp(startY, targetY, eased);
       mesh.rotation.z = startAngle + da * eased;
       wedgeStage.add(mesh);
+      mesh.updateMatrix();
+      sectors.push(outlinePts.map(point => point.applyMatrix4(mesh.matrix)));
     }
 
     // Maßklammern erscheinen beim Entfalten sanft
@@ -1092,6 +1108,7 @@ export function buildPiArea(
 
   return {
     group,
+    lessonContours: sectors,
     updateGeometry(values, palette) {
       lastPalette = palette;
       const nextMode = (values.mode ?? 0) >= 0.5 ? 1 : 0;

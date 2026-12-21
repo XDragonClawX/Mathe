@@ -20,18 +20,16 @@ import { loadSound, storageKey } from './audio/preferences';
 import { AmbientSynth } from './audio/AmbientSynth';
 import { micModel } from './audio/micMapping';
 import { AppHeader, HeaderMenuId } from './components/AppHeader';
-import { FormulaBar } from './components/FormulaBar';
 import type { CommandAction } from './components/CommandPalette';
 import type { SeriesBook } from './patterns/series';
 import { MeasureOverlay } from './components/MeasureOverlay';
 import { MicControls } from './components/MicControls';
 import { ModelSidebar } from './components/ModelSidebar';
 import type { PiHistoryPoint } from './components/PiConvergenceChart';
-import { Presentation } from './components/Presentation';
 import { hasTopicLiveChart } from './patterns/categories';
 import type { PickedItem } from './engine/pickInspector';
 import type { FactorOverlayMode } from './engine/factor3DOverlay';
-import { ImageOptions, ShareMenu } from './components/ShareMenu';
+import type { ImageOptions } from './components/ShareMenu';
 import { ShortcutHelp } from './components/ShortcutHelp';
 import {
   DEFAULT_SPIRAL_SETTINGS,
@@ -164,6 +162,9 @@ import { EdgeSwipe } from './components/EdgeSwipe';
 
 const DEFAULT_PATTERN: PatternId = 'linear2d';
 
+const ShareMenu = lazy(() => import('./components/ShareMenu').then(m => ({ default: m.ShareMenu })));
+const FormulaBar = lazy(() => import('./components/FormulaBar').then(m => ({ default: m.FormulaBar })));
+const Presentation = lazy(() => import('./components/Presentation').then(m => ({ default: m.Presentation })));
 const CommandPalette = lazy(() => import('./components/CommandPalette').then(m => ({ default: m.CommandPalette })));
 const KnowledgeMap = lazy(() => import('./components/KnowledgeMap'));
 const LearningEntry = lazy(() => import('./components/LearningEntry'));
@@ -1783,7 +1784,7 @@ export default function App() {
       {walk && (
         <ErrorBoundary fallback={<button className="walk-fallback" onClick={endWalk}>Erklärung nicht verfügbar · Zurück</button>}>
           <Suspense fallback={<button className="walk-fallback" onClick={endWalk}>Lade Erklärung … Abbrechen</button>}>
-            <Walkthrough id={walk} sound={soundEnabled} toggleSound={handleToggleSound}
+            <Walkthrough id={walk} analysisLinks={has2DAnalysis ? {tangent:showTangent, integral:showIntegral} : undefined} scene={controllerRef.current} viewport={mountRef.current} sound={soundEnabled} toggleSound={handleToggleSound}
               ambient={sonificationMode === 'ambient'} onPreview={previewStep} onPlay={playStep} onExit={endWalk}
               onKeep={values => { applyExperiment(values); endWalk(); }}/>
           </Suspense>
@@ -1949,6 +1950,7 @@ export default function App() {
       />
 
       {presenting ? (
+        <OptionalPanel label="Präsentation" onClose={endPresentation}>
         <Presentation
           pattern={activePattern}
           formula={formula}
@@ -1957,6 +1959,7 @@ export default function App() {
           onStep={stepPresentation}
           onEnd={endPresentation}
         />
+        </OptionalPanel>
       ) : (
         <>
           {mapOpen && (
@@ -2051,6 +2054,8 @@ export default function App() {
             !reading &&
             !webglError &&
             !contextLost && (
+              <ErrorBoundary fallback={<div role="alert">Formeleingabe nicht verfügbar.</div>}>
+              <Suspense fallback={null}>
               <FormulaBar
                 patternId={patternId}
                 palette={activePalette}
@@ -2061,6 +2066,8 @@ export default function App() {
                 onResetGrowth={handleResetGrowth}
                 dockHeight={dockHeight}
               />
+              </Suspense>
+              </ErrorBoundary>
             )}
 
           <OptionalPanel key={openMenu} label={reading ? 'Erklärung' : 'Menü'} onClose={closeMenu}>
@@ -2201,6 +2208,7 @@ export default function App() {
                 } : undefined}
                 formula={formula}
                 values={shownValues}
+                onCompare={micStatus === 'off' && !activeTour && !stepExplain ? applyExperiment : undefined}
                 onChangeValue={micStatus === 'off' && !activeTour && !stepExplain ? handleUserChangeValue : undefined}
                 labOpen={labOpen}
                 onExperiment={canExperiment ? (labOpen ? closeMenu : toggleLab) : undefined}
@@ -2299,6 +2307,9 @@ export default function App() {
             </ErrorBoundary>
           )}
           <ValuesPanel
+            scene={controllerRef.current} viewport={mountRef.current}
+            analysisLinks={has2DAnalysis ? {tangent:showTangent, integral:showIntegral} : undefined}
+            exploreFormula={!walk && !stepExplain && !activeTour && !reading && !measurement.active && !webglError && !contextLost && !patternError}
             formula={formula}
             canUndo={valueHistory.canUndo}
             canRedo={valueHistory.canRedo}

@@ -5,10 +5,12 @@ import { lessonCue, WALKS, type WalkId } from '../patterns/walkthroughs';
 import { numberText, observation } from '../patterns/discovery';
 import { formatExponentialFormula, formatLinearFormula, formatParabolaFormula } from '../utils/formulaParser';
 import './walkthrough.css';
+import FormulaExplorer from './FormulaExplorer';
+import { LessonMarkers, type LessonScene } from './LessonMarkers';
 import { MathFormula } from './MathFormula';
 
 type Values = Record<string, number>;
-interface Props {
+interface Props extends LessonScene {
   id: WalkId;
   onPreview: (id: WalkId, values: Values, notes: number[]) => void;
   sound: boolean;
@@ -19,7 +21,7 @@ interface Props {
   onExit: () => void;
 }
 
-export default function Walkthrough({ id, sound, ambient, toggleSound, onPreview, onPlay, onKeep, onExit }: Props) {
+export default function Walkthrough({ id, scene, viewport, analysisLinks, sound, ambient, toggleSound, onPreview, onPlay, onKeep, onExit }: Props) {
   const pattern = PATTERN_MAP[id];
   const steps = WALKS[id];
   const [index, setIndex] = useState(0);
@@ -94,7 +96,10 @@ export default function Walkthrough({ id, sound, ambient, toggleSound, onPreview
   }, [index, steps.length]);
 
   const previous = steps[index - 1]?.values;
-  const changed = Object.entries(step.values).filter(([key, v]) => !previous || previous[key] !== v);
+  const changed = Object.entries(step.values).filter(([key, v]) => {
+    if (id === 'piArea' && (example.mode === 1 ? key === 'unfold' || key === 'slices' : key === 'rate')) return false;
+    return !previous || previous[key] !== v;
+  });
   return <div className="walk-stage">
     <header>
       <Footprints size={22} aria-hidden="true"/>
@@ -135,6 +140,10 @@ export default function Walkthrough({ id, sound, ambient, toggleSound, onPreview
       )}
       {result && <output className="walk-result">{result}</output>}
       <MathFormula formula={formula} className="walk-formula"/>
+      <FormulaExplorer key={index} analysisLinks={analysisLinks} scene={scene} viewport={viewport} id={id} values={example}
+        onExplore={()=>setAutomatic(false)}>
+        <LessonMarkers scene={scene} viewport={viewport} id={id} index={index} values={example}/>
+      </FormulaExplorer>
       <div className="walk-actions">
         <button type="button" disabled={!index} aria-label="Vorheriger Schritt" onClick={() => jump(index - 1)}><ArrowLeft size={17}/></button>
         {last ? <button type="button" onClick={() => jump(0)}><RotateCcw size={15}/> Nochmal</button> :

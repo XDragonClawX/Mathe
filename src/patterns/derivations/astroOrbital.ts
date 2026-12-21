@@ -177,16 +177,19 @@ export const ASTRO_ORBITAL_DERIVATIONS = {
     ],
   },
   timedilation: {
-    keyEquation: 'dτ / dt = √(1 − r_s / r)   (Schwarzschild)   bzw.   √(1 − v²/c²)',
+    keyEquation: 'dτ / dt = √(1 − r_s / r)   (Schwarzschild)',
     principle: 'Eigenzeit zwischen zwei Ereignissen hängt vom Gravitationspotenzial ab',
     steps: [
       'Für eine ruhende Uhr bei Radius r (dr = dΩ = 0) reduziert sich das Linienelement c²dτ² = (1 − r_s/r)c²dt².',
-      'Tiefer im Gravitationstrichter (kleineres r) vergeht Eigenzeit τ langsamer als für einen fernen Beobachter t ⇒ kosmische Rotverschiebung und Zeitgitter-Trichter.',
-      'An der Grenze r → r_s strebt dτ/dt → 0: Von außen betrachtet scheint ein fallendes Objekt am Horizont einzufrieren.',
+      'Teile durch c²dt² und ziehe die positive Wurzel. Bei festem Radius r wird dieser Faktor kleiner, wenn der Schwarzschildradius r_s mit der Masse wächst.',
+      'Beispiel für Uhr A bei r = 1,5 und r_s = 1,3. In 10 Sekunden ferner Zeit vergehen dort 10 · √(1 − 1,3/1,5) ≈ 3,65 Sekunden. Die Formel für eine ruhende Uhr gilt nur außerhalb des Horizonts.',
     ],
     symbols: [
       { sym: 'dτ', meaning: 'Lokale Eigenzeit im Gravitationsfeld' },
       { sym: 'dt', meaning: 'Koordinatenzeit eines weit entfernten Beobachters' },
+      { sym: 'r', meaning: 'Fester Radius der ruhenden Uhr' },
+      { sym: 'r_s', meaning: 'Schwarzschildradius der Masse in denselben Einheiten wie r' },
+      { sym: 'c', meaning: 'Lichtgeschwindigkeit im Vakuum' },
     ],
   },
   saturnrings: {

@@ -40,7 +40,7 @@ export const LESSONS = {
     'Schalte das Einzelsegment ein und erhöhe die Eckenzahl von 6 auf 24 und 96. Achte auf der Zahlengerade darunter, wie schnell sich das eingeschlossene Band schließt.',
   ],
   piArea: [
-    'Zerschneide den Kreis in abwechselnd gefärbte Kuchenstücke und lege sie verzahnt nebeneinander. Je feiner die Schnitte werden, desto klarer entsteht ein Rechteck: Seine Breite ist die Hälfte des Umfangs (π·r), seine Höhe ist der Radius r. Daraus folgt die Fläche A = π·r². Im zweiten Modus schätzen Zufallspunkte im Viertelquadrat den Flächenanteil π/4.',
+    'Zerschneide den Kreis in abwechselnd gefärbte Kuchenstücke und lege sie verzahnt nebeneinander. Je feiner die Schnitte werden, desto mehr ähnelt die Figur einem Rechteck. Im Grenzfall ist es einen Radius hoch und einen halben Umfang (π·r) breit. Daraus folgt die Fläche A = π·r². Im zweiten Modus schätzen Zufallspunkte im Viertelquadrat den Flächenanteil π/4.',
     'Vergleiche im Kuchenstücke-Modus 8 Stücke mit 48 Stücken. Wechsle dann in den Modus 1 (Viertelquadrat) und beobachte, wie sich 4 · Treffer / Gesamt langsam bei π einpendelt.',
   ],
   ulam: [
@@ -205,7 +205,7 @@ export const LESSONS = {
   ],
   timedilation: [
     'Zwei gleiche Uhren können unterschiedlich viel Zeit zählen. Vergleicht man eine ruhende Uhr nahe an einer Masse mit einer weit entfernten, vergehen nahe der Masse weniger Takte. Für jemanden direkt neben der Uhr tickt sie ganz normal.',
-    'Vergleiche die Zeiger über mehrere Takte hinweg. Halte den Ort fest und verändere nur die Stärke des Schwerefelds.',
+    'Vergleiche für dieselben 10 Sekunden in der Ferne die Zeit der innersten Uhr A bei Start und Ziel. Ihre Position bleibt gleich.',
   ],
   galaxy: [
     'Spiralarme können Bereiche sein, in denen sich Gas und Sterne vorübergehend häufen. Wie in einem Verkehrsstau wechseln die Beteiligten, während das Muster sichtbar bleibt. Junge helle Sterne machen viele Arme besonders auffällig.',

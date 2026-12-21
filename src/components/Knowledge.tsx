@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { Footprints, ArrowRight, ArrowLeft, ChevronDown, FlaskConical, List, RotateCcw } from 'lucide-react';
 import { LESSONS } from '../patterns/lessons';
+import { experimentStart, matchesExperiment } from '../patterns/experimentState';
 import { EXPERIMENTS } from '../patterns/experiments';
 import { MODEL_CATALOG } from '../patterns/catalog';
 import { PATTERN_MAP, type PatternId } from '../patterns/types';
@@ -17,6 +18,7 @@ export interface KnowledgeProps {
   onStep: (n: number) => void;
   values: Record<string, number>;
   starting: Record<string, number>;
+  onCompare?: (values: Record<string, number>) => void;
   onChangeValue?: (key: string, value: number) => void;
   formula: string;
   tab: KnowledgeTab;
@@ -42,17 +44,17 @@ function Proof({ id, step, onStep }: Pick<KnowledgeProps, 'id' | 'step' | 'onSte
   if (!detail) return <div role="status">{failed
     ? <button className="learn-link" onClick={() => setFailed(false)}>Herleitung erneut laden</button>
     : 'Herleitung wird geladen …'}</div>;
-  const { steps, keyEquation, principle, symbols } = detail;
+  const { steps: baseSteps, keyEquation, principle, symbols } = detail;
   const example = examples[id];
-  const symbol = symbols[step % symbols.length];
+  const steps = [...baseSteps, example.bridge];
   const last = step === steps.length - 1;
   return (
     <section className="proof">
       <h3>{principle}</h3>
-      <div className="lesson-formula">{keyEquation}</div>
-      <details className="symbol-key" key={step}>
-        <summary>Was bedeutet {symbol.sym}? <ChevronDown size={16}/></summary>
-        <p>{symbol.meaning}</p>
+      <div className="lesson-formula"><MathFormula formula={keyEquation}/></div>
+      <details className="symbol-key">
+        <summary>Größen und Symbole <ChevronDown size={16}/></summary>
+        <dl>{symbols.map(({sym, meaning}, i) => <div key={i}><dt>{sym}</dt><dd>{meaning}</dd></div>)}</dl>
       </details>
       <div className="proof-head">
         <h4>Schrittweise Herleitung</h4>
@@ -76,23 +78,19 @@ function Proof({ id, step, onStep }: Pick<KnowledgeProps, 'id' | 'step' | 'onSte
             </button>
           </div>
         </div>}
-      {example && <section className="depth-task">
+      <section className="depth-task">
         <small>Zum Weiterdenken</small>
         <p>{example.problem}</p>
         <details className="symbol-key">
           <summary>Lösung vergleichen <ChevronDown size={16}/></summary>
           <p>{example.solution}</p>
         </details>
-      </section>}
-      <details className="symbol-key">
-        <summary>Größen und Symbole <ChevronDown size={16}/></summary>
-        <dl>{symbols.map(({sym, meaning}, i) => <div key={i}><dt>{sym}</dt><dd>{meaning}</dd></div>)}</dl>
-      </details>
+      </section>
     </section>
   );
 }
 
-export default function Knowledge({ id, tab, values, starting, onChangeValue, formula, labOpen, onWalk, onExperiment, onTab, step, onStep }: KnowledgeProps) {
+export default function Knowledge({ id, tab, values, starting, onCompare, onChangeValue, formula, labOpen, onWalk, onExperiment, onTab, step, onStep }: KnowledgeProps) {
   const [answer, cue] = LESSONS[id];
   const pattern = PATTERN_MAP[id];
   const trial = EXPERIMENTS[id];
@@ -102,6 +100,9 @@ export default function Knowledge({ id, tab, values, starting, onChangeValue, fo
   const value = values[param.key];
   const shown = numberText(value) + (param.unit ?? '');
   const example = examples[id];
+  const baseline = experimentStart(id);
+  const matches = (state: Record<string, number>) =>
+    matchesExperiment(id, values, state) && Math.abs(value - state[param.key]) < 1e-6;
   const unit = param.unit ?? '';
   const walk = onWalk && (
     <button type="button" className="walk-start" onClick={onWalk}>
@@ -112,20 +113,21 @@ export default function Knowledge({ id, tab, values, starting, onChangeValue, fo
   if (tab === 'intro') return (
     <section className="lesson-intro">
       <h3>{MODEL_CATALOG[id].question}</h3>
-      <p>{example?.explore ?? cue}</p>
-      {onChangeValue && !custom && !labOpen && (
+      <p>{example.explore}</p>
+      {onCompare && !custom && !labOpen && (
         <div className="depth-task">
           <small>Vergleiche · {param.label}</small>
+          <p className="learn-hint">A und B nutzen die Versuchsbedingungen. Der Rückpfeil stellt deine Einstellungen vom Öffnen wieder her.</p>
           <p>{trial.question}</p>
           <div className="depth-compare">
-            {[param.defaultValue, trial.target].map((n, i) => (
-              <button type="button" key={i} aria-pressed={Math.abs(value - n) < 1e-6}
-                onClick={() => onChangeValue(param.key, n)}>
+            {[baseline[param.key], trial.target].map((n, i) => (
+              <button type="button" key={i} aria-pressed={matches({ ...baseline, [param.key]: n })}
+                onClick={() => onCompare({ ...baseline, [param.key]: n })}>
                 {i ? 'B' : 'A'} · {numberText(n)}{unit}
               </button>
             ))}
-            <button type="button" title="Eigener Wert" aria-label="Eigenen Wert wiederherstellen"
-              disabled={value === starting[param.key]} onClick={() => onChangeValue(param.key, starting[param.key])}>
+            <button type="button" title="Eigene Einstellungen wiederherstellen" aria-label="Eigene Einstellungen wiederherstellen"
+              disabled={matches(starting)} onClick={() => onCompare(starting)}>
               <RotateCcw size={16}/>
             </button>
           </div>
@@ -156,7 +158,11 @@ export default function Knowledge({ id, tab, values, starting, onChangeValue, fo
     <section className="lesson-observe">
       <h3>{MODEL_CATALOG[id].question}</h3>
       <p>{answer}</p>
-      {example && <p>{example.explain}</p>}
+      <p>{example.explain}</p>
+      <details className="symbol-key">
+        <summary>Am Modell prüfen <ChevronDown size={16}/></summary>
+        <p>{cue}</p>
+      </details>
       <div className="lesson-formula"><MathFormula formula={formula}/></div>
       {custom && <p className="learn-hint">Die Erklärung bezieht sich auf die Grundform. Ein eigener Ausdruck kann davon abweichen.</p>}
       <div className="lesson-reading">

@@ -145,6 +145,7 @@ function makeSprite(initialText: string, colorHex: string) {
 
 export interface Analysis2DOverlay {
   group: THREE.Group;
+  formulaPoints: () => readonly THREE.Vector3[];
   hintAnchors: () => Array<[number,number,number]> | undefined;
   getState: () => Analysis2DState;
   setState: (next: Partial<Analysis2DState>) => void;
@@ -389,6 +390,7 @@ export function createAnalysis2DOverlay(initialPalette: PaletteConfig): Analysis
   let lastTangentAnchor: [number, number, number] = [1.5, 0, 0];
   let lastAnchorA: [number, number, number] = [0, 0, 0];
   let lastAnchorB: [number, number, number] = [3, 0, 0];
+  const links = Array.from({length:9}, () => new THREE.Vector3());
   let lastDerivative = 0;
   let lastXVisualScale = 1;
   let lastXMin = -6;
@@ -531,6 +533,11 @@ export function createAnalysis2DOverlay(initialPalette: PaletteConfig): Analysis
       const wx0 = x0 * xVisualScale;
       const wx1 = (x0 + dxTri) * xVisualScale;
       const y1 = y0 + dyTri;
+      links[0].set(wx0,y0,0);
+      links[1].set(wx1,y0,0);
+      links[2].set(wx1,y1,0);
+      links[3].set(txA*xVisualScale,tyA,0);
+      links[4].set(txB*xVisualScale,tyB,0);
 
       // Filled translucent right triangle
       triFillPos[0] = wx0; triFillPos[1] = y0; triFillPos[2] = 0.012;
@@ -838,6 +845,7 @@ export function createAnalysis2DOverlay(initialPalette: PaletteConfig): Analysis
       boundPos[6] = wB; boundPos[7] = 0; boundPos[8] = 0.015;
       boundPos[9] = wB; boundPos[10] = Number.isFinite(yB) ? yB : 0; boundPos[11] = 0.015;
       boundGeo.attributes.position.needsUpdate = true;
+      for(let j=0;j<4;j++) links[5+j].fromArray(boundPos,j*3);
 
       dotA.position.set(wA, 0, 0.03);
       dotA.scale.setScalar(markerR * 0.85);
@@ -880,6 +888,7 @@ export function createAnalysis2DOverlay(initialPalette: PaletteConfig): Analysis
 
   return {
     group,
+    formulaPoints: () => links,
     // Same order as analysisHints. World x can differ from mathematical x on growth charts.
     hintAnchors(): Array<[number,number,number]> | undefined {
       if (!state.showTangent && !state.showIntegral) return;

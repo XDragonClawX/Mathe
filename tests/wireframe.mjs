@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { EXPERIMENTS } from '../src/patterns/experiments.ts';
+import { formulaLinks } from '../src/patterns/formulaLinks.ts';
+import { supports2DAnalysis } from '../src/patterns/categories.ts';
+import { lessonGuide } from '../src/patterns/lessonMarkers.ts';
+import { is2DPattern } from '../src/patterns/categories.ts';
 import { WALKS } from '../src/patterns/walkthroughs.ts';
 import { sanitizePatternValues } from '../src/patterns/types.ts';
 import { getStoredCustomFormula } from '../src/utils/equation2dStore.ts';
@@ -14,6 +18,8 @@ globalThis.document = {
     getContext: () => ({
       measureText: text => ({ width: text.length * 25 }),
       clearRect() {}, strokeText() {}, fillText() {},
+      beginPath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {},
+      closePath() {}, fill() {}, stroke() {},
     }),
   }),
 };
@@ -72,6 +78,19 @@ for (const { id, params } of PATTERNS) {
     assert.equal(position.version, version, 'Keine erneute Positionsübertragung während der Animation');
   }
   try {
+    const links = formulaLinks(id,values,{tangent:true,integral:true}).filter(t=>typeof t!=='string');
+    if (links.length) {
+      if (supports2DAnalysis(id)) model.setAnalysis2D({showTangent:true,showIntegral:true});
+      if (id === 'fibonacci') model.setBloomProgress(1);
+      model.updateFrame(1,1/60,values,palette,true);
+      assert.equal(new Set(links.map(t=>t.symbol)).size,links.length);
+      for(const term of links) {
+        const traces = term.traces(model);
+        assert.ok(traces.length,id+' '+term.symbol);
+        for(const {points} of traces) assert.ok(points.length && points.every(p=>p.toArray().every(Number.isFinite)),id);
+      }
+      if(supports2DAnalysis(id)) model.setAnalysis2D({showTangent:true,showIntegral:false});
+    }
     const { key, target } = EXPERIMENTS[id];
     if (id !== 'fibonacci') {
       const walk = WALKS[id];
@@ -90,6 +109,32 @@ for (const { id, params } of PATTERNS) {
         model.setExample?.(true);
         model.updateGeometry(snapshot, palette);
         model.updateFrame(0.5, 1 / 60, snapshot, palette, true);
+        for (const term of formulaLinks(id,snapshot)) {
+          if(typeof term==='string') continue;
+          for(const trace of term.traces(model)) {
+            assert.ok(trace.points.length && trace.points.every(p=>p.toArray().every(Number.isFinite)),id+' '+term.symbol);
+          }
+        }
+        const guide = lessonGuide(id, walk.indexOf(step), snapshot);
+        if (!is2DPattern(id)) assert.ok(guide.markers.length, id);
+        if (guide.connect) assert.equal(guide.markers.length, 2);
+        for (const mark of guide.markers) {
+          const anchor = mark.live !== undefined ? model.lessonPoints?.[mark.live]?.toArray()
+            : model.getCalloutAnchors?.()?.[mark.hint] ?? mark.point;
+          assert.ok(mark.label && anchor?.length === 3 && anchor.every(Number.isFinite), id + ' ' + step.title);
+          if (mark.end !== undefined) assert.ok(model.lessonPoints[mark.end].length() > 0, id);
+        }
+        if (id === 'gravwaves') {
+          const [a,b,c,d] = model.lessonPoints;
+          assert.ok(Math.abs(a.distanceTo(c) + b.distanceTo(d) - 5.4) < 1e-6);
+          assert.ok(Math.abs(a.clone().sub(c).dot(b.clone().sub(d))) < 1e-6);
+        }
+        if (id === 'kepler') {
+          const [star, planet, near, far] = model.lessonPoints;
+          const radius = star.distanceTo(planet);
+          assert.ok(radius >= near.length()-1e-6 && radius <= far.length()+1e-6);
+        }
+        if (guide.previous) assert.ok(guide.previous.every(Number.isFinite));
         if (custom) {
           const {x,y} = model.getEquation2DStats();
           const expected = id === 'linear2d' ? snapshot.slope*x + snapshot.intercept :

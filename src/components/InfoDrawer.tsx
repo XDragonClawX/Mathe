@@ -1,3 +1,4 @@
+import { QuizFeedback } from './QuizFeedback';
 import { recordReview } from '../utils/reviews';
 import { GUIDED_TOURS, type GuidedTour } from '../patterns/tours';
 import { MODEL_CATALOG } from '../patterns/catalog';
@@ -32,6 +33,7 @@ interface InfoDrawerProps {
   pattern: PatternDef;
   formula: string;
   values: Record<string, number>;
+  onCompare?: (values: Record<string, number>) => void;
   onChangeValue?: (key: string, value: number) => void;
   onExperiment?: () => void;
   labOpen: boolean;
@@ -49,13 +51,12 @@ interface InfoDrawerProps {
 }
 
 export function InfoDrawer({
-  curve, pattern, formula, values, onExperiment, onChangeValue, labOpen, onStartTour, onOpenMap, onOpenLearn, onWalk, experimentSolved, quizSolved, onMarkQuizSolved, note, onSaveNote, onClose, onSelectPattern,
+  curve, pattern, formula, values, onExperiment, onCompare, onChangeValue, labOpen, onStartTour, onOpenMap, onOpenLearn, onWalk, experimentSolved, quizSolved, onMarkQuizSolved, note, onSaveNote, onClose, onSelectPattern,
 }: InfoDrawerProps) {
   const [preference, setPreference] = useState(loadPreference);
   const [storageFailed, setStorageFailed] = useState(false);
   const [studying, setStudying] = useState(curve?.initial ?? false);
   const [step, setStep] = useState(0);
-  const [quizIdx, setQuizIdx] = useState(0);
   const [pickedOption, setPickedOption] = useState<number | null>(null);
   const starting = useRef(values);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -65,6 +66,8 @@ export function InfoDrawer({
   const tracks = tracksForModel(pattern.id);
   const natureExamples = natureSpotlightsForModel(pattern.id);
   const modelQuestions = quizQuestionsForModel(pattern.id);
+  const [quizIdx, setQuizIdx] = useState(() =>
+    Math.max(0, modelQuestions.findIndex(q => !quizSolved?.has(q.id))));
   const suggested = recommendedLevel(!!experimentSolved, modelQuestions, quizSolved);
   // Only choose an entry point when opening. A correct answer must not move the reader.
   const [tab, setTab] = useState<KnowledgeTab>(() => preference === 'auto' ? suggested : preference);
@@ -133,7 +136,7 @@ export function InfoDrawer({
         </label>
         {storageFailed && <p role="status">Die Auswahl gilt nur für diese Ansicht.</p>}
         <Knowledge id={pattern.id} values={values} formula={formula} tab={tab} onTab={select}
-          onWalk={onWalk} starting={starting.current} onChangeValue={onChangeValue}
+          onWalk={onWalk} starting={starting.current} onCompare={onCompare} onChangeValue={onChangeValue}
           step={step} onStep={setStep} onExperiment={onExperiment} labOpen={labOpen}/>
 
         {tab === 'intro' && (featured || experimentSolved) && (
@@ -207,7 +210,7 @@ export function InfoDrawer({
                   const isRight = idx === activeQuestion.correctIndex;
                   const tone = !answered
                     ? 'bg-white/[0.03] border-white/[0.1] text-neutral-200 hover:bg-white/[0.08]'
-                    : isRight
+                    : isPicked && isRight
                       ? 'bg-[#8ee0b5]/15 border-[#8ee0b5]/60 text-white'
                       : isPicked
                         ? 'bg-[#f48080]/15 border-[#f48080]/60 text-[#ffdada]'
@@ -228,19 +231,14 @@ export function InfoDrawer({
                         {String.fromCharCode(65 + idx)}
                       </span>
                       <span className="flex-1">{opt}</span>
-                      {answered && isRight && <Check size={13} className="shrink-0 text-[#8ee0b5] mt-0.5" aria-hidden="true" />}
+                      {answered && isPicked && isRight && <Check size={13} className="shrink-0 text-[#8ee0b5] mt-0.5" aria-hidden="true" />}
                       {answered && isPicked && !isRight && <X size={13} className="shrink-0 text-[#f48080] mt-0.5" aria-hidden="true" />}
                     </button>
                   );
                 })}
               </div>
               {pickedOption !== null && (
-                <p className="text-[12px] leading-relaxed text-neutral-300" aria-live="polite">
-                  <strong className="text-white">
-                    {pickedOption === activeQuestion.correctIndex ? 'Richtig. ' : 'Nicht ganz. '}
-                  </strong>
-                  {activeQuestion.explanation}
-                </p>
+                <QuizFeedback question={activeQuestion} correct={pickedOption === activeQuestion.correctIndex}/>
               )}
               {pickedOption !== null && pickedOption !== activeQuestion.correctIndex && (
                 <button type="button" className="text-xs underline underline-offset-4"

@@ -872,6 +872,7 @@ function buildGrowth2D(
     onDragEnd: () => {
       isDraggingHandle = false;
     },
+    lessonPoints: analysis.formulaPoints(),
     setAnalysis2D: (next) => {
       analysis.setState(next);
       syncFrame();
@@ -1385,6 +1386,7 @@ export function buildParabola2D(
     onDragEnd: () => {
       isDraggingParabola = false;
     },
+    lessonPoints: analysis.formulaPoints(),
     setAnalysis2D: (next) => {
       analysis.setState(next);
       syncFrame();
@@ -1605,6 +1607,7 @@ export function buildPlotter2D(
     onDragEnd: () => {
       isDragging = false;
     },
+    lessonPoints: analysis.formulaPoints(),
     setAnalysis2D: (next) => {
       analysis.setState(next);
       syncFrame();

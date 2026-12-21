@@ -67,6 +67,8 @@ export const GroupTitle: React.FC<{ children: React.ReactNode }> = ({ children }
   </h3>
 );
 
+export const SHARE_MENU_TRIGGER_ID = 'phi-share-trigger';
+
 export const menuRowClass =
   'w-full min-h-11 sm:min-h-8 flex items-center gap-2 px-2 rounded-lg text-xs text-neutral-200 hover:bg-white/[0.06] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40';
 

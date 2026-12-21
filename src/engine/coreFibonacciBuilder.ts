@@ -791,9 +791,17 @@ export function buildFibonacci(
   let lastPalette = initialPalette;
 
   applyLayout(initialValues, initialPalette, 0);
-
+  const pair = [new THREE.Vector3(), new THREE.Vector3()];
   return {
     group,
+    seedPair() {
+      let i = Math.max(1, Math.floor(lastCount * 0.42));
+      while (i > 1 && seedLife[i] < 0.99) i--;
+      if (seedLife[i] < 0.99) return [];
+      pair[0].set(seedPosX[i-1], seedPosY[i-1], seedPosZ[i-1]);
+      pair[1].set(seedPosX[i], seedPosY[i], seedPosZ[i]);
+      return pair;
+    },
     updateGeometry(values, palette) {
       lastValues = values;
       lastPalette = palette;

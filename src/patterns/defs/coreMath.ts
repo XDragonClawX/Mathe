@@ -843,12 +843,12 @@ export const CORE_MATH_PATTERNS: PatternDef[] = [
     title: 'Kreiszahl π · Stufe 3: Fläche & Viertelquadrat',
     subtitle: 'Entfaltete Kuchenstücke (A = π·r²) oder Monte-Carlo-Schätzung im Viertelquadrat',
     natureNote:
-      'Im Kuchenstücke-Modus ordnet sich die Kreisfläche zu einem Rechteck der Breite π·r und Höhe r an. Im getrennten Viertelquadrat-Modus schätzen gleichmäßig verteilte Zufallspunkte den Anteil π/4.',
+      'Je feiner die Kuchenstücke sind, desto näher kommt die Figur einem Rechteck der Breite π·r und Höhe r. Im getrennten Viertelquadrat-Modus schätzen gleichmäßig verteilte Zufallspunkte den Anteil π/4.',
     natureExamples: 'Kreisfläche · Flächenzerlegung · Monte-Carlo-Verfahren',
     params: [
       {
         key: 'mode',
-        label: 'Modus (0 Stücke / 1 Zufall)',
+        label: 'Modus (0 = Sektoren, 1 = Zufall)',
         min: 0,
         max: 1,
         step: 1,
@@ -887,7 +887,7 @@ export const CORE_MATH_PATTERNS: PatternDef[] = [
     formatFormula: (v) =>
       (v.mode ?? 0) >= 0.5
         ? 'A_Viertel / A_Quadrat = π / 4   →   π ≈ 4 · (Treffer / Gesamt)'
-        : 'A = Breite · Höhe ≈ (π · r) · r = π · r²',
+        : 'A = π · r² ≈ Breite · Höhe',
     cameraPosition: [0.35, -0.05, 9.8],
     cameraTarget: [0.35, -0.05, 0],
   },

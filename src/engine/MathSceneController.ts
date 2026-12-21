@@ -1317,6 +1317,14 @@ export class MathSceneController {
     });
   }
 
+  private lessonFrame?: (model: ActivePatternObject, camera: THREE.Camera) => void;
+
+  public trackLesson(draw: NonNullable<MathSceneController['lessonFrame']>) {
+    this.lessonFrame = draw;
+    this.requestRender();
+    return () => { if (this.lessonFrame === draw) this.lessonFrame = undefined; };
+  }
+
   public showExample(id: PatternId, values: Record<string, number>, active: boolean): void {
     if (id !== this.currentPatternId || this.disposed) return;
     if (!active && this.examplePlaying === null) return;
@@ -2329,6 +2337,13 @@ export class MathSceneController {
       }
 
       this.drawFrame();
+      if (this.lessonFrame && this.activePattern) {
+        try { this.lessonFrame(this.activePattern, this.camera); }
+        catch (error) {
+          this.lessonFrame = undefined;
+          console.warn('Modellhinweis ausgeblendet', error);
+        }
+      }
       this.projectCalloutAnchors();
       this.callbacks.onAudioFrame?.();
       if (activePlay && this.callbacks.onOrbitPhase) {
@@ -2444,6 +2459,7 @@ export class MathSceneController {
   public dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.lessonFrame = undefined;
     this.stopLoop();
     this.resizeObserver.disconnect();
     if (typeof document !== 'undefined') {

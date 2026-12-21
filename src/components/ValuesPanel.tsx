@@ -37,6 +37,8 @@ import type { ProfileControls } from '../audio/preferences';
 import { ErrorBoundary } from './ErrorBoundary';
 import { MathFormula } from './MathFormula';
 
+import type { LessonScene } from './LessonMarkers';
+const FormulaExplorer = React.lazy(() => import('./FormulaExplorer'));
 const SoundPanel = React.lazy(() => import('./SoundPanel'));
 
 const VALUES_OPEN_ID = 'phi-values-open';
@@ -45,7 +47,8 @@ const VALUES_CLOSE_ID = 'phi-values-close';
 const iconButtonClass =
   'inline-flex items-center justify-center gap-1 h-11 min-w-11 sm:h-8 sm:min-w-8 px-1 rounded-lg hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40';
 
-interface ValuesPanelProps {
+interface ValuesPanelProps extends LessonScene {
+  exploreFormula: boolean;
   activePattern: PatternDef;
   formula: string;
   values: Record<string, number>;
@@ -98,6 +101,7 @@ interface ValuesPanelProps {
 export const ValuesPanel: React.FC<ValuesPanelProps> = ({
   activePattern,
   formula,
+  scene, viewport, exploreFormula, analysisLinks,
   values,
   lockedKeys = [],
   micSlot,
@@ -365,6 +369,10 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
         )}
         {onCurve && <button className="walk-start" type="button" onClick={onCurve}>Kurvendiskussion</button>}
         <div className="live-formula"><span>Formel</span><MathFormula formula={formula}/></div>
+        {exploreFormula && <ErrorBoundary fallback={null}><React.Suspense fallback={null}>
+          <FormulaExplorer key={activePattern.id + ':' + (values.mode ?? '')} id={activePattern.id}
+            values={values} scene={scene} viewport={viewport} analysisLinks={analysisLinks}/>
+        </React.Suspense></ErrorBoundary>}
         {activePattern.id !== 'fibonacci' && canWalk && (
           <button type="button" className="walk-start" onClick={onStartStep}>
             <Footprints size={16} aria-hidden="true"/> Schritt für Schritt
