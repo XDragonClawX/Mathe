@@ -80,7 +80,7 @@ for (const id of ids) {
     assert.deepEqual(data.slice(-metrics.length), expected.map(v => Number(v.toPrecision(12))), id);
   });
 }
-assert.equal(seriesCount, 27);
+assert.equal(seriesCount, 29);
 assert.equal(readings('nbody', { bodies: 10 }).Paare, 45);
 assert.equal(readings('nautilus', { growth: 0 })['Radiusfaktor pro Runde'], 1);
 assert.ok(Math.abs(readings('pi', { polygon: 6 })['Umfang ÷ Durchmesser'] - 3) < 1e-10);
@@ -362,7 +362,7 @@ console.log('Hinweise für 101 Aufgaben und fünf Rückmeldungen geprüft.');
 
 import { reviewRound, readReviews, recordReview, REVIEW_KEY, calendarDay } from '../src/utils/reviews.ts';
 const roundTasks = fullPlan.tasks;
-assert.equal(roundTasks.length,111);
+assert.equal(roundTasks.length,113);
 assert.equal(calendarDay(new Date(2026,2,30))-calendarDay(new Date(2026,2,29)),1);
 window.localStorage.setItem(REVIEW_KEY,'{"quiz/x":null,"lab/a":{"stage":-1,"due":0}}');
 assert.deepEqual(readReviews(),{});

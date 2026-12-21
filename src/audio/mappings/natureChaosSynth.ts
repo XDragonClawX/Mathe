@@ -523,15 +523,17 @@ export function computeNatureChaosDrone(
       };
     }
 
-    case 'pi': {
-      const n = Math.max(3, Math.round(v.polygon ?? 10));
+    case 'piRoll':
+    case 'pi':
+    case 'piArea': {
+      const n = Math.max(3, Math.round(v.polygon ?? v.slices ?? 10));
       return {
         f0: root * 0.5,
         f1: root * (Math.PI / 2),
         f2: root * 1.5,
         cutoff: 460 + Math.min(1100, n * 18),
         chimeCut: 2200,
-        droneLevel: 0.2,
+        droneLevel: 0.18,
       };
     }
 
@@ -1126,7 +1128,9 @@ export function stepNatureChaosTone(ctx: StepContext): StepResult | null {
       return { nextMs: 1040, readout: `${faces} Flächen · ${Math.round(freq)} Hz` };
     }
 
-    case 'pi': {
+    case 'piRoll':
+    case 'pi':
+    case 'piArea': {
       const piDigits = [
         3, 1, 4, 1, 5, 9, 2, 6, 5, 3, 5, 8, 9, 7, 9, 3, 2, 3, 8, 4, 6,
       ];

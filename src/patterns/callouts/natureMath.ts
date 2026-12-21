@@ -217,57 +217,114 @@ export const NATURE_MATH_CALLOUTS = {
       note: 'Weil beide Stränge nicht genau gegenüberliegen, entstehen eine breite große und eine schmale kleine Furche für das Ablesen durch Enzyme.',
     },
   ],
+  piRoll: [
+    {
+      id: 'pir-ratio',
+      anchor: () => [0, 1.0, 0.05],
+      side: 'right',
+      slotY: 30,
+      label: 'Umfang / Durchmesser',
+      value: () => 'π ≈ 3,1416',
+      detail: (v) => `U = ${fmt(Math.PI * (v.diameter ?? 1), 3)} · D = ${fmt(v.diameter ?? 1, 2)}`,
+      subFormula: 'U = π · D   (unabhängig von D)',
+      note: 'Vergrößert man den Durchmesser, wächst der abgerollte Rand im exakt selben Maß mit – das Verhältnis bleibt immer gleich.',
+    },
+    {
+      id: 'pir-rest',
+      anchor: () => [0.35, -0.68, 0.05],
+      side: 'left',
+      slotY: 56,
+      label: 'Drei Durchmesser + Rest',
+      value: () => '3 D + 0,1416 D',
+      detail: () => 'Goldenes Reststück nach 3 · D',
+      subFormula: 'π = 3 + 0,14159265…',
+      note: 'Erst drei volle Durchmesser, dann noch etwas mehr als ein Siebtel davon – genau dieses Reststück macht π irrational.',
+    },
+  ],
   pi: [
     {
-      id: 'pi-mc',
-      anchor: () => [2.1, 0.55, 0.8],
-      side: 'right',
-      slotY: 28,
-      label: 'Monte-Carlo-Wert',
-      value: (v) =>
-        (v._piTotal ?? 0) > 0
-          ? `π ≈ ${(v._piEst ?? Math.PI).toFixed(5).replace('.', ',')}`
-          : 'Starte …',
-      detail: (v) => {
-        const diff = Math.abs((v._piEst ?? Math.PI) - Math.PI);
-        return (v._piTotal ?? 0) > 0
-          ? `Δ ${diff.toFixed(5).replace('.', ',')} · ${Math.round(v._piTotal ?? 0)} Pkt.`
-          : '4 · Treffer / Gesamt';
-      },
-      subFormula: 'π ≈ 4 · N_Kreis / N_Gesamt (Fehler ∝ 1/√N)',
-      note: 'Zufällig im Quadrat platzierte Punkte schätzen das Flächenverhältnis zum eingeschriebenen Kreis und nähern sich statistisch der Zahl π an.',
-    },
-    {
-      id: 'pi-arch',
-      anchor: () => [-2.85, 0.1, 1.3],
+      id: 'pi-inner',
+      anchor: () => [-1.5, 1.6, 0.05],
       side: 'left',
-      slotY: 32,
-      label: 'Archimedes-Grenzen',
+      slotY: 30,
+      label: 'Untergrenze (innen)',
       value: (v) => {
-        const n = Math.max(3, Math.round(v.polygon ?? 10));
-        const low = n * Math.sin(Math.PI / n);
-        const high = n * Math.tan(Math.PI / n);
-        return `${fmt(low, 3)} < π < ${fmt(high, 3)}`;
+        const n = Math.max(3, Math.round(v.polygon ?? 6));
+        return fmt(n * Math.sin(Math.PI / n), 4);
       },
-      detail: (v) => `${Math.round(v.polygon ?? 10)}-Eck innen & außen`,
-      subFormula: 'n·sin(π/n) < π < n·tan(π/n)',
-      note: 'Ein einbeschriebenes und ein umbeschriebenes regelmäßiges Vieleck schnüren den wahren Kreisumfang von unten und oben deterministisch ein.',
+      detail: (v) => `Einbeschriebenes ${Math.round(v.polygon ?? 6)}-Eck`,
+      subFormula: 'U_innen / D = n · sin(π/n) < π',
+      note: 'Jede Sehne kürzt den gekrümmten Kreisbogen ab. Daher liegt der innere Umfang garantiert unter π.',
     },
     {
-      id: 'pi-ratio',
-      anchor: () => [2.5, -0.25, -2.1],
+      id: 'pi-outer',
+      anchor: () => [1.7, 1.6, 0.05],
       side: 'right',
-      slotY: 56,
-      label: 'Trefferquote',
+      slotY: 30,
+      label: 'Obergrenze (außen)',
       value: (v) => {
-        const total = v._piTotal ?? 0;
-        const inside = v._piInside ?? 0;
-        const pct = total > 0 ? (inside / total) * 100 : 78.5;
-        return `${fmt(pct, 1)} % im Kreis`;
+        const n = Math.max(3, Math.round(v.polygon ?? 6));
+        return fmt(n * Math.tan(Math.PI / n), 4);
       },
-      detail: () => 'Sollwert: π/4 ≈ 78,5 %',
-      subFormula: 'A_Kreis / A_Quadrat = π·r² / (2r)² = π/4',
-      note: 'Jeder Punkt mit x² + y² ≤ r² zählt als Treffer; mit steigender Stichprobe stabilisiert sich die Quote präzise bei 78,5398 %.',
+      detail: (v) => `Umbeschriebenes ${Math.round(v.polygon ?? 6)}-Eck`,
+      subFormula: 'U_außen / D = n · tan(π/n) > π',
+      note: 'Jede Tangente ragt außen über den Kreisbogen hinaus. Daher liegt der äußere Umfang garantiert über π.',
+    },
+    {
+      id: 'pi-width',
+      anchor: () => [0, -2.28, 0.05],
+      side: 'right',
+      slotY: 60,
+      label: 'Zangen-Breite',
+      value: (v) => {
+        const n = Math.max(3, Math.round(v.polygon ?? 6));
+        const w = n * (Math.tan(Math.PI / n) - Math.sin(Math.PI / n));
+        return `Δ = ${fmt(w, 5)}`;
+      },
+      detail: () => 'Fehler schrumpft ≈ 1 / n²',
+      subFormula: 'n·sin(π/n) < π < n·tan(π/n)',
+      note: 'Doppelt so viele Ecken vierteln den Abstand zwischen Unter- und Obergrenze – ein lückenloser Beweis ohne Zufall.',
+    },
+  ],
+  piArea: [
+    {
+      id: 'pia-main',
+      anchor: () => [0, -1.5, 0.05],
+      side: 'left',
+      slotY: 34,
+      label: 'Breite / Anteil',
+      value: (v) =>
+        (v.mode ?? 0) >= 0.5
+          ? (v._piTotal ?? 0) > 0
+            ? `π ≈ ${(v._piEst ?? Math.PI).toFixed(4).replace('.', ',')}`
+            : 'Starte …'
+          : 'Breite ≈ π · r',
+      detail: (v) =>
+        (v.mode ?? 0) >= 0.5
+          ? `Treffer: ${Math.round(v._piInside ?? 0)} / ${Math.round(v._piTotal ?? 0)}`
+          : `${Math.round(v.slices ?? 16)} verzahnte Sektoren`,
+      subFormula: (v) =>
+        (v.mode ?? 0) >= 0.5
+          ? 'π ≈ 4 · T / N (Fehler ∝ 1/√N)'
+          : 'A ≈ (π · r) · r = π · r²',
+      note: 'Die Kreisfläche lässt sich geometrisch als Rechteck (π·r mal r) umlegen – oder im Viertelquadrat statistisch durch Zufallspunkte abschätzen.',
+    },
+    {
+      id: 'pia-height',
+      anchor: () => [3.5, 0, 0.05],
+      side: 'right',
+      slotY: 54,
+      label: 'Höhe / Zielquote',
+      value: (v) => ((v.mode ?? 0) >= 0.5 ? 'π / 4 ≈ 78,5 %' : 'Höhe ≈ r'),
+      detail: (v) =>
+        (v.mode ?? 0) >= 0.5
+          ? 'Viertelkreis im r × r-Quadrat'
+          : 'Alle Spitzen zeigen zum Rand',
+      subFormula: (v) =>
+        (v.mode ?? 0) >= 0.5
+          ? 'A_Viertel / A_Quadrat = π / 4'
+          : 'Halber Umfang × Radius = π·r²',
+      note: 'Je feiner die Zerlegung (oder je größer die Stichprobe), desto schärfer erscheint die Konstante π.',
     },
   ],
   ulam: [

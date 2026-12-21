@@ -7,6 +7,7 @@ export const dragHints: Partial<Record<PatternId, [string, string]>> = {
   hyperboloid: ['topRing', 'Zieh den markierten Rand nach oben.'],
   kepler: ['periapsis', 'Zieh den Ring vom Stern weg. Vergleiche die beiden Sternabstände.'],
   pendulum: ['bob2', 'Zieh das untere Gewicht zur Seite und lass es los.'],
+  piRoll: ['wheel', 'Zieh den Kreis entlang der Linie, um seinen Umfang abzurollen.'],
   linear2d: ['front', 'Zieh den Punkt auf der Geraden nach unten.'],
   exponential2d: ['front', 'Zieh den Punkt an der Kurve nach unten.'],
   parabola2d: ['vertex', 'Zieh den Scheitelpunkt über die x-Achse, damit sich die Nullstellen ändern.'],
@@ -28,7 +29,9 @@ export function readings(id: PatternId, v: Record<string, number>): Record<strin
       const chord = 2 * v.waist * Math.sin(v.twist * Math.PI / 360);
       return { Stablänge: Math.hypot(v.height, chord) };
     }
+    case 'piRoll': return { 'Umfang U': Math.PI * (v.diameter ?? 1), 'Verhältnis U ÷ D': Math.PI };
     case 'pi': return { 'Umfang ÷ Durchmesser': v.polygon * Math.sin(Math.PI / v.polygon) };
+    case 'piArea': return { 'Fläche π·r² (r = 1)': Math.PI, 'Stücke n': v.slices ?? 16 };
     case 'ulam': return { Felder: v.size ** 2 };
     case 'sieve': {
       const n = Math.max(36, Math.min(400, Math.round(v.limit ?? 100)));

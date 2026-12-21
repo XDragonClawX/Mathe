@@ -85,9 +85,20 @@ export const RELATED_PATTERNS: Record<PatternId, RelatedPattern[]> = {
     { id: 'bravais', reason: 'Kristallsymmetrie und Gitter' },
     { id: 'tesseract', reason: 'Regelmäßige Polytope in höheren Dimensionen' },
   ],
+  piRoll: [
+    { id: 'pi', reason: 'Wie man π ohne Abrollen exakt einschließt' },
+    { id: 'piArea', reason: 'Vom abgerollten Umfang zur Kreisfläche π·r²' },
+    { id: 'euler2d', reason: 'Kreisumfang und Bogenmaß am Einheitskreis' },
+  ],
   pi: [
-    { id: 'montecarlo', reason: 'Monte-Carlo-Zufallsstichproben' },
+    { id: 'piRoll', reason: 'Anschaulicher Einstieg durch Abrollen des Kreises' },
+    { id: 'piArea', reason: 'Kreisfläche π·r² und Monte-Carlo-Schätzung' },
     { id: 'euler2d', reason: 'Kreiszahl im Einheitskreis' },
+  ],
+  piArea: [
+    { id: 'pi', reason: 'Exakte Eingrenzung durch Vielecke (Archimedes)' },
+    { id: 'piRoll', reason: 'Woher der Faktor π in der Rechteckbreite stammt' },
+    { id: 'montecarlo', reason: 'Monte-Carlo-Zufallsstichproben' },
   ],
   growth: [
     { id: 'exponential2d', reason: 'Exponentielles Wachstum' },
@@ -189,7 +200,7 @@ export const RELATED_PATTERNS: Record<PatternId, RelatedPattern[]> = {
     { id: 'voronoi', reason: 'Großräumige Struktur des Universums' },
   ],
   montecarlo: [
-    { id: 'pi', reason: 'Monte-Carlo-Zufallsstichproben' },
+    { id: 'piArea', reason: 'Monte-Carlo-Zufallsstichproben' },
     { id: 'gaussian', reason: 'Statistische Verteilungen von Teilchen und Photonen' },
   ],
   gaussian: [

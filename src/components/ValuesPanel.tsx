@@ -538,7 +538,7 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
         )}
 
         {/* Pi-Specific Sampling Action */}
-        {activePattern.id === 'pi' && (
+        {activePattern.id === 'piArea' && (values.mode ?? 0) >= 0.5 && (
           <div className="pt-2.5 border-t border-white/[0.08]">
             <button
               type="button"

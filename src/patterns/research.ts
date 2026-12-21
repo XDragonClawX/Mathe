@@ -43,9 +43,9 @@ export const missions: Partial<Record<PatternId, Mission[]>> = {
       why:'Sechs Seiten, jede so lang wie der Radius: Der Umfang ist 6r = 3d. Darum ist π etwas größer als 3.'},
     {slug:'closest', type:'Optimierung', title:'So nah an π wie möglich', key:'polygon', start:{polygon:10},
       prompt:'Welches Vieleck im Reglerbereich kommt π am nächsten? Minimiere den Abstand zwischen Umfang ÷ Durchmesser und π.',
-      measure:v=>Math.PI-v.polygon*Math.sin(Math.PI/v.polygon), metric:'Abstand zu π', goal:Math.PI-64*Math.sin(Math.PI/64),
+      measure:v=>Math.PI-v.polygon*Math.sin(Math.PI/v.polygon), metric:'Abstand zu π', goal:Math.PI-96*Math.sin(Math.PI/96),
       hint:'Je mehr Ecken, desto enger schmiegt sich das Vieleck an den Kreis.',
-      why:'Mit 64 Ecken fehlen nur noch 0,0013. Der Fehler schrumpft ungefähr mit 1/n²: Doppelt so viele Ecken, ein Viertel des Fehlers. Archimedes kam mit 96 Ecken auf 3,1408 < π < 3,1429.'},
+      why:'Mit 96 Ecken fehlen unten nur noch 0,00056. Archimedes selbst berechnete genau mit dem 96-Eck seine berühmte Schranke 3,1408 < π < 3,1429.'},
   ],
   parabola2d: [
     {slug:'peak', type:'Fehlersuche', title:'Ein Dach statt einer Schüssel', key:'a', start:{a:.5,h:0,k:2},

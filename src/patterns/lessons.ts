@@ -31,9 +31,17 @@ export const LESSONS = {
     'Stell dir eine Leiter vor, deren Enden du gegeneinander verdrehst. Die beiden Holme winden sich um eine gemeinsame Achse. Bei der DNA verbinden Basenpaare die Stränge wie Sprossen.',
     'Folge einem Strang eine Runde lang und achte darauf, wie weit er dabei steigt. Der Abstand der beiden Stränge ist entlang des Umfangs ungleich.',
   ],
+  piRoll: [
+    'Zeichne auf einem Fahrradreifen unten einen Punkt an und rolle den Reifen genau eine Runde weit. Auf der Straße entsteht eine gerade Strecke: Sie ist exakt so lang wie der Kreisumfang. Legst du den Durchmesser daneben, passt er dreimal hinein – und es bleibt ein kleines goldenes Stück von rund 0,1416 Durchmessern übrig.',
+    'Verändere den Durchmesser D. Was ändert sich an der abgerollten Strecke U, und was bleibt beim Verhältnis U geteilt durch D gleich?',
+  ],
   pi: [
-    'Ein Kreis passt genau in ein Quadrat. Streust du überall gleich wahrscheinlich Punkte aus, landet ungefähr der Anteil π geteilt durch vier im Kreis. Zähle die Treffer, teile durch alle Punkte und nimm das Ergebnis mal vier.',
-    'Beobachte zuerst, wie die Schätzung schwankt. Das Vieleck zeigt einen zweiten Weg zu π. Seine Seiten verbinden Nachbarpunkte auf dem Kreis.',
+    'Zieh ein regelmäßiges Vieleck in den Kreis hinein und ein zweites außen herum. Der wahre Kreis liegt immer sicher dazwischen: sein Umfang ist größer als der des inneren Vielecks und kleiner als der des äußeren. Verdoppelst du die Eckenzahl, rücken beide Grenzen wie eine Zange dichter an π heran.',
+    'Schalte das Einzelsegment ein und erhöhe die Eckenzahl von 6 auf 24 und 96. Achte auf der Zahlengerade darunter, wie schnell sich das eingeschlossene Band schließt.',
+  ],
+  piArea: [
+    'Zerschneide den Kreis in abwechselnd gefärbte Kuchenstücke und lege sie verzahnt nebeneinander. Je feiner die Schnitte werden, desto klarer entsteht ein Rechteck: Seine Breite ist die Hälfte des Umfangs (π·r), seine Höhe ist der Radius r. Daraus folgt die Fläche A = π·r². Im zweiten Modus schätzen Zufallspunkte im Viertelquadrat den Flächenanteil π/4.',
+    'Vergleiche im Kuchenstücke-Modus 8 Stücke mit 48 Stücken. Wechsle dann in den Modus 1 (Viertelquadrat) und beobachte, wie sich 4 · Treffer / Gesamt langsam bei π einpendelt.',
   ],
   ulam: [
     'Schreibe die Zahlen in einer eckigen Spirale auf und markiere jede Primzahl. Auf einer Diagonalen wachsen die Zahlen nach einer festen Regel. Manche dieser Folgen haben selten kleine Teiler. Dort häufen sich die Markierungen.',

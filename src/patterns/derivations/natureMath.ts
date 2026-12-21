@@ -88,19 +88,49 @@ export const NATURE_MATH_DERIVATIONS = {
       { sym: 'δ', meaning: 'Winkelversatz gegenüber dem ersten Strang' },
     ],
   },
-  pi: {
-    keyEquation: 'π ≈ 4 · T/N   ·   Uₙ/D = n sin(π/n)',
-    principle: 'Zwei unabhängige Näherungen für π',
+  piRoll: {
+    keyEquation: 'U = π · D   ⇔   π = U / D ≈ 3,14159…',
+    principle: 'Proportionalität von Umfang und Durchmesser',
     steps: [
-      'Ein Kreis mit Radius R hat die Fläche πR². Das umschließende Quadrat hat Seitenlänge 2R und die Fläche 4R². Der Kreis bedeckt also den Anteil π/4.',
-      'Verteile N Punkte gleichmäßig und unabhängig im Quadrat. Der Anteil T/N der Kreistreffer schätzt π/4. Die typische statistische Abweichung sinkt wie 1/√N.',
-      'Verbinde n gleichmäßig verteilte Kreispunkte. Eine Seite hat die Länge 2R sin(π/n), denn sie ist die Sehne zum Winkel 2π/n.',
-      'Der Umfang des Vielecks geteilt durch den Durchmesser ist n sin(π/n). Weil sin(x)/x für kleine x gegen eins geht, nähert sich dieser Quotient π.',
+      'Jeder Kreis ist eine maßstäbliche Vergrößerung oder Verkleinerung des Einheitskreises.',
+      'Deshalb wächst der Umfang U im exakt selben Verhältnis wie der Durchmesser D: Verdoppelt man D, verdoppelt sich auch U.',
+      'Der feste Quotient U / D ist für alle Kreise identisch. Diese Naturkonstante heißt π.',
+      'Beim Abrollen sieht man direkt: U = 1·D + 1·D + 1·D + 0,14159…·D.',
     ],
     symbols: [
-      { sym: 'T, N', meaning: 'Treffer im Kreis und Gesamtzahl der Punkte' },
-      { sym: 'R, D', meaning: 'Radius und Durchmesser D = 2R' },
-      { sym: 'Uₙ', meaning: 'Umfang des einbeschriebenen regelmäßigen n-Ecks' },
+      { sym: 'D', meaning: 'Durchmesser des Kreises (D = 2r)' },
+      { sym: 'U', meaning: 'Kreisumfang (abgerollte Randlänge)' },
+      { sym: 'π', meaning: 'Konstantes Verhältnis U / D ≈ 3,14159…' },
+    ],
+  },
+  pi: {
+    keyEquation: 'n · sin(π/n) < π < n · tan(π/n)',
+    principle: 'Deterministische Intervallschachtelung nach Archimedes',
+    steps: [
+      'Ein Kreis mit Durchmesser D = 1 (Radius r = 1/2) hat den genauen Umfang π.',
+      'Ein einbeschriebenes regelmäßiges n-Eck besteht aus n gleichen Sehnen der Länge sin(π/n). Sein Gesamtumfang ist U_innen = n · sin(π/n) < π.',
+      'Ein umbeschriebenes regelmäßiges n-Eck berührt den Kreis mit n Tangentenstücken der Länge tan(π/n). Sein Gesamtumfang ist U_außen = n · tan(π/n) > π.',
+      'Für wachsendes n streben beide Grenzen gegen π. Der Fehler schrumpft dabei ungefähr mit 1 / n².',
+    ],
+    symbols: [
+      { sym: 'n', meaning: 'Eckenzahl der beiden regelmäßigen Vielecke' },
+      { sym: 'U_innen', meaning: 'Untergrenze aus dem einbeschriebenen n-Eck' },
+      { sym: 'U_außen', meaning: 'Obergrenze aus dem umbeschriebenen n-Eck' },
+    ],
+  },
+  piArea: {
+    keyEquation: 'A = (π · r) · r = π · r²   ·   π ≈ 4 · T / N',
+    principle: 'Flächenumlegung und stochastische Flächenschätzung',
+    steps: [
+      'Zerteilt man einen Kreis in n gleich große Sektoren und legt sie abwechselnd mit der Spitze nach oben und unten, entsteht eine fast rechteckige Figur.',
+      'Die Hälfte des Umfangs (π · r) bildet die eine Seite, die andere Hälfte die gegenüberliegende. Die Höhe nähert sich dem Radius r.',
+      'Für n → ∞ erhält man ein exaktes Rechteck mit dem Flächeninhalt A = (π · r) · r = π · r².',
+      'Im Viertelquadrat der Seitenlänge r bedeckt der Viertelkreis die Fläche π·r²/4. Der Anteil zufälliger Treffer T/N schätzt also π/4, und 4·T/N nähert π an.',
+    ],
+    symbols: [
+      { sym: 'r', meaning: 'Kreisradius (zugleich Seitenlänge des Viertelquadrats)' },
+      { sym: 'n', meaning: 'Anzahl der gleich großen Kuchenstücke' },
+      { sym: 'T, N', meaning: 'Treffer im Viertelkreis und Gesamtzahl der Zufallspunkte' },
     ],
   },
   ulam: {
@@ -178,6 +208,6 @@ export const NATURE_MATH_DERIVATIONS = {
     ],
   },
 } satisfies Record<
-  'fibonacci' | 'fibSphere' | 'nautilus' | 'rose' | 'lsystem' | 'barnsley' | 'helix' | 'pi' | 'ulam' | 'sieve' | 'primeCount' | 'growth',
+  'fibonacci' | 'fibSphere' | 'nautilus' | 'rose' | 'lsystem' | 'barnsley' | 'helix' | 'piRoll' | 'pi' | 'piArea' | 'ulam' | 'sieve' | 'primeCount' | 'growth',
   PatternDerivation
 >;

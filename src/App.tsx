@@ -20,6 +20,7 @@ import { loadSound, storageKey } from './audio/preferences';
 import { AmbientSynth } from './audio/AmbientSynth';
 import { micModel } from './audio/micMapping';
 import { AppHeader, HeaderMenuId } from './components/AppHeader';
+import { FormulaBar } from './components/FormulaBar';
 import type { CommandAction } from './components/CommandPalette';
 import type { SeriesBook } from './patterns/series';
 import { MeasureOverlay } from './components/MeasureOverlay';
@@ -990,13 +991,13 @@ export default function App() {
       patternIdRef.current = id;
       setPatternId(id);
       const currentVals = allValuesRef.current[id];
-      if (id === 'pi') {
+      if (id === 'piArea') {
         setPiHistory([]);
         setPiStats({
           estimate: 0,
           total: 0,
           inside: 0,
-          polygonN: Math.max(3, Math.round(currentVals?.polygon ?? 10)),
+          polygonN: 64,
         });
       }
       paletteIdRef.current = nextPalette;
@@ -1093,7 +1094,7 @@ export default function App() {
 
   const handleResetValues = useCallback(() => {
     const defaults = sanitizePatternValues(patternId);
-    if (patternId === 'pi') {
+    if (patternId === 'piArea') {
       controllerRef.current?.resetPi();
       setPiHistory([]);
     }
@@ -1817,7 +1818,7 @@ export default function App() {
               showChart &&
               !presenting &&
               (patternId === 'fibonacci' ||
-                patternId === 'pi' ||
+                (patternId === 'piArea' && (activeValues.mode ?? 0) >= 0.5) ||
                 patternId === 'primeCount' ||
                 patternId === 'sieve' ||
                 patternId === 'ulam' ||
@@ -1853,13 +1854,19 @@ export default function App() {
         </ChartSlot>
       )}
 
-      {/* Real-Time Recharts Continuous Pi Convergence Graph (Pi only) */}
-      {showChart && !reading && patternId === 'pi' && !presenting && !webglError && !contextLost && (
+      {/* Real-Time Recharts Continuous Pi Convergence Graph (piArea Monte-Carlo mode) */}
+      {showChart &&
+        !reading &&
+        patternId === 'piArea' &&
+        (activeValues.mode ?? 0) >= 0.5 &&
+        !presenting &&
+        !webglError &&
+        !contextLost && (
         <ChartSlot>
           <PiConvergenceChart
             stats={piStats}
             history={piHistory}
-            polygonN={Math.max(3, Math.round(activeValues.polygon ?? 10))}
+            polygonN={64}
             palette={activePalette}
             onReset={handleResetPi}
           />
@@ -2027,17 +2034,6 @@ export default function App() {
             activePalette={activePalette}
             section={section}
             hideIntro={Boolean(activeTour || stepExplain || (modelMenuOpen && !desktop))}
-            formulaInput={
-              supportsCustomFormula(patternId)
-                ? customFormulas[patternId as CustomFormulaId]
-                : undefined
-            }
-            formulaError={
-              supportsCustomFormula(patternId) ? formulaError : null
-            }
-            onChangeFormula={handleChangeFormula}
-            onSelectFormulaPreset={handleSelectFormulaPreset}
-            onResetGrowth={handleResetGrowth}
             modelMenuOpen={modelMenuOpen}
             openMenu={openMenu}
             onSelectPattern={handleSelectPattern}
@@ -2047,6 +2043,25 @@ export default function App() {
             onToggleMenu={toggleMenu}
             onOpenSearch={toggleCommandPalette}
           />
+
+          {supportsCustomFormula(patternId) &&
+            !activeTour &&
+            !stepExplain &&
+            !(modelMenuOpen && !desktop) &&
+            !reading &&
+            !webglError &&
+            !contextLost && (
+              <FormulaBar
+                patternId={patternId}
+                palette={activePalette}
+                formulaInput={customFormulas[patternId as CustomFormulaId]}
+                formulaError={formulaError}
+                onChangeFormula={handleChangeFormula}
+                onSelectFormulaPreset={handleSelectFormulaPreset}
+                onResetGrowth={handleResetGrowth}
+                dockHeight={dockHeight}
+              />
+            )}
 
           <OptionalPanel key={openMenu} label={reading ? 'Erklärung' : 'Menü'} onClose={closeMenu}>
             {openMenu === 'view' && (
@@ -2361,7 +2376,7 @@ export default function App() {
             soundEnabled={soundEnabled}
             hasChart={
               patternId === 'fibonacci' ||
-              patternId === 'pi' ||
+              (patternId === 'piArea' && (activeValues.mode ?? 0) >= 0.5) ||
               patternId === 'primeCount' ||
               patternId === 'sieve' ||
               patternId === 'ulam' ||

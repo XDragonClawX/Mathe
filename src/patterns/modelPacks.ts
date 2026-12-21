@@ -36,7 +36,9 @@ export const MODEL_PACKS: ModelPackDescriptor[] = [
       'fourier',
       'lsystem',
       'helix',
+      'piRoll',
       'pi',
+      'piArea',
     ],
   },
   {

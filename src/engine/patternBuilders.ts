@@ -136,8 +136,12 @@ function buildFromPack(
       return resolvedPacks['core-nature']!.buildLSystem(values, palette);
     case 'helix':
       return resolvedPacks['core-nature']!.buildHelix(values, palette);
+    case 'piRoll':
+      return resolvedPacks['core-nature']!.buildPiRoll(values, palette);
     case 'pi':
-      return resolvedPacks['core-nature']!.buildPi(values, palette);
+      return resolvedPacks['core-nature']!.buildPiArchimedes(values, palette);
+    case 'piArea':
+      return resolvedPacks['core-nature']!.buildPiArea(values, palette);
 
     case 'torusknot':
       return resolvedPacks['core-forms']!.buildTorusKnot(values, palette);

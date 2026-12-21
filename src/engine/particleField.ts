@@ -434,14 +434,16 @@ export function createParticleField(
         break;
       }
 
-      case 'pi': {
-        // Soft orbital motes rising cleanly along the unit circle boundary
+      case 'piRoll':
+      case 'pi':
+      case 'piArea': {
+        // Soft distant ring motes keeping the flat diagram calm and unobstructed
         for (let i = 0; i < SWARM_COUNT; i++) {
-          const cycle = (swarmHeight[i] + t * 0.12) % 1;
-          const theta = swarmPhase[i] + t * 0.18;
-          const ringR = 3.15 + (swarmSeed[i] - 0.5) * 0.9;
-          const y = -0.3 + cycle * 2.8;
-          swarmPosAttr.setXYZ(i, Math.cos(theta) * ringR, y, Math.sin(theta) * ringR);
+          const cycle = (swarmHeight[i] + t * 0.08) % 1;
+          const theta = swarmPhase[i] + t * 0.1;
+          const ringR = 5.4 + (swarmSeed[i] - 0.5) * 1.1;
+          const y = -0.8 + cycle * 2.2;
+          swarmPosAttr.setXYZ(i, Math.cos(theta) * ringR, y, -2.5 + Math.sin(theta) * 0.8);
         }
         break;
       }

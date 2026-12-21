@@ -229,13 +229,31 @@ export const FEATURED_MODELS: FeaturedModelEntry[] = [
     tryHint: 'Filtere nach Vielfachen eines Primfaktors oder nach Zwillingen, um Musterlinien freizulegen.',
   },
   {
-    id: 'pi',
+    id: 'piRoll',
     domain: 'numbers',
     level: 'Einstieg',
-    everyday: 'Kreis- und Zylinderberechnung, Robotik, Risikomodelle via Monte-Carlo',
+    everyday: 'Fahrradcomputer, Radumfang, Rohr- und Kabelmaße, Bogenmaß',
     relevance:
-      'Verbindet Geometrie und Zufall: Schon einfache Trefferquoten nähern eine fundamentale Naturkonstante immer genauer an.',
-    tryHint: 'Vergleiche den Zufallsregen mit dem wachsenden Vieleck im Diagramm.',
+      'Macht π greifbar: Egal wie groß der Kreis ist, sein Umfang ist immer drei volle Durchmesser plus ein kurzes Stück von rund 0,1416 D.',
+    tryHint: 'Zieh den Kreis an der Linie entlang und ändere danach den Durchmesser D.',
+  },
+  {
+    id: 'pi',
+    domain: 'numbers',
+    level: 'Aufbau',
+    everyday: 'Numerische Näherungsverfahren, Intervallschachtelung und Beweisideen',
+    relevance:
+      'Zeigt, wie Archimedes π ohne Zufall und Taschenrechner durch ein inneres und ein äußeres Vieleck beliebig genau einschnürte.',
+    tryHint: 'Schalte das Einzelsegment ein und erhöhe n schrittweise von 6 bis 96.',
+  },
+  {
+    id: 'piArea',
+    domain: 'numbers',
+    level: 'Aufbau',
+    everyday: 'Flächenberechnung von Kreisen, Zylindern und Simulationen mit Zufall',
+    relevance:
+      'Macht zuerst die Flächenformel A = π·r² durch Zerlegen anschaulich und trennt sie sauber von der Monte-Carlo-Stichprobe im Viertelquadrat.',
+    tryHint: 'Entfalte erst die Kuchenstücke und wechsle danach in Modus 1 (Viertelquadrat).',
   },
   {
     id: 'growth',
