@@ -62,6 +62,8 @@ export interface ActivePatternObject {
   lessonPoints?: readonly THREE.Vector3[];
   lessonContours?: readonly (readonly THREE.Vector3[])[];
   seedPair?: () => readonly THREE.Vector3[];
+  // Lesson coordinates stay in model space, independent of optional analysis overlays.
+  getLessonAnchors?: () => Array<[number, number, number]>;
   getCalloutAnchors?: () => Array<[number, number, number]>;
   resetGrowth?: () => void;
   setAnalysis2D?: (next: Partial<Analysis2DState>) => void;

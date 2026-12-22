@@ -1,3 +1,4 @@
+import { trackLandmarks } from './lessonAnchors';
 import * as THREE from 'three';
 import { PaletteConfig } from '../patterns/types';
 import type { ActivePatternObject } from './patternBuilders';
@@ -835,6 +836,7 @@ export function buildRossler(
 
   return {
     group,
+    getLessonAnchors: trackLandmarks(group, beacon),
     updateGeometry: rebuild,
     updatePalette(palette, values) {
       rebuild(values, palette);
@@ -940,6 +942,7 @@ export function buildAizawa(
 
   return {
     group,
+    getLessonAnchors: trackLandmarks(group, null, beacon),
     updateGeometry: rebuild,
     updatePalette(palette, values) {
       rebuild(values, palette);
@@ -1151,6 +1154,7 @@ export function buildPendulum(
       }
       refreshMeshes(palette, L2);
     },
+    getLessonAnchors: () => [[0, pivotY, 0], bob2.position.toArray(), bob1.position.toArray()],
     getDragHandles() {
       return [
         {
@@ -1716,6 +1720,7 @@ export function buildSpirograph(
 
   return {
     group,
+    getLessonAnchors: trackLandmarks(group, null, tracer),
     updateGeometry: rebuild,
     updatePalette(palette, values) {
       rebuild(values, palette);
@@ -2339,6 +2344,7 @@ export function buildTesseract(
 
   return {
     group,
+    getLessonAnchors: trackLandmarks(group, [nodes,0], [nodes,8]),
     updateGeometry(values) {
       update4D(0.5, values);
     },

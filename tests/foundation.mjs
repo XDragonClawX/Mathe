@@ -99,6 +99,23 @@ for (const id of ids) {
     assert.ok(!matchesExperiment(id, changed, start), id + '/' + p.key);
   }
 }
+import { learningGoals } from '../src/patterns/learningGoals.ts';
+assert.deepEqual(Object.keys(learningGoals).sort(), ids);
+assert.equal(new Set(ids.map(id => learningGoals[id].goal)).size, ids.length);
+for (const id of ids) {
+  const {goal, prior, limit} = learningGoals[id];
+  assert.ok(goal.length >= 30 && prior.length >= 8 && limit.length >= 30, id);
+}
+const equator = experimentStart('bloch');
+assert.equal(EXPERIMENTS.bloch.key, 'phi');
+assert.deepEqual([equator.theta, equator.phi, equator.rabiFreq], [90, 0, 0]);
+for (const phi of [0, EXPERIMENTS.bloch.target]) {
+  assert.ok(Math.abs(Object.values(readings('bloch', {...equator, phi}))[0] - 50) < 1e-8);
+}
+assert.equal(experimentStart('gaussian').lines, 1);
+assert.equal(EXPERIMENTS.plotter2d.key, 'secantH');
+assert.equal(experimentStart('plotter2d').secantH, 2);
+assert.equal(EXPERIMENTS.plotter2d.target, 0.25);
 const sectors = experimentStart('piArea');
 assert.deepEqual([sectors.mode, sectors.slices, sectors.unfold, EXPERIMENTS.piArea.target], [0,8,1,48]);
 assert.equal(sanitizePatternValues('piArea').slices, 16);

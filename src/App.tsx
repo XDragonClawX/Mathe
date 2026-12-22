@@ -377,8 +377,8 @@ export default function App() {
   // Keep manually pinned hints after hiding them, but load nothing before the first use.
   const [calloutState, setCalloutsVisible] = useState<boolean | undefined>(undefined);
   const [curveOpen, setCurveOpen] = useState(false);
-  const analysisActive = supports2DAnalysis(patternId) && (showTangent || showIntegral);
-  const calloutsVisible = calloutState ?? (supports2DAnalysis(patternId) && showIntegral);
+  const defaultCallouts = supports2DAnalysis(patternId) && showIntegral;
+  const calloutsVisible = calloutState ?? defaultCallouts;
   const [spiralGuideVisible, setSpiralGuideVisible] = useState<boolean>(false);
   const [wireframe, setWireframe] = useState<boolean>(DEFAULT_WIREFRAME);
   const [autoOrbit, setAutoOrbit] = useState<boolean>(true);
@@ -402,6 +402,15 @@ export default function App() {
     radiusB: null,
     angleDeg: null,
   });
+  const [expandedTools, setExpandedTools] = useState(() => {
+    try { return localStorage.getItem('phiraum.expandedTools') === '1'; }
+    catch { return false; }
+  });
+  const toggleTools = () => {
+    setExpandedTools(!expandedTools);
+    try { localStorage.setItem('phiraum.expandedTools', expandedTools ? '0' : '1'); }
+    catch { /* The toolbar still works for the current session. */ }
+  };
   const [openMenu, setOpenMenu] = useState<MenuId | null>(null);
   // Werden nach ihrer Definition weiter unten gesetzt; die Hooks brauchen sie früher
   const selectPatternRef = useRef<
@@ -1417,8 +1426,8 @@ export default function App() {
   }, []);
 
   const handleToggleCallouts = useCallback(() => {
-    setCalloutsVisible((prev) => !(prev ?? analysisActive));
-  }, [analysisActive]);
+    setCalloutsVisible((prev) => !(prev ?? defaultCallouts));
+  }, [defaultCallouts]);
 
   const handleToggleSpiral = useCallback(() => {
     setSpiralGuideVisible((prev) => !prev);
@@ -1786,7 +1795,7 @@ export default function App() {
           <Suspense fallback={<button className="walk-fallback" onClick={endWalk}>Lade Erklärung … Abbrechen</button>}>
             <Walkthrough id={walk} analysisLinks={has2DAnalysis ? {tangent:showTangent, integral:showIntegral} : undefined} scene={controllerRef.current} viewport={mountRef.current} sound={soundEnabled} toggleSound={handleToggleSound}
               ambient={sonificationMode === 'ambient'} onPreview={previewStep} onPlay={playStep} onExit={endWalk}
-              onKeep={values => { applyExperiment(values); endWalk(); }}/>
+              onKeep={values => { applyExperiment(values, walk === 'plotter2d' ? 'sin(x)' : undefined); endWalk(); }}/>
           </Suspense>
         </ErrorBoundary>
       )}
@@ -2032,6 +2041,7 @@ export default function App() {
             </dialog>
           )}
           <AppHeader
+            desktop={desktop}
             patternId={patternId}
             activePattern={activePattern}
             activePalette={activePalette}
@@ -2044,6 +2054,7 @@ export default function App() {
             onOpenMap={openMap}
             onOpenLearn={openLearn}
             onToggleMenu={toggleMenu}
+            onCloseMenu={closeMenu}
             onOpenSearch={toggleCommandPalette}
           />
 
@@ -2073,6 +2084,8 @@ export default function App() {
           <OptionalPanel key={openMenu} label={reading ? 'Erklärung' : 'Menü'} onClose={closeMenu}>
             {openMenu === 'view' && (
               <ViewMenu
+                expandedTools={expandedTools}
+                onToggleTools={toggleTools}
                 paletteId={paletteId}
                 wireframe={wireframe}
                 particlesVisible={particlesVisible}
@@ -2193,6 +2206,7 @@ export default function App() {
 
             {openMenu === 'info' && (
               <InfoDrawer
+                scene={controllerRef.current} viewport={mountRef.current}
                 key={patternId}
                 pattern={activePattern}
                 curve={has2DAnalysis ? {
@@ -2375,6 +2389,7 @@ export default function App() {
           />
 
           <ViewBar
+            expandedTools={expandedTools}
             palette={activePalette}
             is2D={is2D}
             has2DAnalysis={has2DAnalysis}

@@ -48,7 +48,7 @@ export const HYDROGEN_ORBITAL_CALLOUTS = {
       anchor: () => [-1.35, -0.45, 0.85],
       side: 'left',
       slotY: 44,
-      label: 'Radiale Dichte 4πr²|R|²',
+      label: 'Radiale Dichte r²|R|²',
       value: (v) => `${Math.round(v.density ?? 1900)} Quantenpunkte`,
       detail: (v) => `Schnittöffnung ${Math.round((v.cutaway ?? 0.35) * 100)} %`,
       subFormula: 'L_{n−1}¹(2r / n a₀) · e^(−r / n a₀)',

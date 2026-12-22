@@ -82,7 +82,7 @@ export const QUANTUM_BIO_CRYSTAL_PATTERNS: PatternDef[] = [
       { key: 'speed', label: 'Tempo', min: 0, max: 2.5, step: 0.05, defaultValue: 0.95, unit: '×', decimals: 2 },
     ],
     formatFormula: (v) => {
-      const regime = v.energy < v.barrierV ? 'Tunneln e^(−2κa)' : 'Resonanz E > V₀';
+      const regime = v.energy < v.barrierV ? 'T ∝ e^(−2κa) für κa ≫ 1' : v.energy === v.barrierV ? 'E = V₀' : 'E > V₀';
       return `E = ${v.energy.toFixed(2)} · V₀ = ${v.barrierV.toFixed(2)} · ${regime}`;
     },
     cameraPosition: [0.4, 3.4, 7.6],
@@ -143,7 +143,7 @@ export const QUANTUM_BIO_CRYSTAL_PATTERNS: PatternDef[] = [
       { key: 'speed', label: 'Tempo', min: 0, max: 2.5, step: 0.05, defaultValue: 1.0, unit: '×', decimals: 2 },
     ],
     formatFormula: (v) =>
-      `Cₘ·dV/dt = −ΣI_ion · ${Math.round(v.nodes)} Schnürringe · Spitze ≈ +${Math.round(v.stimulus * 34)} mV`,
+      `Cₘ·dV/dt = I_ax − ΣI_ion · ${Math.round(v.nodes)} Schnürringe · Spitze ≈ +${Math.round(v.stimulus * 34)} mV`,
     cameraPosition: [0.2, 3.2, 7.2],
     cameraTarget: [0, 0.1, 0],
   },

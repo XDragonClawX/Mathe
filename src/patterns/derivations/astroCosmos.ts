@@ -2,12 +2,12 @@ import { PatternDerivation } from './types';
 
 export const ASTRO_COSMOS_DERIVATIONS = {
   galaxy: {
-    keyEquation: 'r(θ) = r₀ · e^(b·θ),   Φ_eff = Φ₀ + ε·cos(m(θ − Ω_p t − ln r / tan i))',
+    keyEquation: 'r(θ) = r₀ exp(bθ),   b = tan i',
     principle: 'Lin-Shu-Dichtewellentheorie für langlebige galaktische Spiralarme',
     steps: [
       'Würden Spiralarme rein materiell mitrotieren, wickelte differentielle Rotation (ω ∝ 1/r) sie in wenigen Umläufen auf.',
-      'Stattdessen propagiert eine gravitative Dichtewelle mit konstanter Muster-Winkelgeschwindigkeit Ω_p durch die Scheibe.',
-      'Sterne und Gas werden beim Durchqueren der Arme komprimiert: Leuchtende O/B-Sterne und H-II-Nebel markieren die Schockkante der Spiralarme.',
+      'Eine mögliche Erklärung sind Dichtewellen mit annähernd konstanter Mustergeschwindigkeit Ω_p. Andere Galaxien zeigen kurzlebige oder durch Begegnungen angeregte Arme.',
+      'Für die dargestellte logarithmische Spirale gilt bei einem Winkelzuwachs Δθ stets derselbe Faktor exp(bΔθ). Das erklärt die Form, legt aber keine Dynamik der Sterne fest.',
     ],
     symbols: [
       { sym: 'i', meaning: 'Steigungswinkel (Pitch Angle) der Spiralarme' },
@@ -15,24 +15,25 @@ export const ASTRO_COSMOS_DERIVATIONS = {
     ],
   },
   galaxyform: {
-    keyEquation: 'L_coll ∝ |r × v|,   τ_dyn ≈ 1 / √(G·ρ)',
+    keyEquation: 'j = |r × v|,   τ_dyn ≈ 1/√(Gρ)',
     principle: 'Dissipativer Kollaps einer Gaswolke zur Drehimpuls-Scheibe',
     steps: [
       'Eine irreguläre Protogalaxie besitzt einen kleinen Anfangs-Drehimpuls L aus Gezeitendrehmomenten.',
-      'Durch Gasreibung (Strahlungskühlung) verliert die Wolke Energie, während Gesamtdrehimpuls L erhalten bleibt.',
+      'Gas kann durch Strahlung Energie verlieren. Ohne äußeres Drehmoment bleibt der Gesamtdrehimpuls erhalten, obwohl einzelne Gasanteile Drehimpuls austauschen können.',
       'Gas sinkt entlang der Drehachse bis zur Äquatorebene zusammen und stabilisiert sich radial bei r_eq im Zentrifugalgleichgewicht.',
     ],
     symbols: [
-      { sym: 'τ_dyn', meaning: 'Dynamische Freifall-Zeitskala' },
-      { sym: 'L', meaning: 'Erhaltener Gesamtdrehimpuls der Protogalaxie' },
+      { sym: 'τ_dyn', meaning: 'Dynamische Zeitskala' },
+      { sym: 'j', meaning: 'Betrag des Drehimpulses pro Masseneinheit' },
+      { sym: 'ρ', meaning: 'Mittlere Massendichte' },
     ],
   },
   galaxymerge: {
-    keyEquation: 'F_df ≈ −(4π G² M² ρ ln Λ / v²) · v̂   (Chandrasekhar-Reibung)',
+    keyEquation: 'F_df ≈ −(4π G² M² ρ(<v) ln Λ / v²) · v̂',
     principle: 'Gezeitenschweife und dynamische Reibung bei Galaxienkollisionen',
     steps: [
       'Obwohl Sterne kaum direkt kollidieren, lenkt jeder Kern dunkle Materie und Sterne hinter sich zu einer gravitativen Nachlaufschleppe ab.',
-      'Diese dynamische Reibung bremst die Relativgeschwindigkeit ab und lässt beide Kerne spiralförmig zu einer elliptischen Restgalaxie verschmelzen.',
+      'Im idealisierten homogenen, isotropen Hintergrund zählt hier die Massendichte ρ(<v) der langsameren Teilchen. Die Kraft wirkt entgegen der Bewegung. Eine Verschmelzung und die Form der Restgalaxie hängen auch von Bahn und innerem Aufbau ab.',
     ],
     symbols: [
       { sym: 'F_df', meaning: 'Bremsende dynamische Reibungskraft' },
@@ -59,8 +60,8 @@ export const ASTRO_COSMOS_DERIVATIONS = {
     keyEquation: 'Φ(r) = −GM / √(r² + a²),   ρ(r) = (3M / (4πa³)) · (1 + r²/a²)^(−5/2)',
     principle: 'Selbstkonsistente polytrope Dichtelösung (n = 5) für Kugelsternhaufen',
     steps: [
-      'Aus der sphärischen Poisson-Gleichung ∇²Φ = 4πGρ für ein endliches Potenzial ohne zentrale Singularität erhält man das Plummer-Potenzial Φ = −GM/√(r²+a²).',
-      'Zweimalige Differentiation liefert ρ(r) ∝ (1 + r²/a²)^(−5/2) mit glattem Kernradius a und schneller Konvergenz zur Gesamtmasse M.',
+      'Wähle als Ansatz Φ = −GM/√(r² + a²) mit a > 0. Das Potential bleibt im Zentrum endlich und nähert sich außen −GM/r. Diese Bedingungen allein legen die Form nicht eindeutig fest.',
+      'Es folgt Φ′ = GMr/(r² + a²)^(3/2). Die kugelsymmetrische Poisson-Gleichung liefert 4πGρ = (r²Φ′)′/r² = 3GMa²/(r² + a²)^(5/2). Für r = 0 gilt der stetige Grenzwert.',
     ],
     symbols: [
       { sym: 'a', meaning: 'Plummer-Kernradius (Halbmassenradius ≈ 1,305 a)' },
@@ -71,9 +72,9 @@ export const ASTRO_COSMOS_DERIVATIONS = {
     keyEquation: 'V(pᵢ) = { x ∈ ℝ³ : ‖x − pᵢ‖ ≤ ‖x − pⱼ‖ ∀ j }',
     principle: 'Raumaufteilung in Zellwände um expandierende kosmische Leerräume (Voids)',
     steps: [
-      'Unterdense Regionen (Voids) im frühen Universum expandieren schneller als ihre Umgebung und schieben Materie vor sich her.',
-      'Wo benachbarte Voids aufeinandertreffen, verdichtet sich Materie auf den gemeinsamen Mittelsenkrechten-Flächen (Voronoi-Wände) und Kanten (Filamente).',
-      'An den Schnittpunkten mehrerer Filamente entstehen die massereichsten Galaxienhaufen.',
+      'Vergleiche die quadrierten Abstände eines Ortes x zu zwei Zentren. Beim Subtrahieren kürzt sich der Term ‖x‖² heraus.',
+      'Gleicher Abstand ergibt 2x·(pⱼ − pᵢ) = ‖pⱼ‖² − ‖pᵢ‖². Das ist die Mittelsenkrechte in der Ebene oder eine Mittelsenkrechtenebene im Raum.',
+      'Der Schnitt aller näheren Halbräume ist die Zelle. Wände und Kanten erinnern an kosmische Strukturen. Ihre physikalische Entstehung folgt nicht aus der geometrischen Konstruktion.',
     ],
     symbols: [
       { sym: 'pᵢ', meaning: 'Saatpunkt (Zentrum) des i-ten kosmischen Voids' },
@@ -81,11 +82,11 @@ export const ASTRO_COSMOS_DERIVATIONS = {
     ],
   },
   inflation: {
-    keyEquation: 'H² = (8πG/3) V(φ) ≈ const.   ⇒   a(t) ∝ e^(H·t)',
+    keyEquation: 'H² ≈ (8πG/3) V(φ)   ⇒   a(t) ≈ a₀ exp(Ht)   (c = 1)',
     principle: 'Exponentielle Raumexpansion getrieben durch ein dominantes Skalarfeld (Inflaton)',
     steps: [
       'Rollt das Inflatonfeld φ extrem langsam entlang eines flachen Potenzials V(φ) (Slow-Roll: φ̇² ≪ V), wirkt V(φ) wie eine riesige temporäre Vakuumenergie (w ≈ −1).',
-      'Die erste Friedmann-Gleichung (ȧ/a)² = const. integriert direkt zu a(t) = a₀·e^(H·t): In 10⁻³² s wächst das Universum um mindestens e⁶⁰.',
+      'Bei annähernd konstantem positivem H gilt da/a ≈ H dt. Integration ergibt ln(a/a₀) ≈ HΔt. Für N e-Faltungen ist der Faktor exp(N). Eine feste Dauer folgt daraus ohne H nicht.',
       'Dies glättet Raumkrümmung (Flachheitsproblem) und dehnt Quantenfluktuationen auf kosmische Horizontgrößen.',
     ],
     symbols: [
@@ -97,22 +98,23 @@ export const ASTRO_COSMOS_DERIVATIONS = {
     keyEquation: 'v_H = H₀ · d   &   1 + z = a(t₀) / a(t_em)',
     principle: 'Metrische Dehnung des Raumgitters führt zum Hubble-Lemaître-Gesetz',
     steps: [
-      'Im homogenen, isotropen FLRW-Universum bleibt die mitbewegte Koordinate χ jeder Galaxie fest, während der physische Abstand d(t) = a(t)·χ wächst.',
+      'Betrachte zwei mit der Expansion mitbewegte Galaxien und vernachlässige ihre Eigenbewegung. Bei konstantem Koordinatenabstand χ ist ihr räumlicher Abstand zur Zeit t gleich d(t) = a(t)χ.',
       'Differentiation nach t ergibt die Fluchtgeschwindigkeit v = ȧ·χ = (ȧ/a)·d = H(t)·d proportional zur Entfernung.',
       'Auch Lichtwellenlängen λ dehnen sich exakt im Verhältnis des Skalenfaktors a(t) zur kosmologischen Rotverschiebung z.',
     ],
     symbols: [
-      { sym: 'H₀', meaning: 'Heutige Expansionsrate (≈ 67–73 km/s/Mpc)' },
-      { sym: 'z', meaning: 'Kosmologische Rotverschiebung Δλ / λ₀' },
+      { sym: 'H₀', meaning: 'Heutige Expansionsrate' },
+      { sym: 'z', meaning: 'Kosmologische Rotverschiebung (λ_empfangen − λ_gesendet)/λ_gesendet' },
     ],
   },
   friedmann: {
     keyEquation: '(ȧ/a)² = H₀² [ Ω_m a⁻³ + Ω_r a⁻⁴ + Ω_k a⁻² + Ω_Λ ]',
     principle: 'Dynamische Gleichung der kosmologischen Expansion aus Einsteins Feldgleichungen',
     steps: [
-      'Setzt man das maximale symmetrische Robertson-Walker-Linienelement in Einsteins Gleichungen ein, bestimmt der Energieinhalt direkt das Schicksal von a(t).',
+      'Der Skalenfaktor a vergleicht den damaligen räumlichen Abstand zweier mitbewegter Orte mit ihrem heutigen Abstand. Bei a = 0,5 war der räumliche Abstand halb so groß.',
+      'Die Steigung ȧ misst die Änderung pro Zeit. Durch Division durch a erhält man die relative Wachstumsrate H. Die Friedmann-Gleichung verknüpft H² mit dem Inhalt und der Krümmung eines räumlich homogenen und isotropen Universums.',
       'Materie verdünnt wie a⁻³ (Volumen), Strahlung wegen Rotverschiebung wie a⁻⁴, während Dunkle Energie Ω_Λ konstant bleibt.',
-      'Ab a > (Ω_m/Ω_Λ)^(1/3) dominiert Ω_Λ und erzwingt beschleunigte Expansion (ä > 0); große Ω_m > 1 würden zum Big Crunch führen.',
+      'Bei positivem ΩΛ und Ω_m sind Materie- und Λ-Term für a³ = Ω_m/ΩΛ gleich groß. Das ist ein Vergleich der Beiträge zu H². Für eine spätere Umkehr reicht die Angabe von Ω_m allein nicht aus. Die gezeichneten Kurven zeigen schematische Verläufe.',
     ],
     symbols: [
       { sym: 'Ω_m, Ω_Λ', meaning: 'Dichteparameter für Materie bzw. Dunkle Energie' },
@@ -141,8 +143,8 @@ export const ASTRO_COSMOS_DERIVATIONS = {
     principle: 'Kugelflächen-Multipolentwicklung akustischer Baryon-Photon-Oszillationen',
     steps: [
       'Vor der Rekombination (t ≈ 380.000 Jahre) schwangen heißes Plasma und Photonen als gekoppeltes akustisches Fluid in Potenzialmulden Dunkler Materie.',
-      'Nach dem Entkoppeln frieren diese Dichteschwankungen auf der „Last Scattering Surface“ ein.',
-      'Die Temperaturkarte auf S² wird nach orthogonalen Kugelflächenfunktionen Y_l^m zerlegt, wobei Multipolordnung l der Winkelskala θ ≈ 180°/l entspricht.',
+      'Beim letzten Streuen prägen Dichte, Bewegung und Gravitation das beobachtete Temperaturmuster. Auf dem Weg zu uns kommen weitere Einflüsse hinzu.',
+      'Auf der Kugel zerlegen wir das Muster in orthogonale Funktionen Yℓᵐ mit −ℓ ≤ m ≤ ℓ. Für ℓ > 0 ist 180°/ℓ eine grobe Winkelskala. Die Szene zeigt ein vereinfachtes Beispiel.',
     ],
     symbols: [
       { sym: 'l, m', meaning: 'Multipolgrad und azimutale Ordnung' },
@@ -150,11 +152,11 @@ export const ASTRO_COSMOS_DERIVATIONS = {
     ],
   },
   pulsar: {
-    keyEquation: 'dE/dt = −(2 / (3c³)) · |m̈|² ∝ −B² R⁶ Ω⁴ sin²α',
-    principle: 'Schrägstehender magnetischer Rotator mit periodischen Synchrotron-Strahlen',
+    keyEquation: '−dE/dt ∝ |m̈|² ∝ B²R⁶Ω⁴ sin²α',
+    principle: 'Rotierender Magnetdipol und Sichtbarkeit von Pulsen',
     steps: [
-      'Beim Kernkollaps bleibt magnetischer Fluss Φ = B·R² erhalten: B wächst auf ~10⁸ T und die Rotation beschleunigt via Drehimpulserhaltung auf Millisekunden.',
-      'Ist die Magnetachse um Winkel α gegen die Drehachse geneigt, überstreichen zwei schmale Radiokegel wie ein Leuchtturm periodisch unsere Sichtlinie.',
+      'Die zur Drehachse parallele Dipolkomponente bleibt konstant. Der senkrechte Anteil m sin α rotiert mit Ω. Zweimaliges Ableiten liefert den Betrag m Ω² sin α.',
+      'Die abgestrahlte Leistung eines idealen Vakuumdipols ist proportional zum Quadrat dieses Betrags. Mit m ∝ BR³ folgt die angegebene Skalierung. Ein beobachteter Puls setzt zusätzlich voraus, dass der Strahlenkegel die Sichtlinie trifft.',
     ],
     symbols: [
       { sym: 'α', meaning: 'Neigungswinkel zwischen Magnet- und Rotationsachse' },
@@ -162,12 +164,12 @@ export const ASTRO_COSMOS_DERIVATIONS = {
     ],
   },
   supernova: {
-    keyEquation: 'R_s(t) ≈ (E / ρ₀)^(1/5) · t^(2/5)   (Sedov-Taylor-Lösung)',
+    keyEquation: 'Rₛ(t) = ξ (E/ρ₀)^(1/5) t^(2/5)',
     principle: 'Selbstähnliche Stoßwellen-Expansion einer Sternexplosion ins interstellare Gas',
     steps: [
       'In der frühen freien Expansionsphase übertrifft die Ejektamasse das verdrängte Gas (R ∝ t).',
-      'Sobald das aufgesammelte interstellare Medium überwiegt, bestimmt nur noch Explosionsenergie E und Außendichte ρ₀ die Dynamik.',
-      'Dimensionsanalyse von [E/ρ₀] = L⁵/T² führt eindeutig auf das berühmte Sedov-Taylor-Gesetz R(t) ∝ t^(2/5).',
+      'Wenn die aufgesammelte Masse überwiegt, die Dichte außen konstant ist und Strahlungsverluste klein bleiben, ist die Energie näherungsweise konstant.',
+      'Aus [E/ρ₀] = L⁵/T² folgt [Et²/ρ₀] = L⁵. Die fünfte Wurzel ist eine Länge. Der dimensionslose Faktor ξ hängt von den Gaseigenschaften ab.',
     ],
     symbols: [
       { sym: 'E', meaning: 'Freigesetzte kinetische Explosionsenergie (~10⁴⁴ J)' },
@@ -175,15 +177,17 @@ export const ASTRO_COSMOS_DERIVATIONS = {
     ],
   },
   pulsation: {
-    keyEquation: 'δr(θ,φ,t) = Re[ R_nl(r) · Y_l^m(θ,φ) · e^(iωt) ]',
-    principle: 'Nicht-radiale Eigenmoden eines Sterns durch Kappa-Opazitätsmechanismus',
+    keyEquation: 'R(t) = R₀ + ΔR sin(ωt),   T = 2π/ω',
+    principle: 'Vom periodischen Radius zur Schwingungsdauer',
     steps: [
-      'Periodische Kompression ändert Opazität κ in Helium-/Wasserstoff-Ionisationszonen (κ-Mechanismus) und staut Strahlungsdruck zyklisch auf.',
-      'Die dreidimensionale Oberflächenschwingung lässt sich in p-Moden (Druckwellen) und g-Moden (Schwerewellen) entlang der Kugelflächenfunktionen Y_l^m zerlegen.',
+      'Als Grundmodell betrachten wir eine radiale Schwingung. Der Radius liegt zwischen R₀ − ΔR und R₀ + ΔR.',
+      'Aus der Ableitung R′ = ωΔR cos(ωt) folgt, dass der Rand an den beiden Umkehrpunkten momentan ruht. Bei maximaler Geschwindigkeit durchläuft er die Mittellage.',
+      'Lokale Schwingungen auf der Oberfläche können zusätzlich eine Winkelabhängigkeit besitzen. Die einfache Sinusfunktion erklärt den Grundtakt, nicht den Antrieb des Sterns.',
     ],
     symbols: [
-      { sym: 'l, m', meaning: 'Grad und azimutale Ordnung der Sternschwingung' },
-      { sym: 'ω', meaning: 'Eigenfrequenz der akustischen Mode' },
+      { sym: 'R₀', meaning: 'Mittlerer Radius' },
+      { sym: 'ΔR', meaning: 'Amplitude' },
+      { sym: 'ω', meaning: 'Kreisfrequenz' },
     ],
   },
   planck: {
@@ -192,7 +196,7 @@ export const ASTRO_COSMOS_DERIVATIONS = {
     steps: [
       'Klassische Äquipartition wies jeder Stehwelle k_B·T Energie zu ⇒ unendliche Energiedichte bei kurzen Wellenlängen.',
       'Max Planck postulierte diskrete Energiepakete E = n·h·ν: Hochfrequente Moden (hν ≫ k_B T) werden exponentiell unterdrückt.',
-      'Maximumbestimmung dB_λ/dλ = 0 liefert Wiens Verschiebungsgesetz λ_max·T ≈ 2898 μm·K; Integration über λ ergibt σ·T⁴.',
+      'Für das Maximum pro Wellenlängenintervall setze dB_λ/dλ = 0. Es folgt λ_max T ≈ 2898 μm·K. Das Integral der spektralen Strahldichte über λ ergibt σT⁴/π. Erst die Winkelintegration über die Halbkugel liefert die Ausstrahlung σT⁴.',
     ],
     symbols: [
       { sym: 'T', meaning: 'Absolute Oberflächentemperatur in Kelvin' },
@@ -200,11 +204,11 @@ export const ASTRO_COSMOS_DERIVATIONS = {
     ],
   },
   hrd: {
-    keyEquation: 'L = 4π R² σ T_eff⁴   &   L ∝ M^(3,5)   (Hauptreihe)',
+    keyEquation: 'L = 4πR²σT_eff⁴',
     principle: 'Stefan-Boltzmann-Beziehung ordnet Sternentwicklung in Leuchtkraft-Temperatur-Ebene',
     steps: [
-      'Trägt man Leuchtkraft L gegen effektive Temperatur T_eff (nach links steigend) auf, liegen alle Linien gleichen Radius R auf Diagonalen R ∝ √L / T².',
-      'Sterne im Wasserstoffbrennen bilden die schmale Hauptreihe; nach Kernbrennstoff-Erschöpfung bläht die Hülle zu kühlen Riesen auf, während ausgebrannte Kerne als heiße, winzige Weiße Zwerge abkühlen.',
+      'Die Strahlungsleistung pro Fläche beträgt σT_eff⁴. Multipliziere sie mit der Kugelfläche. Nach R aufgelöst folgt R = √(L/(4πσ))/T_eff². Im doppelt logarithmischen Diagramm sind Linien konstanten Radius gerade.',
+      'Sterne mit Wasserstofffusion im Kern bilden die Hauptreihe. Ein kühler, trotzdem leuchtkräftiger Stern muss groß sein. Ein heißer, lichtschwacher Weißer Zwerg ist klein. Der weitere Entwicklungsweg hängt von der Sternmasse ab.',
     ],
     symbols: [
       { sym: 'L', meaning: 'Bolometrische Leuchtkraft in Sonnenleuchtkräften L_⊙' },
@@ -212,22 +216,24 @@ export const ASTRO_COSMOS_DERIVATIONS = {
     ],
   },
   gaussian: {
-    keyEquation: 'f(x, y) = (1 / (2π σ²)) · exp(−(x² + y²) / (2σ²))',
-    principle: 'Zentraler Grenzwertsatz & minimale Orts-Impuls-Unschärfe',
+    keyEquation: 'I(x) = A · exp(−(x − μ)² / (2σ²))',
+    principle: 'Eine einzelne Spektrallinie im Querschnitt',
     steps: [
-      'Addiert man viele unabhängige kleine Messfehler oder Streuprozesse mit endlicher Varianz σ², konvergiert die Summe gegen die Gaußverteilung.',
-      'Bei optischer Abbildung bildet sie die Beugungs-Punktspreizfunktion (PSF), deren Breite σ das Auflösungsvermögen begrenzt.',
+      'Wähle eine einzelne Linie und betrachte einen festen Querschnitt zu einem Zeitpunkt. Miss den Abstand x − μ zur Mitte in Einheiten der dort wirksamen Breite σ.',
+      'Das Quadrat des Abstands liefert links und rechts dieselbe Intensität. In der Mitte ist der Exponent null und der Wert A. Mehrere Linien addieren sich im Modell.',
     ],
     symbols: [
-      { sym: 'σ', meaning: 'Standardabweichung (Breite des Maximums)' },
+      { sym: 'μ', meaning: 'Position der Linienmitte' },
+      { sym: 'A', meaning: 'Spitzenwert der einzelnen Linie' },
+      { sym: 'σ', meaning: 'Wirksame Breite in diesem Querschnitt' },
     ],
   },
   montecarlo: {
     keyEquation: 's_free = −ln(ξ) / κρ,   P_scatter = 1 − e^(−τ)',
     principle: 'Stochastischer Strahlungstransport durch zufällige optische Weglängen',
     steps: [
-      'Ein Photon legt zwischen Streuereignissen eine exponentiell verteilte freie Weglänge zurück, gesampelt über Inversionsmethode −ln(ξ)/σn.',
-      'Bei hoher optischer Tiefe τ > 1 diffundiert das Photon über viele Zufallswinkel (Random Walk), sodass mittlere Verweilzeit quadratisch mit τ skaliert.',
+      'Bei konstanter Streurate μ = κρ pro Länge beträgt die Wahrscheinlichkeit für eine freie Strecke über s hinaus exp(−μs). Setze diese Wahrscheinlichkeit gleich einer gleichverteilten Zufallszahl ξ. Logarithmieren ergibt s = −ln(ξ)/μ.',
+      'Die optische Tiefe ist τ = μs. Bei reiner Streuung ist 1 − exp(−τ) die Wahrscheinlichkeit mindestens einer Streuung auf dem Weg. Im diffusen Grenzfall wächst die typische Schrittzahl bei isotroper Streuung wie τ². Die Dauer hängt zusätzlich von der mittleren freien Weglänge ab. Die Szene verwendet für die Wegskala ℓ = R/(1,2 + 1,9τ) und begrenzt die Zufallszahl nach unten auf 0,05. Das verkürzt sehr lange Wege gegenüber dem Idealmodell.',
     ],
     symbols: [
       { sym: 'τ', meaning: 'Optische Tiefe des Mediums entlang des Wegs' },
@@ -235,12 +241,12 @@ export const ASTRO_COSMOS_DERIVATIONS = {
     ],
   },
   analemma: {
-    keyEquation: 'Δt_EoT ≈ −7,655 sin M + 9,873 sin(2M + 3,59),   δ = arcsin(sin ε sin λ)',
+    keyEquation: 'sin δ = sin ε sin λ,   Δt = scheinbare − mittlere Sonnenzeit',
     principle: 'Überlagerung von Achsneigung ε = 23,44° und Kepler-Exzentrizität e = 0,0167',
     steps: [
-      'Die vertikale Sonnenhöhe (Deklination δ) schwingt durch die Erdachs-Neigung ε jahreszeitlich zwischen ±23,44°.',
+      'Projiziere die Richtung zur Sonne auf die Erdachse. Der Anteil sin ε sin λ ist gleich sin δ. Die Deklination ist der Winkel zum Himmelsäquator. Die Sonnenhöhe über dem Horizont hängt zusätzlich vom Standort und der Tageszeit ab.',
       'Die horizontale Ost-West-Verschiebung (Zeitgleichung) addiert zwei Effekte: ungleichmäßige Bahngeschwindigkeit (Periode 1 Jahr) und Ekliptik-Projektion auf den Äquator (Periode ½ Jahr).',
-      'Beide Schwingungen mit Frequenzverhältnis 1:2 formen eine schiefe Acht am Mittagshimmel.',
+      'Bei erdähnlichen Parametern bilden die jährliche und die halbjährliche Komponente zusammen mit der Deklination eine unsymmetrische Acht. Bei anderen Einstellungen kann die Form abweichen.',
     ],
     symbols: [
       { sym: 'ε', meaning: 'Schiefe der Ekliptik (≈ 23,44°)' },
@@ -248,15 +254,18 @@ export const ASTRO_COSMOS_DERIVATIONS = {
     ],
   },
   lightcurve: {
-    keyEquation: 'ΔF / F ≈ (R_p / R_*)²   (Transit-Tiefe bei Exoplaneten)',
-    principle: 'Geometrische Flächenabschattung misst Planetenradius direkt aus der Helligkeit',
+    keyEquation: 'S(t) = Σ Aₖ cos(2πkt/P) + η(t)',
+    principle: 'Perioden und Teilschwingungen einer synthetischen Lichtkurve',
     steps: [
-      'Zieht ein dunkler Planet vom Radius R_p vor einer Sternscheibe vom Radius R_* vorbei, sinkt die gemessene Flussdichte genau um das Flächenverhältnis (π R_p²)/(π R_*²).',
-      'Aus der Transitdauer und Ingres-/Egress-Steigung lassen sich zusätzlich Bahnneigung und Stern-Dichte bestimmen.',
+      'Der Grundton wiederholt sich nach P. Die k-te Schwingung durchläuft in derselben Zeit k Perioden. Deshalb wiederholt sich auch die Summe ohne Rauschterm nach P.',
+      'Die Amplituden fallen in der Szene wie k^(−0,85). Weitere Anteile ändern die Form innerhalb der Periode. Der zusätzliche Störterm η kann die Wiederholung verdecken.',
+      'Ein Planetentransit ist eine andere Anwendung einer Lichtkurve. Im vereinfachten Transitmodell entspricht der relative Lichtverlust dem verdeckten Flächenanteil. Die synthetische Kurve hier ist keine Anpassung an einen Transit.',
     ],
     symbols: [
-      { sym: 'R_p, R_*', meaning: 'Radien von Exoplanet und Wirtsstern' },
-      { sym: 'ΔF / F', meaning: 'Relative Helligkeitsabnahme während des Transits' },
+      { sym: 'P', meaning: 'Grundperiode' },
+      { sym: 'k', meaning: 'Nummer der Harmonischen' },
+      { sym: 'Aₖ', meaning: 'Amplitude der k-ten Schwingung' },
+      { sym: 'η', meaning: 'Simulierte Störung' },
     ],
   },
   parker: {
@@ -264,11 +273,11 @@ export const ASTRO_COSMOS_DERIVATIONS = {
     principle: 'Radial ausströmender Sonnenwind + Sonnenrotation formen Archimedische Spirale',
     steps: [
       'Plasma verlässt die Korona nahezu radial mit Geschwindigkeit v_sw, während sein magnetischer Fußpunkt fest auf der mit Ω rotierenden Sonne verankert bleibt.',
-      'Durch eingefrorenes Magnetfeld (Alfvén-Theorem) verknüpft jeder Radius r den Winkel Δφ = −(Ω/v_sw)·r linear zur Archimedischen Parker-Spirale.',
+      'Seit dem Austritt sind Δt = (r − r₀)/v_sw vergangen. In dieser Zeit hat sich die Sonne um ΩΔt weitergedreht. Relativ zum momentanen Fußpunkt ergibt sich Δφ = −Ω(r − r₀)/v_sw.',
     ],
     symbols: [
-      { sym: 'v_sw', meaning: 'Radiale Sonnenwind-Geschwindigkeit' },
-      { sym: 'Ω', meaning: 'Siderische Rotationsrate der Sonne (~25 Tage)' },
+      { sym: 'v_sw', meaning: 'Radiale Geschwindigkeit des Sonnenwinds' },
+      { sym: 'Ω', meaning: 'Winkelgeschwindigkeit der Sonnenrotation' },
     ],
   },
   vectorfield: {
@@ -276,7 +285,7 @@ export const ASTRO_COSMOS_DERIVATIONS = {
     principle: 'Feldlinienintegration eines magnetischen Dipol- und Multipolfeldes',
     steps: [
       'Aus dem Vektorpotenzial A = (μ₀/4π)·(m × r)/r³ folgt per Rotation B = ∇ × A das exakte Dipolfeld.',
-      'In Kugelkoordinaten führt die Feldliniengleichung dr/r = B_r/B_θ dθ direkt auf die geschlossene L-Schalen-Gleichung r(θ) = L · sin²θ.',
+      'Für das reine Dipolfeld ist B_r/B_θ = 2 cot θ. Die Tangentenrichtung liefert dr/r = 2 cot θ dθ. Integration ergibt ln r = 2 ln(sin θ) + const. und damit r = L sin²θ. L ist hier der Äquatorabstand.',
     ],
     symbols: [
       { sym: 'm', meaning: 'Magnetisches Dipolmoment im Zentrum' },
@@ -288,7 +297,7 @@ export const ASTRO_COSMOS_DERIVATIONS = {
     principle: 'Magnetische Spannung B²/μ₀ lässt eingefrorene Plasma-Feldlinien wie Saiten schwingen',
     steps: [
       'In idealer Magnetohydrodynamik (MHD) sind Magnetfeld und leitfähiges Plasma aneinander gekoppelt.',
-      'Eine transversale Auslenkung krümmt die Feldlinie; die magnetische Rückstellspannung J × B wirkt analog zur Spannkraft einer schwingenden Saite mit Massebelag ρ.',
+      'Bei kleinen Querbewegungen ξ entlang eines homogenen Felds gilt ρ ∂²ξ/∂t² = (B₀²/μ₀) ∂²ξ/∂s². Einsetzen einer Sinuswelle ergibt ω² = k∥² B₀²/(μ₀ρ). Für die positive Ausbreitungsrichtung folgt die angegebene Geschwindigkeit.',
     ],
     symbols: [
       { sym: 'v_A', meaning: 'Alfvén-Geschwindigkeit entlang des Magnetfelds B₀' },
@@ -299,8 +308,8 @@ export const ASTRO_COSMOS_DERIVATIONS = {
     keyEquation: 'ω = k·ū ± i·k·√(ρ₁ρ₂) / (ρ₁ + ρ₂) · |u₁ − u₂|',
     principle: 'Scherungsinstabilität zwischen zwei unterschiedlich schnellen Fluidschichten',
     steps: [
-      'Wölbt sich die Grenzfläche zwischen schneller und langsamer Strömung leicht auf, beschleunigt der Bernoulli-Effekt das Fluid über dem Kamm und senkt dort den Druck.',
-      'Dieser Unterdruck zieht die Welle noch weiter hoch, bis nichtlineares Aufrollen periodische Wirbelstraßen formt.',
+      'Für zwei inkompressible, reibungsfreie Halbräume ohne Schwerkraft und Oberflächenspannung ergibt die Druckanpassung ρ₁(ω − ku₁)² + ρ₂(ω − ku₂)² = 0. Magnetische Kräfte sind hier ausgeklammert.',
+      'Löse die quadratische Gleichung für k > 0. Der Realteil ist k mal der gewichtete Mittelwert ū = (ρ₁u₁ + ρ₂u₂)/(ρ₁ + ρ₂). Der positive Imaginärteil gibt die Wachstumsrate an. Das spätere Aufrollen liegt außerhalb der linearen Näherung.',
     ],
     symbols: [
       { sym: 'u₁ − u₂', meaning: 'Scherungs-Geschwindigkeitsdifferenz der Schichten' },
@@ -311,8 +320,8 @@ export const ASTRO_COSMOS_DERIVATIONS = {
     keyEquation: 'ρ (dv/dt) = −∇p + J × B + ρg,   Φ = ∫ B · dA = const. (ideale MHD, mitbewegte Fläche)',
     principle: 'Magnetische Flussseil-Eruption treibt Plasmawolke durch die Heliosphäre',
     steps: [
-      'Verdrillte koronale Magnetbögen verlieren durch Rekonnexion ihr Gleichgewicht und beschleunigen ein geschlossenes Flussseil per Lorentz-Kraft J × B nach außen.',
-      'Bei Überschallgeschwindigkeit relativ zum Sonnenwind bildet sich vor dem Ejekta-Bogen eine leuchtende Bugstoßwelle.',
+      'Die Bewegungsgleichung bilanziert Druckgradient, magnetische Kraft und Gravitation pro Volumen. Bei idealer Leitfähigkeit bleibt der magnetische Fluss durch eine mitbewegte Fläche erhalten.',
+      'Rekonnexion verändert die Verbindung der Feldlinien. In dieser Zone versagt die ideale Flusserhaltung. Ein ausreichend schneller Auswurf kann eine Stoßwelle treiben, wenn er das lokale schnelle magnetosonische Tempo relativ zum Plasma überschreitet.',
     ],
     symbols: [
       { sym: 'J × B', meaning: 'Treibende magnetische Lorentz-Kraft' },

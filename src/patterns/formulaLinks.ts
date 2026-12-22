@@ -1,4 +1,6 @@
 import { Vector3 } from 'three';
+import { visualLessons } from './visualLessons';
+import { PATTERN_CALLOUTS, type CalloutSpec } from './callouts';
 import type { ActivePatternObject } from '../engine/builderShared';
 import type { PatternId } from './types';
 import { clockRate, clockRadius } from './clockRates';
@@ -26,6 +28,24 @@ const live = (...ids:number[]) => (model:ActivePatternObject) => {
   return [line(...ids.map(i=>p[i]))];
 };
 
+// Resolve the same local landmarks as the lesson overlay. Static callout anchors
+// indicate a region, not an exact measurement or a tracked particle.
+function landmarkTerms(id: PatternId, v: Record<string,number>) {
+  const visual = visualLessons[id];
+  if (!visual) return [];
+  return visual.symbols.map((symbol,i) => {
+    const hint: CalloutSpec = PATTERN_CALLOUTS[id][i];
+    const fallback = hint.anchor(v);
+    const target = new Vector3();
+    const trace = [line(target)];
+    return term(symbol, hint.label, hint.value(v) + ' · ' + hint.detail(v), model => {
+      const anchors = model.getLessonAnchors?.() ?? model.getCalloutAnchors?.();
+      target.fromArray(anchors?.[i] ?? fallback);
+      return trace;
+    });
+  });
+}
+
 export interface AnalysisLinks { tangent: boolean; integral: boolean }
 export function formulaLinks(id: PatternId,v:Record<string,number>,analysis?:AnalysisLinks):(Term|string)[] {
   switch(id) {
@@ -36,6 +56,15 @@ export function formulaLinks(id: PatternId,v:Record<string,number>,analysis?:Ana
         const p=m.lessonPoints!;
         return [p[a].equals(p[b]) ? line(p[a]) : line(p[a],p[b])];
       };
+      if(id==='plotter2d' && v.secantH > 0) row.push(
+        term('h','Abstand der x-Werte','Der erste Punkt liegt bei x = 0, der zweite bei x = h. Beide Funktionswerte müssen im Bild liegen.',m=>{
+          const p=m.getLessonAnchors?.();
+          return p?.length ? [line(point(...p[0]),point(p[1][0],p[0][1],0)),line(point(...p[1]))] : [];
+        }),
+        term('Δy/h','Sekantensteigung','Der Quotient beschreibt die Steigung zwischen den beiden markierten Kurvenpunkten.',m=>{
+          const p=m.getLessonAnchors?.();
+          return p?.length ? [line(point(...p[0]),point(...p[1])),line(point(...p[0])),line(point(...p[1]))] : [];
+        }));
       if(analysis?.tangent) row.push(
         term('f′(x₀)','Tangente','Die Ableitung gibt die Steigung der Tangente an. An einem Knick gibt es keine eindeutige Tangente.',slope(3,4)),
         '=', term('Δy','Höhenänderung','Die senkrechte Seite zeigt, wie weit die Tangente steigt oder fällt.',slope(1,2)),
@@ -115,7 +144,36 @@ export function formulaLinks(id: PatternId,v:Record<string,number>,analysis?:Ana
         term('rₙ','Radialer Abstand','Der Abstand zur Achse wächst ungefähr mit der Quadratwurzel der Kernnummer.',m=>{
           const p=m.seedPair?.()[1];return p?[line(point(0,p.y),p)]:[];
         })];
-    default:return [];
+    case 'bloch':
+      return [
+        term('θ','Polarwinkel','Vom Nordpol aus gemessen. Bei der z-Messung gilt P(0) = (1 + cos θ)/2.',m=>{
+          const p=m.getLessonAnchors?.();
+          if(!p) return [];
+          return [line(point(...p[1]),point(),point(...p[0])),line(point(...p[0]))];
+        }),
+        term('φ','Relative Phase','Die Phase ist der Winkel der Projektion auf die Äquatorebene. Am Pol gibt es keine ausgezeichnete Richtung.',m=>{
+          const p=m.getLessonAnchors?.();
+          if(!p) return [];
+          const [x,,z]=p[0];
+          return [line(point(),point(x,0,z),point(...p[0])),line(point(x,0,z))];
+        }),
+        term('P(0)','Höhe auf der Messachse','Die Mitte entspricht 50 %, der Nordpol 100 % und der Südpol 0 %.',m=>{
+          const p=m.getLessonAnchors?.();
+          return p ? [line(point(...p[0]),point(...p[3])),line(point(...p[3]))] : [];
+        }),
+      ];
+    case 'doubleslit':
+      return [
+        term('d','Spaltabstand','Die Strecke verbindet die beiden Spaltmitten. Größeres d verkleinert den Winkelabstand der hellen Streifen.',m=>{
+          const p=m.getLessonAnchors?.();
+          return p ? [line(point(...p[0]),point(...p[2])),line(point(...p[0])),line(point(...p[2]))] : [];
+        }),
+        term('λ','Wellenlänge','Beide Wege zur Schirmmitte sind gleich lang. Seitlich entscheidet der Wegunterschied in Einheiten von λ über die Interferenz.',m=>{
+          const p=m.getLessonAnchors?.();
+          return p ? [line(point(...p[0]),point(...p[1]),point(...p[2])),line(point(...p[1]))] : [];
+        }),
+      ];
+    default:return landmarkTerms(id,v);
   }
 }
 

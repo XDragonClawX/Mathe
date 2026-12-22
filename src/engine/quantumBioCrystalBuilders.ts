@@ -1,3 +1,4 @@
+import { trackLandmarks } from './lessonAnchors';
 import * as THREE from 'three';
 import { PaletteConfig } from '../patterns/types';
 import type { ActivePatternObject } from './patternBuilders';
@@ -453,7 +454,10 @@ export function buildDoubleSlit(
     return Math.pow(Math.cos(beta), 2) * sinc * sinc;
   }
 
+  const openings: Array<[number, number, number]> = [[-1.25, 0.15, 0], [3.12, 0.28, 0], [-1.25, 0.15, 0]];
   function layoutBarrierAndScreen(values: Record<string, number>) {
+    openings[0][2] = (values.slitSep ?? 1.15) / 2;
+    openings[2][2] = -openings[0][2];
     const slitSep = values.slitSep ?? 1.15;
     const slitWidth = values.slitWidth ?? 0.28;
     const wavelength = values.wavelength ?? 0.62;
@@ -590,6 +594,7 @@ export function buildDoubleSlit(
 
   return {
     group,
+    getLessonAnchors: () => openings,
     updateGeometry(values) {
       layoutBarrierAndScreen(values);
       updateWaves(0, values);
@@ -754,6 +759,7 @@ export function buildBloch(
   const trailLine = new THREE.Line(trailGeo, trailMat);
   group.add(trailLine);
 
+  const arrowTip: [number, number, number] = [0, R, 0];
   function updateState(time: number, values: Record<string, number>) {
     const theta0 = THREE.MathUtils.degToRad(values.theta ?? 54);
     const phi0 = THREE.MathUtils.degToRad(values.phi ?? 45);
@@ -769,6 +775,9 @@ export function buildBloch(
     const vz = sinT * Math.sin(phi);
 
     _tmpDir.set(vx, vy, vz).normalize();
+    arrowTip[0] = vx * R;
+    arrowTip[1] = vy * R;
+    arrowTip[2] = vz * R;
     arrowGroup.quaternion.setFromUnitVectors(_upAxis, _tmpDir);
 
     latRing.position.y = vy * R;
@@ -817,6 +826,7 @@ export function buildBloch(
 
   return {
     group,
+    getLessonAnchors: () => [arrowTip, [0, R, 0], [0, 0, 0], [0, arrowTip[1], 0]],
     updateGeometry(values) {
       updateState(0, values);
     },
@@ -1383,6 +1393,7 @@ export function buildProtein(
 
   return {
     group,
+    getLessonAnchors: trackLandmarks(group, [caAtoms,1]),
     updateGeometry(values) {
       rebuild(values);
     },
@@ -1617,6 +1628,7 @@ export function buildMitosis(
 
   return {
     group,
+    getLessonAnchors: trackLandmarks(group, centroL, [chromatids,0], [chromatids,1], centroR),
     updateGeometry(values) {
       updateCell(0, values);
     },
@@ -1859,6 +1871,7 @@ export function buildAxon(
 
   return {
     group,
+    getLessonAnchors: trackLandmarks(group, [nodeRings,1]),
     updateGeometry(values) {
       layoutSegments(values);
       updatePulse(0, values);
@@ -2335,6 +2348,7 @@ export function buildBuckyball(
 
   return {
     group,
+    getLessonAnchors: trackLandmarks(group, [atomMesh,0], [atomMesh,1]),
     updateGeometry(values) {
       updateStructure(0, values);
     },
@@ -2608,6 +2622,7 @@ export function buildQuasicrystal(
 
   return {
     group,
+    getLessonAnchors: trackLandmarks(group, [nodeMesh,0]),
     updateGeometry(values) {
       buildQC(values);
     },

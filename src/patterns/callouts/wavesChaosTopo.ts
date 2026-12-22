@@ -210,7 +210,7 @@ export const WAVES_CHAOS_TOPO_CALLOUTS = {
       side: 'left',
       slotY: 34,
       label: 'Randkurve',
-      value: (v) => (Math.round(v.twists) % 2 === 1 ? 'L = 4π (einfach)' : '2 getrennte Ränder'),
+      value: (v) => (Math.round(v.twists) % 2 === 1 ? 'Ein Rand · zwei Umläufe' : '2 getrennte Ränder'),
       detail: (v) => `Breite b = ${fmt(v.width, 2)}`,
       subFormula: 'χ(Möbiusband) = 0 · Rand ∂M ≅ S¹',
       note: 'Wer den Rand eines klassischen Möbiusbandes abfährt, muss die Schleife zweimal umrunden, bevor der Ausgangspunkt wieder erreicht ist.',
@@ -530,7 +530,7 @@ export const WAVES_CHAOS_TOPO_CALLOUTS = {
       value: (v) => `r₀ = ${fmt(v.waist * Math.cos((v.twist * Math.PI) / 360), 2)}`,
       detail: () => 'r₀ = R · cos(Δφ / 2)',
       subFormula: (v) => `r_min = ${fmt(v.waist, 2)} · cos(${Math.round(v.twist)}°/2)`,
-      note: 'An der schmalsten Stelle berühren alle schrägen Stäbe denselben Kehlkries; bei Δφ = 180° schrumpft er zu einem Doppelkegel.',
+      note: 'An der schmalsten Stelle berühren alle schrägen Stäbe denselben Kehlkreis; bei Δφ = 180° schrumpft er zu einem Doppelkegel.',
     },
   ],
 } satisfies Record<string, CalloutSpec[]>;

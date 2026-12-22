@@ -456,7 +456,7 @@ export const ASTRO_COSMOS_CALLOUTS = {
       value: (v) => `τ = ${fmt(v.opacity, 1)}`,
       detail: (v) => `${Math.round(v.photons)} Zufallspfade`,
       subFormula: 'P(Freie Weglänge ≥ s) = e^(−τ) · N_Streu ≈ τ²',
-      note: 'In dichten Sternatmosphären stolpert ein Photon tausende Male im Zufallsmarsch, bevor es nach außen entkommt; die Transportzeit wächst quadratisch mit τ.',
+      note: 'Im einfachen Diffusionsmodell wächst die Zahl der Schritte bei großer optischer Tiefe ungefähr quadratisch mit τ. Die Dauer hängt auch von der Zeit pro Schritt ab.',
     },
     {
       id: 'mc-scat',

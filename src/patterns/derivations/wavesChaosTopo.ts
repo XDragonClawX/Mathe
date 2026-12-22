@@ -3,11 +3,11 @@ import { PatternDerivation } from './types';
 export const WAVES_CHAOS_TOPO_DERIVATIONS = {
   lorenz: {
     keyEquation: 'dx/dt = σ(y−x),   dy/dt = x(ρ−z)−y,   dz/dt = xy − βz',
-    principle: 'Deterministisches 3D-System mit positiver Lyapunov-Divergenz',
+    principle: 'Volumenkontraktion und Stabilität im Lorenz-System',
     steps: [
       'Aus den Navier-Stokes- und Wärmeleitungsgleichungen für Rayleigh-Bénard-Konvektion leitete Lorenz durch Fourier-Modenabschneidung drei gekoppelte ODEs her.',
-      'Die Divergenz ∂ẋ/∂x + ∂ẏ/∂y + ∂ż/∂z = −(σ + 1 + β) < 0 zeigt, dass jedes Phasenvolumen exponentiell auf ein Volumen null schrumpft.',
-      'Für ρ > 24,74 werden beide Konvektions-Fixpunkte (±√(β(ρ−1)), ±√(β(ρ−1)), ρ−1) instabil; Trajektorien umkreisen abwechselnd beide Flügel auf einem fraktalen Seltsamen Attraktor (Dimension ≈ 2,06).',
+      'Die Divergenz ist −(σ + 1 + β). Für positive Parameter schrumpft ein kleines Phasenvolumen exponentiell. Einzelne Abstände können dabei wachsen.',
+      'Für σ > β + 1 verlieren die beiden äußeren Gleichgewichte ihre lineare Stabilität bei ρ_H = σ(σ + β + 3)/(σ − β − 1). Bei σ = 10 und β = 8/3 ergibt das etwa 24,74. Diese Grenze allein beweist kein Chaos.',
     ],
     symbols: [
       { sym: 'σ', meaning: 'Prandtl-Zahl (Verhältnis Viskosität zu Wärmeleitung)' },
@@ -19,9 +19,9 @@ export const WAVES_CHAOS_TOPO_DERIVATIONS = {
     keyEquation: 'dx/dt = −y − z,   dy/dt = x + ay,   dz/dt = b + z(x − c)',
     principle: 'Einfachster kontinuierlicher Spiral-Attraktor mit Faltmechanismus',
     steps: [
-      'In der (x, y)-Ebene treibt das lineare Subsystem mit a > 0 eine instabile Auswärtsspirale an.',
-      'Sobald x die Schwelle c überschreitet, wächst z sprunghaft an und koppelt über −z in dx/dt zurück.',
-      'Dadurch faltet sich die Bahn über einen Bogen zurück ins Zentrum — Streckung + Rückfaltung erzeugen ein Möbius-artiges Chaosband.',
+      'Ohne den Term −z hat der ebene lineare Teil die Eigenwerte (a ± √(a² − 4))/2. Für 0 < a < 2 beschreibt er eine nach außen laufende Spirale.',
+      'Für positives z und b > 0 verstärkt x > c das Wachstum von z. Über −z nimmt die Geschwindigkeit in x-Richtung ab.',
+      'Die Bahn kann dadurch zurückbiegen. Wiederholte Streckung und Faltung können bei passenden Parametern chaotische Bewegung erzeugen.',
     ],
     symbols: [
       { sym: 'a', meaning: 'Anwachsrate der Spiralschwingung in der Grundebene' },
@@ -30,10 +30,10 @@ export const WAVES_CHAOS_TOPO_DERIVATIONS = {
   },
   aizawa: {
     keyEquation: 'ẋ = (z−b)x − dy,  ẏ = dx + (z−b)y,  ż = c + az − z³/3 − (x²+y²)(1+ez) + fzx³',
-    principle: 'Rotationssymmetrischer Torus-Attraktor mit zentralem Jet',
+    principle: 'Drehung und radialer Wechsel im Aizawa-System',
     steps: [
       'In Zylinderkoordinaten rotiert (x, y) mit Winkelgeschwindigkeit d, während (z − b) den Radius radial nach außen oder innen drückt.',
-      'Der kubische Term −z³/3 begrenzt z nach oben, während −(x² + y²)(1 + ez) äußere Bahnen zurück in den Innenkanal drückt.',
+      'Aus xẋ + yẏ = (z − b)(x² + y²) folgt für r > 0 die Gleichung ṙ = (z − b)r. Oberhalb von b wächst der Radius, unterhalb schrumpft er.',
       'Das Zusatzglied f·z·x³ bricht die reine Rotationssymmetrie und erzeugt ein komplex verflochtenes Apfel-Torus-Band.',
     ],
     symbols: [
@@ -47,7 +47,7 @@ export const WAVES_CHAOS_TOPO_DERIVATIONS = {
     steps: [
       'Aus den kartesischen Gelenkpositionen von Masse 1 und Masse 2 wird die kinetische Energie T und potenzielle Energie V = −(m₁+m₂)gl₁cosθ₁ − m₂gl₂cosθ₂ gebildet.',
       'Die Euler-Lagrange-Gleichungen d/dt(∂L/∂θ̇ᵢ) − ∂L/∂θᵢ = 0 führen auf ein stark nichtlinear gekoppeltes Gleichungssystem für θ̈₁ und θ̈₂.',
-      'Ab ausreichender Energie sind benachbarte Anfangswinkel nicht mehr integrabel: Kleine Δθ₀ wachsen exponentiell an.',
+      'Bei chaotischen Bahnen können kleine Unterschiede der Anfangswinkel zeitweise annähernd exponentiell wachsen. Energie allein garantiert kein Chaos.',
     ],
     symbols: [
       { sym: 'θ₁, θ₂', meaning: 'Auslenkwinkel beider Pendelarme gegen die Vertikale' },
@@ -56,11 +56,11 @@ export const WAVES_CHAOS_TOPO_DERIVATIONS = {
   },
   mandelbrot: {
     keyEquation: 'zₙ₊₁ = zₙ² + c   mit z₀ = 0,   c = x + i·y ∈ ℂ',
-    principle: 'Fluchtzeit-Potential und 3D-Höhenrelief der Mandelbrot-Menge',
+    principle: 'Fluchtradius und endliches Höhenrelief',
     steps: [
       'Für jeden komplexen Parameter c startet die Iteration bei z₀ = 0. Bleibt |zₙ| ≤ 2 für alle n, gehört c zur Mandelbrot-Menge M.',
       'Sobald |zₙ| > 2 überschritten wird, divergiert die Folge garantiert gegen unendlich.',
-      'Die geglättete Fluchtzeit μ = n + 1 − ln(ln|zₙ|)/ln 2 nähert das elektrostatische Green-Potential um M an und bildet hier die 3D-Gebirgshöhe.',
+      'Die Fluchtzeit zählt die Schritte bis zum Überschreiten der Schranke. Sie kann für die Darstellung geglättet werden. Bei einer endlichen Schrittzahl bleiben nicht entkommene Punkte zunächst unentschieden.',
     ],
     symbols: [
       { sym: 'c', meaning: 'Komplexe Koordinate der Parameterebene' },
@@ -68,11 +68,11 @@ export const WAVES_CHAOS_TOPO_DERIVATIONS = {
     ],
   },
   cosmicfractal: {
-    keyEquation: 'N(r) ∝ r^(D_f)   mit fraktaler Dimension D_f ∈ (1, 3)',
+    keyEquation: 'N(r) ∝ rᴰ   ·   N sᴰ = 1 im idealen Selbstähnlichkeitsmodell',
     principle: 'Hierarchische Skaleninvarianz über selbstähnliche Cluster-Kaskaden',
     steps: [
-      'Im Gegensatz zu glatten 3D-Körpern (Masse ∝ r³) wächst die Masse eines fraktalen Staub- oder Galaxiennetzes mit gebrochenem Exponenten D_f < 3.',
-      'Durch rekursive Platzierung von Unterclustern mit festem Kontraktionsfaktor s und Multiplizität N gilt D_f = ln(N) / ln(1/s).',
+      'Die Zahl N(r) erfasster Punkte kann über einen begrenzten Skalenbereich wie rᴰ wachsen. D ist dann die Steigung von ln N(r) gegen ln r.',
+      'Bei N getrennten, gleich skalierten Kopien mit Faktor 0 < s < 1 ergibt die Selbstähnlichkeitsbedingung N sᴰ = 1. Logarithmieren liefert D = ln N / ln(1/s). Bei Überlappung ist das keine gesicherte Hausdorffdimension der Szene.',
     ],
     symbols: [
       { sym: 'D_f', meaning: 'Hausdorff-/Fraktaldimension der Raumverteilung' },
@@ -83,8 +83,8 @@ export const WAVES_CHAOS_TOPO_DERIVATIONS = {
     keyEquation: 'y(r, θ, t) = A · cos(m·θ) · sin(k·r − ω·t) · e^(−α·r)',
     principle: 'Überlagerung radialer Wellenausbreitung und azimutaler Symmetriemoden',
     steps: [
-      'Lösungen der 2D-Wellengleichung ∇²u = (1/c²)·∂²u/∂t² separieren in Polarkoordinaten in Winkelmoden cos(mθ) und radiale Schwingungsmoden.',
-      'Der Dämpfungsterm e^(−αr) modelliert Energieverteilung über wachsende Kreisumfänge sowie Reibung im Medium.',
+      'Wir setzen einen Winkelanteil cos(mθ) und einen radial laufenden Sinus zusammen. Das ist ein anschaulicher Ansatz. Exakte radiale Eigenmoden der ebenen Wellengleichung benötigen im Allgemeinen Besselfunktionen.',
+      'Der Faktor exp(−αr) schwächt die Amplitude zusätzlich ab. Er ist eine gewählte Dämpfung für das Modell.',
       'Nullstellen von cos(mθ) bilden m stehende Knotendurchmesser, während sin(kr − ωt) auslaufende Ringe zeigt.',
     ],
     symbols: [
@@ -95,11 +95,11 @@ export const WAVES_CHAOS_TOPO_DERIVATIONS = {
   },
   fourier: {
     keyEquation: 'f(t) = Σₖ₌₁ᴺ cₖ · sin(k·ω·t + φₖ)',
-    principle: 'Spektrale Zerlegung beliebiger Signale durch orthogonale Drehzeiger',
+    principle: 'Endliche Summe harmonischer Drehzeiger',
     steps: [
-      'Da die Basisfunktionen sin(kt) und cos(kt) auf [0, 2π] orthogonal sind, lassen sich periodische Kurven eindeutig in Oberschwingungen zerlegen.',
-      'Geometrisch entspricht jedes Glied cₖ·e^(i·k·ω·t) einem Kreis vom Radius cₖ, der mit k-facher Winkelgeschwindigkeit auf dem vorherigen rotiert.',
-      'Der Endpunkt der Epizykel-Kette zeichnet exakt die summierte Wellenform in Echtzeit nach.',
+      'Die Sinus- und Kosinusfunktionen mit verschiedenen positiven ganzzahligen Frequenzen sind auf [0,2π] orthogonal. Damit lassen sich die Koeffizienten durch Projektion bestimmen. Für Signale mit Mittelwert ungleich null kommt ein konstanter Term hinzu.',
+      'Jeder Zeiger cₖ exp(i(kωt + φₖ)) hat für cₖ ≥ 0 den Radius cₖ und den Startwinkel φₖ.',
+      'Die senkrechte Projektion des Endpunkts ist genau die Summe der gewählten Sinusanteile. Sie nähert ein allgemeineres periodisches Signal nur an.',
     ],
     symbols: [
       { sym: 'cₖ', meaning: 'Amplitude der k-ten Harmonischen' },
@@ -108,10 +108,10 @@ export const WAVES_CHAOS_TOPO_DERIVATIONS = {
   },
   chladni: {
     keyEquation: 'cos(nπx/L)·cos(mπy/L) ± cos(mπx/L)·cos(nπy/L) = 0',
-    principle: 'Entartete Eigenmoden einer frei schwingenden quadratischen Platte',
+    principle: 'Knotenlinien durch Überlagerung zweier Moden',
     steps: [
-      'Die Kirchhoffsche Plattengleichung ∇⁴w + (ρh/D)·∂²w/∂t² = 0 besitzt auf einem Quadrat die stehenden Basismode-Paare cos(nπx/L)cos(mπy/L).',
-      'Weil (n, m) und (m, n) dieselbe Eigenfrequenz ωₙₘ besitzen, überlagern sie sich phasengleich (+) oder gegenphasig (−).',
+      'Als idealisierte Musterbasis nehmen wir zwei Kosinusprodukte, die durch Vertauschen von n und m entstehen. Die tatsächlichen Eigenformen einer Platte hängen von ihren Randbedingungen ab.',
+      'Im symmetrischen Modell haben beide Produkte dieselbe Summe n² + m². Bei der hier verwendeten Differenz sind genau die Orte mit gleichen Produktwerten Knoten.',
       'Sand wandert durch Vibration aus Bäuchen auf die ruhenden Knotenlinien w(x, y) = 0.',
     ],
     symbols: [
@@ -124,7 +124,7 @@ export const WAVES_CHAOS_TOPO_DERIVATIONS = {
     principle: 'Phasenraum-Kurve dreier orthogonaler harmonischer Oszillatoren',
     steps: [
       'Drei unabhängige Feder- bzw. Schwingkreise entlang x, y, z erzeugen jeweils reine Sinusschwingungen mit Frequenzen a, b, c.',
-      'Genau dann, wenn alle Frequenzverhältnisse rational sind (a:b:c ∈ ℚ), schließt sich die 3D-Bahn nach endlicher Zeit periodisch.',
+      'Bei positiven Frequenzen schließt sich die parametrisierte Bahn periodisch, wenn alle Frequenzquotienten rational sind. Dann gibt es ein T, für das aT, bT und cT jeweils ganze Vielfache von 2π sind.',
       'Die relative Phase δ steuert, ob sich Zweige kreuzen oder zu offenen Bändern auffächern.',
     ],
     symbols: [
@@ -134,11 +134,11 @@ export const WAVES_CHAOS_TOPO_DERIVATIONS = {
   },
   spirograph: {
     keyEquation: 'z(t) = (R − r)·e^(it) + d·e^(−i·((R−r)/r)·t)',
-    principle: 'Rollkurve (Hypo- / Epitrochoide) ohne Schlupf auf zwei Kreisen',
+    principle: 'Hypotrochoide beim Rollen im Inneren eines Kreises',
     steps: [
-      'Ein Rollkreis mit Radius r dreht sich schlupffrei im Inneren (oder Äußeren) eines Leitkreises vom Radius R.',
-      'Die Bogenlängenbedingung R·φ = r·(φ + ψ) erzwingt die Gegenrotation ψ = −((R−r)/r)·φ des Zeigers.',
-      'Die Zahl der Blütenblätter ergibt sich exakt aus dem gekürzten Zähler von R / ggT(R, r).',
+      'Der Mittelpunkt des kleinen Kreises läuft im Abstand R − r um die Mitte des großen Kreises. Es gilt R > r > 0.',
+      'Der Kontaktpunkt ruht momentan. Die Geschwindigkeit (R − r)φ′ des Mittelpunkts und rψ′ durch die Eigendrehung heben sich dort auf. Daher ist ψ′ = −(R − r)φ′/r.',
+      'Ist R/r = p/q vollständig gekürzt, passen nach q Umläufen des Mittelpunkts beide Winkel wieder zusammen. Bei d = 0 bleibt schon nach einem Umlauf ein geschlossener Kreis.',
     ],
     symbols: [
       { sym: 'R, r', meaning: 'Radius des festen Leitkreises bzw. des Rollkreises' },
@@ -147,10 +147,11 @@ export const WAVES_CHAOS_TOPO_DERIVATIONS = {
   },
   torusknot: {
     keyEquation: 'x = (R + r cos qφ) cos pφ,   y = r sin qφ,   z = (R + r cos qφ) sin pφ',
-    principle: 'Geschlossene Einbettung einer (p, q)-Schraubenlinie auf T²',
+    principle: 'Windungszahlen und Mehrfachdurchläufe auf dem Torus',
     steps: [
       'Ein Torus wird durch großen Radius R und kleinen Schlauchradius r parametrisiert.',
-      'Durchläuft der Winkel pφ den großen Umfang und qφ gleichzeitig den kleinen Querschnitt, schließt sich die Kurve genau dann ohne Selbstschnitt zu einem Knoten, wenn ggT(p, q) = 1 und |p|, |q| ≥ 2.',
+      'Bei positiven ganzzahligen p und q schließt sich die Bahn bei 2π. Sind sie teilerfremd, wird sie einmal durchlaufen. Ist eine Windungszahl 1, ist der Knoten topologisch trivial.',
+      'Ein gemeinsamer Teiler g größer als 1 führt in dieser einzelnen Parametrisierung zu g Durchläufen derselben Kurve. Für einen mehrteiligen Link braucht man weitere Startphasen.',
     ],
     symbols: [
       { sym: 'p, q', meaning: 'Windungszahlen um Längs- bzw. Querschnittsachse des Torus' },
@@ -158,11 +159,12 @@ export const WAVES_CHAOS_TOPO_DERIVATIONS = {
     ],
   },
   mobius: {
-    keyEquation: 'r(u,v) = (R + v cos(ku/2))·(cos u, sin u) + v sin(ku/2)·ê_y',
-    principle: 'Nicht-orientierbares Faserbündel über S¹ durch Halbdrehung',
+    keyEquation: 'r(u,v) = ((R + v cos(ku/2)) cos u, v sin(ku/2), (R + v cos(ku/2)) sin u)',
+    principle: 'Einseitiges oder zweiseitiges Band je nach Anzahl der Halbdrehungen',
     steps: [
       'Man identifiziert die beiden Enden eines Rechtecks [0, 2π] × [−w, w] mit einer Drehung um k·π.',
       'Bei ungeradem k kehrt ein Normalenvektor n nach einem vollen Umlauf u → u + 2π als −n zurück: Die Fläche hat nur eine Seite und genau eine Randkurve.',
+      'Bei geradem k trifft jede Längskante beim Schließen wieder auf sich selbst. Es bleiben zwei Ränder und zwei Seiten.',
     ],
     symbols: [
       { sym: 'k', meaning: 'Anzahl der 180°-Verdrehungen entlang des Bandes' },
@@ -174,7 +176,7 @@ export const WAVES_CHAOS_TOPO_DERIVATIONS = {
     principle: 'Geschlossene, randlose und nicht-orientierbare 2D-Mannigfaltigkeit',
     steps: [
       'Eine Kleinsche Flasche entsteht durch Verkleben zweier Möbiusbänder entlang ihres einzigen Randes — oder durch gegenläufige Identifikation der Rechteckkanten.',
-      'In ℝ³ ist keine Einbettung ohne Selbstschnitt möglich. Jede 3D-Realisierung (wie die hier gezeigte Achter-Immersion) muss sich selbst durchdringen, erst in ℝ⁴ verschwindet der Selbstschnitt.',
+      'In drei Dimensionen muss eine geschlossene Kleinsche Flasche sich selbst durchdringen. In vier Dimensionen ist eine Einbettung ohne Selbstschnitt möglich. Die angegebene Gleichung zeigt nur die x-Komponente.',
     ],
     symbols: [
       { sym: 'u, v', meaning: 'Toroidale und poloidale Parameter ∈ [0, 2π)' },
@@ -185,7 +187,7 @@ export const WAVES_CHAOS_TOPO_DERIVATIONS = {
     keyEquation: 'p₃ = d₄ / (d₄ − w) · (x, y, z)   nach Rotation in (x, w) und (y, z)',
     principle: 'Zentralprojektion des 4D-Hyperwürfels [−1, 1]⁴ nach ℝ³',
     steps: [
-      'Der 4D-Einheitswürfel besitzt 2⁴ = 16 Ecken, 32 Kanten, 24 Quadrate und 8 kubische Grenzzellen.',
+      'Bei [−1,1]⁴ hat jede Koordinate zwei mögliche Eckwerte. Das ergibt 16 Ecken. Jede hat vier Nachbarn, also 16 · 4 / 2 = 32 Kanten. Für eine Quadratfläche wählt man zwei variable und zwei feste Koordinaten, also 6 · 4 = 24 Flächen.',
       'Eine Drehung in der (x, w)-Ebene mischt die sichtbaren Raumkoordinaten mit der vierten Dimension w.',
       'Die perspektivische Division durch (d₄ − w) skaliert w-nahe Würfelzellen größer als w-ferne – so entsteht der berühmte verschachtelte Doppelwürfel-Schatten.',
     ],
@@ -199,8 +201,8 @@ export const WAVES_CHAOS_TOPO_DERIVATIONS = {
     principle: 'Doppelt gekrümmte Regelfläche aus zwei Geradenscharen',
     steps: [
       'Verbindet man Punkte gleicher Teilung auf zwei parallelen Kreisen mit Verdrehung α, entsteht eine Schar gerader Linien p(t) = p₀ + t·v.',
-      'Einsetzen in x² + z² − k²y² ergibt nach Elimination von t identisch den Wert 1: Jede Gerade liegt komplett auf der krummen Fläche.',
-      'Umkehren des Drehwinkels (+α / −α) liefert die zweite, kreuzende Regelschar — statisch ideal für leichte Kühlturm- und Gitterschalen.',
+      'Seien R der Ringradius und H der Höhenabstand. Drehe die Achsen so, dass die Enden bei (R cos(α/2), ±H/2, ±R sin(α/2)) liegen. Auf dem Stab bleibt x = R cos(α/2) und z = 2R sin(α/2)y/H.',
+      'Damit ist x² + z² = a² + (2R sin(α/2)y/H)² mit a = R cos(α/2). Division durch a² liefert für 0 < α < π die Gleichung mit c = H/(2 tan(α/2)). Bei α = 0 entsteht ein Zylinder. Der Gegenwinkel liefert die zweite Geradenschar.',
     ],
     symbols: [
       { sym: 'a', meaning: 'Taillenradius in der Ebene y = 0' },
@@ -211,7 +213,7 @@ export const WAVES_CHAOS_TOPO_DERIVATIONS = {
     keyEquation: 'r(φ) = ( |cos(mφ/4)/a|^n₂ + |sin(mφ/4)/b|^n₃ )^(−1/n₁)',
     principle: 'Gielis-Verallgemeinerung der Superellipse in 3D-Kugelkoordinaten',
     steps: [
-      'Ausgehend vom Einheitskreis x² + y² = 1 ersetzt die Superellipse das Quadrat durch beliebige Exponenten p und erweitert dies auf m-zählige Winkelperiodik.',
+      'Für m = 4 und gleiche positive Exponenten p erhält man durch Einsetzen von x = r cos φ und y = r sin φ die Superellipse. Andere Parameter verändern die Kontur. Eine Drehung um 2π/m vertauscht die Beträge von Sinus und Kosinus und bewahrt die Form bei gleichen Achsen und gleichen inneren Exponenten.',
       'Das sphärische Produkt zweier Superformeln r₁(θ) und r₂(φ) erzeugt in 3D stufenlos Sterne, Kristalle, Seesterne und Radiolarien.',
     ],
     symbols: [

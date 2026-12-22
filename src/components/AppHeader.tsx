@@ -14,9 +14,10 @@ import {
 } from 'lucide-react';
 import { adjacentPattern } from '../patterns/categories';
 import { PaletteConfig, PatternDef, PatternId } from '../patterns/types';
-import { SHARE_MENU_TRIGGER_ID } from './MenuPanel';
+import { MenuPanel, SHARE_MENU_TRIGGER_ID } from './MenuPanel';
 
 export type HeaderMenuId =
+  | 'learning'
   | 'share'
   | 'info'
   | 'view'
@@ -27,6 +28,7 @@ export type HeaderMenuId =
   | 'tangent';
 
 interface AppHeaderProps {
+  desktop: boolean;
   patternId: PatternId;
   activePattern: PatternDef;
   activePalette: PaletteConfig;
@@ -38,11 +40,13 @@ interface AppHeaderProps {
   onOpenSection: (tab: LibrarySection) => void;
   onOpenMap: () => void;
   onOpenLearn: () => void;
+  onCloseMenu: () => void;
   onToggleMenu: (id: HeaderMenuId) => void;
   onOpenSearch?: () => void;
 }
 
 export const AppHeader: React.FC<AppHeaderProps> = ({
+  desktop,
   patternId,
   activePattern,
   activePalette,
@@ -55,6 +59,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   onOpenMap,
   onOpenLearn,
   onToggleMenu,
+  onCloseMenu,
   onOpenSearch,
 }) => {
 
@@ -72,10 +77,10 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           <span>PhiRaum</span>
         </div>
         <nav className="museum-links" aria-label="Entdecken">
-          <button type="button" id="phi-learn" aria-label="Lernkonzept öffnen" aria-haspopup="dialog"
+          {desktop && <button type="button" id="phi-learn" aria-label="Lernkonzept öffnen" aria-haspopup="dialog"
             onClick={onOpenLearn} title="Lernkonzept: Pfade, Wissens-Check, Begriffe & Notizen (E)">
-            <BookMarked size={17} aria-hidden="true" /><span>Einstieg</span>
-          </button>
+            <BookMarked size={17} aria-hidden="true" /><span>Lernpfade</span>
+          </button>}
           {/* Fragen und Reisen liegen als Ansichten in der Modell-Bibliothek */}
           {LIBRARY_SECTIONS.filter(({ id }) => id === 'models').map(({ id, label, icon: Icon }) => (
             <button type="button" key={id}
@@ -88,8 +93,12 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               {id === 'models' && <ChevronDown size={14} aria-hidden="true" />}
             </button>
           ))}
-          <button type="button" id="phi-map" aria-label="Wissenskarte" aria-haspopup="dialog"
-            onClick={onOpenMap} title="Wissenskarte"><Orbit size={19} aria-hidden="true"/><span>Wissenskarte</span></button>
+          {desktop ? <button type="button" id="phi-map" aria-label="Wissenskarte" aria-haspopup="dialog"
+            onClick={onOpenMap} title="Wissenskarte"><Orbit size={19} aria-hidden="true"/><span>Wissenskarte</span></button> :
+            <button type="button" id="phi-learning-trigger" aria-expanded={openMenu === 'learning'}
+              aria-controls="phi-learning-menu" onClick={() => onToggleMenu('learning')}>
+              <BookOpen size={17} aria-hidden="true"/>Lernen
+            </button>}
         </nav>
         <div className="museum-tools">
           <button type="button" onClick={onOpenSearch} aria-label="Schnellsuche öffnen" title="Schnellsuche (Strg+K)">
@@ -100,12 +109,27 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             aria-expanded={openMenu === 'share'} aria-controls="phi-share-menu" aria-label="Teilen" title="Link kopieren oder Bild speichern">
             <Share2 size={17} aria-hidden="true" /><span>Teilen</span>
           </button>
-          <button type="button" id="phi-info-button" aria-label="Über dieses Muster"
+          {desktop && <button type="button" id="phi-info-button" aria-label="Über dieses Muster"
             aria-expanded={openMenu === 'info'} title="Erklärung und Herleitung" onClick={() => onToggleMenu('info')}>
             <BookOpen size={17} aria-hidden="true" /><span>Erklärung</span>
-          </button>
+          </button>}
         </div>
       </header>
+
+      {openMenu === 'learning' && (
+        <MenuPanel id="phi-learning-menu" title="Lernen" triggerId="phi-learning-trigger"
+          onClose={onCloseMenu}>
+          <button type="button" onClick={() => onToggleMenu('info')}>
+            <BookOpen aria-hidden="true" size={19}/><span>Modell verstehen<small>{activePattern.shortLabel} · Erklärung und Herleitung</small></span>
+          </button>
+          <button type="button" onClick={onOpenLearn}>
+            <BookMarked aria-hidden="true" size={19}/><span>Lernpfade<small>Wissens-Check, Begriffe und Notizen</small></span>
+          </button>
+          <button type="button" onClick={() => { onCloseMenu(); onOpenMap(); }}>
+            <Orbit aria-hidden="true" size={19}/><span>Wissenskarte<small>Verbindungen zwischen Modellen erkunden</small></span>
+          </button>
+        </MenuPanel>
+      )}
 
       {!hideIntro && (
         <section className="exhibit-heading" aria-label="Aktuelles Modell">

@@ -1,3 +1,4 @@
+import { trackLandmarks } from './lessonAnchors';
 import * as THREE from 'three';
 import { PaletteConfig } from '../patterns/types';
 import {
@@ -473,6 +474,7 @@ export function buildMobius(
 
   return {
     group,
+    getLessonAnchors: trackLandmarks(group, null, markerGroup),
     updateGeometry(values, palette) {
       rebuild(values, palette, phase);
     },

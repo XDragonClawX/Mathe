@@ -1,3 +1,4 @@
+import { trackLandmarks } from './lessonAnchors';
 import * as THREE from 'three';
 import { PaletteConfig } from '../patterns/types';
 import type { ActivePatternObject } from './patternBuilders';
@@ -288,6 +289,7 @@ export function buildThreeBody(
 
   return {
     group,
+    getLessonAnchors: trackLandmarks(group, coronas[0], coronas[1], coronas[2]),
     updateGeometry(v, p) {
       const sig = `${(v.massRatio ?? 1).toFixed(2)}|${(v.perturb ?? 0.04).toFixed(2)}`;
       if (sig !== lastSig) reset(v, p);
@@ -535,6 +537,7 @@ export function buildLagrange(
 
   return {
     group,
+    getLessonAnchors: trackLandmarks(group, [lPoints,3], null, [lPoints,4], m1Mesh, m2Mesh),
     updateGeometry(v, p) {
       rebuild(v, p);
     },
@@ -723,6 +726,7 @@ export function buildResonance(
 
   return {
     group,
+    getLessonAnchors: trackLandmarks(group, [planetsMesh,0], [planetsMesh,1]),
     updateGeometry(v, p) {
       rebuild(v, p);
       updatePlanets(v, p, phase);
@@ -872,6 +876,7 @@ export function buildPrecession(
 
   return {
     group,
+    getLessonAnchors: trackLandmarks(group, periMarker),
     updateGeometry(v, p) {
       rebuild(v, p);
       syncDynamic(v, phase);
@@ -1015,6 +1020,7 @@ export function buildHohmann(
 
   return {
     group,
+    getLessonAnchors: trackLandmarks(group, burn2, null, burn1),
     updateGeometry(v, p) {
       rebuild(v, p);
     },
@@ -1172,6 +1178,7 @@ export function buildRoche(
 
   return {
     group,
+    getLessonAnchors: trackLandmarks(group, moon),
     updateGeometry(v, p) {
       update(v, p, phase);
     },
@@ -1882,6 +1889,7 @@ export function buildBhMerger(
 
   return {
     group,
+    getLessonAnchors: trackLandmarks(group, bh1, null, bh2),
     updateGeometry(v, p) {
       rebuildSpirals(v, p);
       updateMotion(v, p, phase);
@@ -2243,6 +2251,7 @@ export function buildSaturnRings(
 
   return {
     group,
+    getLessonAnchors: trackLandmarks(group, null, [ringMesh,0]),
     updateGeometry(v, p) {
       update(v, p, phase);
     },
@@ -2414,6 +2423,7 @@ export function buildRetrograde(
 
   return {
     group,
+    getLessonAnchors: trackLandmarks(group, skyBeacon, mars, earth),
     updateGeometry(v, p) {
       rebuild(v, p);
       updateMotion(v, phase);
@@ -2591,6 +2601,7 @@ export function buildEclipse(
 
   return {
     group,
+    getLessonAnchors: trackLandmarks(group, moonShadow, node1, node2, moon),
     updateGeometry(v, p) {
       update(v, p, phase);
     },

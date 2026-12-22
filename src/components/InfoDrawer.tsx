@@ -18,7 +18,9 @@ import { levels as tabs, loadPreference, preferenceKey, recommendedLevel, type P
 
 const CurveStudy = lazy(() => import('./CurveStudy'));
 
-interface InfoDrawerProps {
+import type { LessonScene } from './LessonMarkers';
+
+interface InfoDrawerProps extends LessonScene {
   curve?: {
     initial: boolean;
     tangent: boolean;
@@ -51,7 +53,7 @@ interface InfoDrawerProps {
 }
 
 export function InfoDrawer({
-  curve, pattern, formula, values, onExperiment, onCompare, onChangeValue, labOpen, onStartTour, onOpenMap, onOpenLearn, onWalk, experimentSolved, quizSolved, onMarkQuizSolved, note, onSaveNote, onClose, onSelectPattern,
+  scene, viewport, curve, pattern, formula, values, onExperiment, onCompare, onChangeValue, labOpen, onStartTour, onOpenMap, onOpenLearn, onWalk, experimentSolved, quizSolved, onMarkQuizSolved, note, onSaveNote, onClose, onSelectPattern,
 }: InfoDrawerProps) {
   const [preference, setPreference] = useState(loadPreference);
   const [storageFailed, setStorageFailed] = useState(false);
@@ -135,7 +137,10 @@ export function InfoDrawer({
           </select>
         </label>
         {storageFailed && <p role="status">Die Auswahl gilt nur für diese Ansicht.</p>}
-        <Knowledge id={pattern.id} values={values} formula={formula} tab={tab} onTab={select}
+        <Knowledge scene={scene} viewport={viewport}
+          onTangent={curve?.onTangent} onIntegral={curve?.onIntegral}
+          analysisLinks={curve ? {tangent:curve.tangent, integral:curve.integral} : undefined}
+          id={pattern.id} values={values} formula={formula} tab={tab} onTab={select}
           onWalk={onWalk} starting={starting.current} onCompare={onCompare} onChangeValue={onChangeValue}
           step={step} onStep={setStep} onExperiment={onExperiment} labOpen={labOpen}/>
 

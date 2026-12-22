@@ -91,6 +91,7 @@ interface ViewBarProps {
   is2D: boolean;
   has2DAnalysis: boolean;
   showTangent: boolean;
+  expandedTools: boolean;
   tangentMenuOpen: boolean;
   showIntegral: boolean;
   onToggleTangentMenu: () => void;
@@ -148,7 +149,7 @@ export const ViewBar: React.FC<ViewBarProps> = (props) => {
 
   return (
     <nav className="scene-dock" aria-label="Modell steuern">
-      <div ref={surfaceRef} className="scene-tools">
+      <div ref={surfaceRef} className="scene-tools" data-expanded={props.expandedTools}>
         <ToolButton label={playing ? 'Pause' : 'Start'} icon={playing ? Pause : Play}
           hint={playing ? 'Animation pausieren' : 'Animation starten'} shortcut="Leertaste"
           palette={palette} onClick={props.onTogglePlaying} className="play-control" />
@@ -165,6 +166,7 @@ export const ViewBar: React.FC<ViewBarProps> = (props) => {
               <>
                 <ToolButton
                   id={TANGENT_MENU_TRIGGER_ID}
+                  className="wide-tool"
                   label="Tangente"
                   icon={TrendingUp}
                   hint="Tangente, Wandern & Geschwindigkeit öffnen"
@@ -175,6 +177,7 @@ export const ViewBar: React.FC<ViewBarProps> = (props) => {
                   onClick={props.onToggleTangentMenu}
                 />
                 <ToolButton
+                  className="wide-tool"
                   label="Integral"
                   icon={Sigma}
                   hint="Fläche unter der Kurve ∫ f(x) dx hervorheben"
@@ -191,7 +194,7 @@ export const ViewBar: React.FC<ViewBarProps> = (props) => {
         ) : (
           <>
             <ToolButton label="Drehen" icon={Orbit} shortcut="O" palette={palette} pressed={props.autoOrbit} onClick={props.onToggleAutoOrbit} className="wide-tool" />
-            <ToolButton label="Kamera" id={CAMERA_MENU_TRIGGER_ID} icon={Compass} palette={palette} expanded={props.cameraMenuOpen} onClick={props.onToggleCameraMenu} className="wide-tool" />
+            <ToolButton label="Kamera" id={CAMERA_MENU_TRIGGER_ID} icon={Compass} palette={palette} expanded={props.cameraMenuOpen} onClick={props.onToggleCameraMenu} className="extra-tool" />
           </>
         )}
         <ToolButton label="Farbe" icon={Palette} id={LOOK_MENU_TRIGGER_ID} palette={palette} expanded={props.lookMenuOpen} onClick={props.onToggleLookMenu} className="wide-tool" />
@@ -206,7 +209,7 @@ export const ViewBar: React.FC<ViewBarProps> = (props) => {
         <ToolButton label="Vorführen" icon={MonitorPlay} id={SHOW_MENU_TRIGGER_ID} palette={palette} expanded={props.showMenuOpen} onClick={props.onToggleShowMenu} className="extra-tool" />
         {document.fullscreenEnabled && (
           <ToolButton label="Vollbild" icon={fullscreen ? Minimize : Maximize} shortcut="F" palette={palette} pressed={fullscreen}
-            onClick={props.onToggleFullscreen} className="wide-tool" />
+            onClick={props.onToggleFullscreen} className="extra-tool" />
         )}
       </div>
     </nav>

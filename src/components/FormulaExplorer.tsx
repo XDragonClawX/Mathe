@@ -11,6 +11,8 @@ type Props = LessonScene & {
   values: Record<string,number>;
   children?: ReactNode;
   onExplore?: () => void;
+  controls?: (term: Term) => ReactNode;
+  glossary?: (symbolButton: (symbol: string) => ReactNode) => ReactNode;
 };
 
 function Projection({scene,viewport,term}: LessonScene & {term:Term}) {
@@ -74,7 +76,7 @@ function Projection({scene,viewport,term}: LessonScene & {term:Term}) {
   </svg>,viewport);
 }
 
-export default function FormulaExplorer({id,values,viewport,scene,children,onExplore,analysisLinks}:Props) {
+export default function FormulaExplorer({id,values,viewport,scene,children,onExplore,analysisLinks,controls,glossary}:Props) {
   const equation=useMemo(()=>formulaLinks(id,values,analysisLinks),[id,values,analysisLinks]);
   const box=useRef<HTMLDivElement>(null);
   const [picked,setPicked]=useState<string>();
@@ -83,8 +85,20 @@ export default function FormulaExplorer({id,values,viewport,scene,children,onExp
     if (picked && !chosen) setPicked(undefined);
     if (chosen) box.current?.scrollIntoView({block:'nearest',inline:'nearest'});
   },[picked,chosen?.name]);
-  if(!equation.length || !scene || !viewport) return <>{children}</>;
+  if(!equation.length || !scene || !viewport) return <>{children}{glossary?.(symbol=>symbol)}</>;
   return <>
+    {glossary?.(symbol=>{
+      const match = equation.find((t): t is Term => typeof t !== 'string' && t.symbol === symbol);
+      if (!match) return symbol;
+      return <button type="button" aria-label={symbol+' am Modell zeigen'} aria-pressed={match===chosen}
+        onClick={()=>{
+          setPicked(match.name);
+          const index = equation.filter(t=>typeof t !== 'string').indexOf(match);
+          const target = box.current?.querySelectorAll<HTMLButtonElement>('.equation-terms button')[index];
+          target?.focus({preventScroll:true});
+          target?.scrollIntoView({block:'nearest'});
+        }}>{symbol}</button>;
+    })}
     {chosen ? <Projection scene={scene} viewport={viewport} term={chosen}/> : children}
     <div ref={box} className="equation-link">
       <div className="equation-title">Am Modell zeigen</div>
@@ -96,10 +110,11 @@ export default function FormulaExplorer({id,values,viewport,scene,children,onExp
               onExplore?.();
             }}>{t.symbol}</button>)}
       </div>
-      <div role="status">{chosen && <div className="equation-info">
-        <strong>{chosen.name}</strong> {chosen.explanation}
+      {chosen && <div className="equation-info">
+        <div role="status"><strong>{chosen.name}</strong> {chosen.explanation}</div>
+        {controls?.(chosen)}
         <button type="button" onClick={()=>setPicked(undefined)}>Auswahl aufheben</button>
-      </div>}</div>
+      </div>}
     </div>
   </>;
 }

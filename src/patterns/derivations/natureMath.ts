@@ -48,16 +48,17 @@ export const NATURE_MATH_DERIVATIONS = {
     ],
   },
   lsystem: {
-    keyEquation: 'F → F[+F]F[−F]F   (rekursive Lindenmayer-Grammatik)',
-    principle: 'Parallele String-Ersetzung mit Schildkröten-Geometrie in 3D',
+    keyEquation: 'Lₙ = L₀ qⁿ,   Lₙ₊₁ = q Lₙ',
+    principle: 'Rekursive Längenskalierung und Verzweigung',
     steps: [
-      'Ein Axiom-String kodiert Stammabschnitte (F) sowie Stapelspeicher-Marken ([ sichern, ] zurückspringen).',
-      'In jeder Generation werden alle Symbole gleichzeitig nach deterministischen oder leicht stochastischen Produktionsregeln ersetzt.',
-      'Eine 3D-Turtle interpretiert Drehoperatoren (+, −, &, ^, /, \\) über Rotationsmatrizen und multipliziert die Astlänge je Stufe mit einem festen Faktor. Die Flächenregel r_parent² ≈ Σ r_child² betrifft die Radien der Äste.',
+      'Starte mit der Länge L₀. Jede Verzweigung speichert die aktuelle Position und Richtung, damit mehrere Äste am selben Punkt beginnen.',
+      'Ein Kindast erhält den Anteil q der Länge des Elternasts. Nach zwei Schritten sind es q · q · L₀. Wiederhole die Multiplikation n-mal.',
+      'Für 0 < q < 1 werden spätere Äste kürzer. Der Drehwinkel verändert die Richtung, ohne diese Längenregel zu ändern.',
     ],
     symbols: [
-      { sym: 'F', meaning: 'Wachstumsschritt in aktueller Ausrichtung' },
-      { sym: '[ , ]', meaning: 'Verzweigungspunkt auf dem Stack sichern / wiederherstellen' },
+      { sym: 'L₀', meaning: 'Ausgangslänge' },
+      { sym: 'n', meaning: 'Tiefe der Verzweigung' },
+      { sym: 'q', meaning: 'Längenfaktor je Stufe' },
     ],
   },
   barnsley: {
@@ -65,8 +66,8 @@ export const NATURE_MATH_DERIVATIONS = {
     principle: 'Iteriertes Funktionensystem (IFS) als Kontraktions-Attraktor',
     steps: [
       'Vier affine Kontraktionen f₁…f₄ bilden den ganzen Farn verkleinert auf Stiel, Hauptwedel sowie linkes und rechtes Fiederblättchen ab.',
-      'Da alle Eigenwerte Betrag < 1 haben, existiert nach dem Banachschen Fixpunktsatz genau eine eindeutige kompakte Grenzmenge (der Fraktal-Attraktor).',
-      'Das Chaos-Spiel wählt pro Punkt zufällig fᵢ mit Gewicht pᵢ proportional zur Determinanten-Flächenschrumpfung |det Aᵢ|.',
+      'Sind alle vier Abbildungen in derselben Norm Kontraktionen, verkleinert auch die Vereinigung ihrer Bilder Abstände zwischen kompakten Mengen in der Hausdorff-Metrik. Der Fixpunktsatz liefert einen eindeutigen kompakten Attraktor.',
+      'Beim Chaosspiel wählt man die Abbildungen mit festen positiven Gewichten, deren Summe eins ist. Häufigere Abbildungen erzeugen mehr Punkte in ihrem Bereich. Die Gewichte müssen nicht proportional zu den Flächen sein.',
     ],
     symbols: [
       { sym: 'Aᵢ', meaning: '2×2- bzw. 3×3-Skalierungs- und Rotationsmatrix' },
@@ -137,8 +138,8 @@ export const NATURE_MATH_DERIVATIONS = {
     keyEquation: 'n ∈ ℕ → (x(n), y(n)) auf Quadratspirale,   markiert falls prim(n)',
     principle: 'Diagonale Häufung durch primzahlreiche quadratische Polynome',
     steps: [
-      'Schreibt man die natürlichen Zahlen auf einer spiralförmigen Gitterbahn nach außen, liegen auf jeder Diagonalen Werte quadratischer Polynome P(k) = 4k² + b·k + c.',
-      'Einige dieser Polynome – etwa Eulers berühmtes k² + k + 41 – meiden kleine Teiler wie 2, 3 oder 5 über weite Strecken.',
+      'Auf einem diagonalen Strahl durch die Mitte wächst die Seitenlänge je Runde um zwei. Die quadratischen Eckzahlen (2k + 1)² und die weiteren Ecken im Abstand 2k liefern Folgen der Form 4k² + bk + c.',
+      'Beispielsweise ergibt die Ecke (2k + 1)² − 2k für k = 1, 2, 3 die Zahlen 7, 21, 43. Manche Strahlen enthalten viele Primzahlen, aber schon 21 ist zusammengesetzt.',
       'Dadurch erscheinen auf der Spirale markante diagonale Linien hoher Primzahldichte statt gleichförmigen Rauschens.',
     ],
     symbols: [
@@ -152,8 +153,8 @@ export const NATURE_MATH_DERIVATIONS = {
     steps: [
       'Jede zusammengesetzte Zahl n ≤ N lässt sich als Produkt n = a · b mit 2 ≤ a ≤ b schreiben.',
       'Wären beide Faktoren größer als √N, müsste ihr Produkt a · b > N sein – ein Widerspruch. Daher ist mindestens ein Teiler ≤ √N.',
-      'Sobald man alle Vielfachen der Primzahlen p ≤ √N entfernt hat, können alle übrigen Zahlen keinen echten Teiler mehr besitzen und sind garantiert prim.',
-      'Das Streichen beginnt sogar erst bei p², weil kleinere Vielfache wie 2p oder 3p schon durch frühere Siebschritte getroffen wurden.',
+      'Streiche die 1 vorab. Jede zusammengesetzte Zahl hat einen Primteiler bis √N. Nach dem Sieben bleiben ab 2 genau die Primzahlen übrig.',
+      'Beginne bei p². Jedes kleinere Vielfache kp mit 2 ≤ k < p hat schon einen Primteiler kleiner als p. Die Primzahl p selbst bleibt stehen.',
     ],
     symbols: [
       { sym: 'N', meaning: 'Obergrenze der untersuchten natürlichen Zahlen' },
@@ -198,7 +199,7 @@ export const NATURE_MATH_DERIVATIONS = {
       'Die Gerade G gewinnt in jedem Zeitschritt 3,8k dazu. Bei der Exponentialkurve E multipliziert jeder Schritt den bisherigen Wert mit eᵏ.',
       'Für a > 0 und k > 0 wächst E schließlich schneller als jede Gerade. Um einen Schnittpunkt zu finden, löse a e^(kt) = a + 3,8kt numerisch. Der Startpunkt t = 0 gehört immer dazu.',
       'Die logistische Kurve der Szene ist L / (1 + (L/a − 1)e^(−1,6kt)). Bei t = 0 ergibt das a. Für große t nähert sie sich L.',
-      'Bei halber Höhe ist der Nenner gleich zwei. Daraus folgt t = ln(L/a − 1)/(1,6k). Die Exponentialkurve ist dagegen nur in der Zeichnung nach oben begrenzt.',
+      'Bei halber Höhe ist der Nenner zwei. Für k > 0 und 0 < a < L folgt t = ln(L/a − 1)/(1,6k). Bei a > L/2 liegt dieser Zeitpunkt bereits vor dem Start.',
     ],
     symbols: [
       { sym: 't', meaning: 'Zeit in Modelleinheiten' },

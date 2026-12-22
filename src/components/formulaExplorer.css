@@ -13,6 +13,16 @@
 .equation-link button:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
 .equation-info {font-size:13px;border-left:2px solid var(--accent);padding:3px 0 0 10px;margin-top:8px;line-height:1.45}
 .equation-info strong {display:block}
-.equation-link .equation-info button {display:block;cursor:pointer;font-size:12px;color:var(--accent);min-height:34px;padding:0}
+.equation-link .equation-info > button {display:block;cursor:pointer;font-size:12px;color:var(--accent);min-height:34px;padding:0}
+.reading .equation-link {padding:12px;border:1px solid var(--edge);border-radius:12px}
+.reading .term-result {margin-top:8px;color:var(--accent);font-variant-numeric:tabular-nums}
+.reading .equation-info .lesson-reading {margin:10px 0 0;padding:10px}
+.reading .lesson-slider input {flex:1}
+.reading .lesson-observe:has(.equation-info .lesson-slider) > .lesson-reading {display:none}
+.reading .symbol-key dt button {font:inherit;color:var(--accent);border:1px solid var(--edge);min-width:42px;padding:4px}
+.reading .symbol-key dt button:focus-visible {outline:2px solid currentColor}
+.reading .analysis-terms {display:flex;gap:8px}
+.reading .analysis-terms button {flex:1;min-height:40px;border:1px solid var(--edge);border-radius:10px}
+.reading .analysis-terms button[aria-pressed=true] {color:var(--accent);border-color:currentColor}
 @media (pointer:coarse){.equation-link .equation-terms button{min-height:44px;min-width:44px}}
 

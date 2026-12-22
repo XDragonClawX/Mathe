@@ -148,12 +148,12 @@ export const WALKS: Record<WalkId, WalkStep[]> = {
       'Ein negatives a spiegelt die Öffnung nach unten. Der Scheitel wird zum höchsten Punkt der Kurve.'),
   ],
   plotter2d: [
-    step({rangeX: 6, rangeY: 4.5}, 'Funktion erkunden',
-      'Folge der Kurve von links nach rechts. Wo steigt sie, wo fällt sie?'),
-    step({rangeX: 8, rangeY: 5}, 'Tangente und Ableitung prüfen',
-      'Stell dir eine Gerade vor, die der Kurve an einem Punkt folgt. Ihre Steigung ist die Ableitung an dieser Stelle. Probiere danach die Tangente aus.'),
-    step({rangeX: 10, rangeY: 5}, 'Flächenbilanz betrachten',
-      'Der größere Ausschnitt zeigt mehr von der Kurve. Aktiviere nach der Erklärung das Integral, um die Flächen oberhalb und unterhalb der x-Achse zu vergleichen.'),
+    step({rangeX: 3, rangeY: 2, secantH: 2}, 'Zwei Punkte verbinden',
+      'Die Sekante verbindet die Kurvenpunkte bei x = 0 und x = 2. Ihre Steigung m ist die Höhenänderung geteilt durch 2. Wir verwenden sin(x). Die Tangente bleibt, falls eingeblendet, am Ursprung.'),
+    step({rangeX: 3, rangeY: 2, secantH: 1}, 'Den Abstand halbieren',
+      'Der linke Punkt bleibt bei x = 0. Der rechte liegt jetzt bei x = 1. Wie ändert sich die Richtung der Geraden?'),
+    step({rangeX: 3, rangeY: 2, secantH: 0.25}, 'Der Tangente näher kommen',
+      'Bei sin(x) ist m jetzt fast 1. Noch ist das eine Sekante. Für eine glatte Kurve erhältst du im Grenzwert die Steigung der Tangente. Mit „Werte übernehmen“ übernimmst du auch sin(x).'),
   ],
   euler2d: [
     step({phaseDeg: 0, freq: 1}, 'Einen Schatten verfolgen',

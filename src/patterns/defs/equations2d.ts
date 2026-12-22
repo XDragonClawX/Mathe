@@ -148,6 +148,15 @@ export const EQUATIONS_2D_PATTERNS: PatternDef[] = [
       'Gedämpfte Schwingungen · Glockenkurve · Polynome · Resonanzkurven',
     params: [
       {
+        key: 'secantH',
+        label: 'Sekante ab x = 0 · Abstand h (0 = aus)',
+        min: 0,
+        max: 2,
+        step: 0.05,
+        defaultValue: 0,
+        decimals: 2,
+      },
+      {
         key: 'rangeX',
         label: 'x-Bereich (±)',
         min: 2,

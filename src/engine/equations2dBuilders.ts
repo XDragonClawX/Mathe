@@ -782,6 +782,7 @@ function buildGrowth2D(
       distance: desiredDistance,
     }),
     getEquation2DStats: () => lastStats,
+    getLessonAnchors: () => [anchorFront, anchorMid, anchorIntercept],
     getCalloutAnchors: () => analysis.hintAnchors() ?? [anchorFront, anchorMid, anchorIntercept],
     getDragHandles: () => [
       ...analysis.getDragHandles(),
@@ -1324,6 +1325,7 @@ export function buildParabola2D(
     },
     getDesiredCameraView: () => ({ target: [0, 0, 0], distance: 12.8 }),
     getEquation2DStats: () => lastStats,
+    getLessonAnchors: () => [vertexAnchor, armAnchor],
     getCalloutAnchors: () => analysis.hintAnchors() ?? [vertexAnchor, armAnchor],
     getDragHandles: () => [
       ...analysis.getDragHandles(),
@@ -1468,10 +1470,24 @@ export function buildPlotter2D(
   group.add(analysis.group);
   disposables.push(analysis);
 
+  let previewSine = false;
+  const secant = new THREE.Group();
+  secant.name = 'plotter-secant';
+  const ends = new THREE.BufferAttribute(new Float32Array(6), 3);
+  const secantGeo = new THREE.BufferGeometry().setAttribute('position', ends);
+  const secantMat = new THREE.LineBasicMaterial({ color: initialPalette.accentHex, toneMapped: false });
+  const chord = new THREE.Line(secantGeo, secantMat);
+  chord.frustumCulled = false;
+  const left = new THREE.Mesh(sphereGeo, probeMat);
+  const right = new THREE.Mesh(sphereGeo, probeMat);
+  secant.add(chord, left, right);
+  group.add(secant);
+  disposables.push(secantGeo, secantMat);
+
   const syncFrame = () => {
     const rx = Math.max(2, curValues.rangeX ?? 6);
     const ry = Math.max(2, curValues.rangeY ?? 4.5);
-    const fn = getStoredCustomFormula('plotter2d').fn;
+    const fn = previewSine ? Math.sin : getStoredCustomFormula('plotter2d').fn;
     frame.update(rx, ry);
 
     const spanY = ry * 2;
@@ -1503,15 +1519,40 @@ export function buildPlotter2D(
     const lblScale = Math.max(0.45, Math.min(rx, ry) * 0.105);
     const zoomDist = Math.max(11.5, Math.max(rx * 1.65, ry * 2.5));
 
+    const h = curValues.secantH ?? 0;
+    secant.visible = false;
+    if (h > 0) {
+      const a = safeEval(fn, 0);
+      const b = safeEval(fn, h);
+      if (Math.abs(a) <= ry && Math.abs(b) <= ry) {
+        const m = (b - a) / h;
+        // Extend beyond both points to keep the direction visible for small h.
+        const x1 = m === 0 ? -rx : Math.max(-rx, (-Math.sign(m) * ry - a) / m);
+        const x2 = m === 0 ? rx : Math.min(rx, (Math.sign(m) * ry - a) / m);
+        ends.setXYZ(0, x1, a + m * x1, 0.036);
+        ends.setXYZ(1, x2, a + m * x2, 0.036);
+        ends.needsUpdate = true;
+        secantMat.color.set(curPalette.accentHex);
+        left.position.set(0, a, 0.04);
+        right.position.set(h, b, 0.04);
+        left.scale.setScalar(Math.min(markerR, h * 0.32));
+        right.scale.copy(left.scale);
+        lblProbe.setText('m ≈ ' + m.toFixed(3).replace('.', ','), curPalette.accentHex);
+        lblProbe.sprite.scale.set(lblScale * 2.8, lblScale, 1);
+        lblProbe.sprite.position.set(Math.min(h + 0.55, rx - 0.7), b + (b > ry - 0.6 ? -0.5 : 0.5), 0.06);
+        secant.visible = true;
+      }
+    }
+
     // Animated probe dot when tangent handle is not active
     const probeX = Math.sin(probeTime * 0.72) * rx * 0.82;
     const probeYRaw = safeEval(fn, probeX);
     const probeY = Number.isFinite(probeYRaw)
       ? Math.max(-ry, Math.min(ry, probeYRaw))
       : 0;
-    const showProbe = !analysis.getState().showTangent && Number.isFinite(probeYRaw) && Math.abs(probeYRaw) <= ry * 1.1;
+    const showProbe = !secant.visible && !analysis.getState().showTangent && Number.isFinite(probeYRaw) && Math.abs(probeYRaw) <= ry * 1.1;
     probeDot.visible = showProbe;
-    lblProbe.sprite.visible = showProbe;
+    lblProbe.sprite.visible = secant.visible || showProbe;
     if (showProbe) {
       probeDot.position.set(probeX, probeY, 0.025);
       probeDot.scale.setScalar(markerR);
@@ -1528,6 +1569,7 @@ export function buildPlotter2D(
 
     const analysisStats = analysis.sync({
       fn,
+      fixedTangentX: secant.visible ? 0 : undefined,
       xMin: -rx,
       xMax: rx,
       yMin: -ry,
@@ -1573,7 +1615,7 @@ export function buildPlotter2D(
       curPalette = palette;
       if (playing && !isDragging) {
         probeTime += delta * (values.speed ?? 0.65);
-        analysis.advance(delta);
+        if (!secant.visible) analysis.advance(delta);
       }
       syncFrame();
     },
@@ -1594,7 +1636,11 @@ export function buildPlotter2D(
         0,
       ],
     ],
-    getDragHandles: () => analysis.getDragHandles(),
+    getLessonAnchors: () => secant.visible ? [left.position.toArray(), right.position.toArray()] : [],
+    setExample: active => { previewSine = active; },
+    getDragHandles: () => secant.visible
+      ? analysis.getDragHandles().filter(handle => handle.id !== 'analysis_tangent')
+      : analysis.getDragHandles(),
     onDragHandle: (handleId, localPoint) => {
       isDragging = true;
       const res = analysis.onDragHandle(handleId, localPoint);

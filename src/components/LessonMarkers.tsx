@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Vector3 } from 'three';
 import { Focus, ScanEye, EyeOff, Undo2 } from 'lucide-react';
 import type { MathSceneController } from '../engine/MathSceneController';
+import { is2DPattern } from '../patterns/categories';
 import { lessonGuide } from '../patterns/lessonMarkers';
 import type { WalkId } from '../patterns/walkthroughs';
 
@@ -64,7 +65,7 @@ export function LessonMarkers({ scene, viewport, id, index, values }: Props) {
     const usesHints = entries.some(e => e.marker.hint !== undefined);
     // Reuse the renderer's camera and world transform, including manual orbit and zoom.
     const stop = scene.trackLesson((model,camera) => {
-      const hints = usesHints ? model.getCalloutAnchors?.() : undefined;
+      const hints = usesHints ? model.getLessonAnchors?.() ?? model.getCalloutAnchors?.() : undefined;
       const project = (point: Vector3) => {
         point.applyMatrix4(model.group.matrixWorld).project(camera);
         const inside = Math.abs(point.z) <= 1 && Math.abs(point.x) <= 1 && Math.abs(point.y) <= 1;
@@ -137,7 +138,7 @@ export function LessonMarkers({ scene, viewport, id, index, values }: Props) {
       <button type="button" aria-pressed={visible} onClick={()=>setVisible(v=>!v)}>
         {visible ? <EyeOff size={15}/> : <ScanEye size={15}/>} Markierungen
       </button>
-      {visible && <button type="button" onClick={()=>{
+      {visible && !is2DPattern(id) && <button type="button" onClick={()=>{
         if (zoom) scene.resetCamera();
         else scene.focusLocalPoint(target.current.toArray(), 4.8);
         focused.current = !zoom;

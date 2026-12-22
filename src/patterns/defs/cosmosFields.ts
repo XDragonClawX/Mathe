@@ -100,7 +100,7 @@ export const COSMOS_FIELDS_PATTERNS: PatternDef[] = [
       },
     ],
     formatFormula: (v) =>
-      `r(θ) = (v/Ω)·θ · v = ${v.wind.toFixed(2)} · Ω = ${v.rotation.toFixed(1)}`,
+      `r − r₀ = −(v/Ω)·Δφ · v = ${v.wind.toFixed(2)} · Ω = ${v.rotation.toFixed(1)}`,
     cameraPosition: [5.8, 5.4, 6.8],
     cameraTarget: [0, 0.0, 0],
   },
@@ -309,7 +309,7 @@ export const COSMOS_FIELDS_PATTERNS: PatternDef[] = [
       },
     ],
     formatFormula: (v) =>
-      `R(t) = R₀ + ${v.amplitude.toFixed(2)}·sin(${v.freq.toFixed(1)}t) · vᵣ = −K·sin(ωt)`,
+      `R(t) = R₀ + ${v.amplitude.toFixed(2)}·sin(${v.freq.toFixed(1)}t) · dR/dt = ωΔR·cos(ωt)`,
     cameraPosition: [6.4, 3.8, 7.6],
     cameraTarget: [0, 0.0, 0],
   },
@@ -465,7 +465,7 @@ export const COSMOS_FIELDS_PATTERNS: PatternDef[] = [
       },
     ],
     formatFormula: (v) =>
-      `s = −(1/τ)·ln ξ · τ = ${v.opacity.toFixed(1)} · ${Math.round(v.photons)} Pfade`,
+      `s = −ℓ·ln(ξ) · ℓ = R/(1,2 + 1,9τ) · τ = ${v.opacity.toFixed(1)} · ${Math.round(v.photons)} Pfade`,
     cameraPosition: [5.8, 4.2, 6.8],
     cameraTarget: [0, 0.0, 0],
   },

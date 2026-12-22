@@ -1,3 +1,4 @@
+import { trackLandmarks } from './lessonAnchors';
 import { lightPoints } from './lightPoints';
 import * as THREE from 'three';
 import { PaletteConfig } from '../patterns/types';
@@ -836,6 +837,7 @@ export function buildExpansion(
 
   return {
     group,
+    getLessonAnchors: trackLandmarks(group, null, [nodes,0], [nodes,1]),
     updateGeometry(v, p) {
       buildCurve(v, p);
       updateExpansion(v, p, phase);
@@ -1417,6 +1419,7 @@ export function buildCosmicFractal(
 
   return {
     group,
+    getLessonAnchors: trackLandmarks(group, null, [nodes,0]),
     updateGeometry(v, p) {
       rebuild(v, p);
     },
@@ -1587,6 +1590,7 @@ export function buildMontecarlo(
 
   return {
     group,
+    getLessonAnchors: trackLandmarks(group, [dots,0], [dots,1]),
     updateGeometry(v, p) {
       rebuild(v, p);
       updatePhotons(phase);
@@ -1875,6 +1879,7 @@ export function buildVoronoi(
 
   return {
     group,
+    getLessonAnchors: trackLandmarks(group, [voidCores,0], [nodes,0]),
     updateGeometry(v, p) {
       rebuild(v, p);
     },
@@ -2126,6 +2131,7 @@ export function buildAccretion(
 
   return {
     group,
+    getLessonAnchors: trackLandmarks(group, [disk,0]),
     updateGeometry(v, p) {
       update(v, p, phase);
     },
@@ -2418,6 +2424,7 @@ export function buildNBody(
 
   return {
     group,
+    getLessonAnchors: trackLandmarks(group, [bodiesMesh,0], null, [bodiesMesh,1]),
     updateGeometry(v, p) {
       const n = Math.max(3, Math.min(MAX_BODIES, Math.round(v.bodies ?? 6)));
       if (n !== lastCount) {
@@ -2758,6 +2765,7 @@ export function buildGeodesics(
 
   return {
     group,
+    getLessonAnchors: trackLandmarks(group, null, [photonDots,0]),
     updateGeometry(v, p) {
       rebuild(v, p);
       updatePhotons(phase);

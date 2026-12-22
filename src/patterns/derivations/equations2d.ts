@@ -17,12 +17,12 @@ export const EQUATIONS_2D_DERIVATIONS = {
     ],
   },
   exponential2d: {
-    keyEquation: 'f(x) = a · e^(k·x)   ⇔   f′(x) = k · f(x)',
+    keyEquation: 'f′(x) = kf(x),   f(0) = a   ⇒   f(x) = a exp(kx)',
     principle: 'Selbstverstärkende Wachstumsrate proportional zum Bestand',
     steps: [
-      'Ausgangspunkt ist die Differentialgleichung f′(x) = k · f(x): Je größer der Bestand schon ist, desto schneller wächst er weiter.',
-      'Trennung der Variablen df / f = k · dx und Integration liefern ln|f(x)/a| = k·x, also f(x) = a · e^(k·x).',
-      'Nach jeweils konstanter Strecke T₂ = ln(2)/k verdoppelt sich der Wert — unabhängig vom Startniveau.',
+      'Die Änderungsrate ist proportional zum Bestand. Für positive Startwerte entscheidet das Vorzeichen von k über Wachstum oder Zerfall.',
+      'Für a ≠ 0 liefert Trennung und Integration ln|f(x)/a| = kx. Da das Vorzeichen erhalten bleibt, ist f(x) = a exp(kx). Für a = 0 ist die Lösung konstant null.',
+      'Bei k > 0 verdoppelt sich ein positiver Bestand nach ln(2)/k. Bei k < 0 halbiert er sich nach ln(2)/|k|. Bei k = 0 bleibt der Anfangswert erhalten.',
       'Damit der Graph beim Endloslauf im Blick bleibt, passt die Kamera Abstand und Raster-Zehnerpotenzen fortlaufend dynamisch an.',
     ],
     symbols: [
@@ -37,8 +37,8 @@ export const EQUATIONS_2D_DERIVATIONS = {
     steps: [
       'Ausgehend von der Normalparabel x² verschiebt (x − h)² den Graphen horizontal um h und + k vertikal um k.',
       'Der Faktor a staucht, streckt oder spiegelt die Parabel an der Waagerechten y = k.',
-      'Die Ableitung f′(x) = 2a·(x − h) ist eine Gerade und schneidet die x-Achse exakt im Scheitelpunkt h.',
-      'Die Nullstellen ergeben sich durch Umstellen zu a·(x − h)² = −k als x₁,₂ = h ± √(−k/a).',
+      'Für a ≠ 0 hat die Ableitung 2a(x − h) bei x = h ihre Nullstelle. Dort liegt auf der ursprünglichen Kurve der Scheitel (h,k).',
+      'Bei a ≠ 0 gilt (x − h)² = −k/a. Ein positiver rechter Wert ergibt zwei reelle Lösungen h ± √(−k/a), null eine doppelte Lösung und ein negativer Wert keine reelle Lösung.',
     ],
     symbols: [
       { sym: 'a', meaning: 'Öffnungsfaktor und Krümmungsrichtung' },
@@ -50,10 +50,10 @@ export const EQUATIONS_2D_DERIVATIONS = {
     keyEquation: 'f′(x₀) = lim_{h→0} (f(x₀+h)−f(x₀))/h   ·   I = ∫ₐᵇ f(x) dx',
     principle: 'Numerische Differenzial- und Integralrechnung für beliebige Ausdrücke',
     steps: [
-      'Für eine Tangente müssen sich die Steigungen von links und rechts demselben endlichen Wert nähern.',
+      'Für eine endliche Ableitung an einem inneren Punkt müssen die Differenzenquotienten von links und rechts gegen denselben endlichen Wert streben. Bei einer senkrechten Tangente gibt es keine endliche Steigung.',
       'Bei glatten Kurven nähert (f(x₀+h) − f(x₀−h))/(2h) die Steigung an. Vorsicht bei f(x) = |x| an der Stelle 0. Der symmetrische Quotient ist dort null, aber links ist die Steigung −1 und rechts +1. Es gibt keine eindeutige Tangente.',
       'Die Tangente t(x) = f(x₀) + f′(x₀)·(x − x₀) liefert die beste lineare Näherung rund um x₀.',
-      'Das bestimmte Integral ∫ₐᵇ f(x) dx wird numerisch mit der Simpson-Regel berechnet.',
+      'Eine Stammfunktion F mit F′ = f liefert für stetiges f das Integral F(b) − F(a). Die numerische Flächenbilanz bleibt eine Näherung. Bei Polstellen muss man die Teilintervalle getrennt prüfen.',
       'Flächen über der x-Achse zählen positiv, Flächen darunter negativ (orientierte Flächenbilanz).',
     ],
     symbols: [

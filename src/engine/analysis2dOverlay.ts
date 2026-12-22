@@ -8,6 +8,7 @@ import {
 import type { DragHandleSpec, DragUpdateResult } from './builderShared';
 
 export interface AnalysisSyncInput {
+  fixedTangentX?: number;
   fn: (x: number) => number;
   xMin: number;
   xMax: number;
@@ -449,8 +450,8 @@ export function createAnalysis2DOverlay(initialPalette: PaletteConfig): Analysis
     if (showTan) {
       // Clamp tangent point neatly inside visible range
       const padX = spanX * 0.04;
-      const x0 = Math.max(xMin + padX, Math.min(xMax - padX, state.tangentX));
-      state.tangentX = x0;
+      const x0 = Math.max(xMin + padX, Math.min(xMax - padX, input.fixedTangentX ?? state.tangentX));
+      if (input.fixedTangentX === undefined) state.tangentX = x0;
       const y0Raw = safeEval(fn, x0);
       const y0 = Number.isFinite(y0Raw) ? y0Raw : 0;
       const slope = numericDerivative(fn, x0);

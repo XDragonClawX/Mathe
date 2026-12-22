@@ -1,3 +1,4 @@
+import { learningGoals } from '../patterns/learningGoals';
 import { recordReview } from '../utils/reviews';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { ArrowRight, Check, FlaskConical, Grip, RotateCcw, X } from 'lucide-react';
@@ -144,6 +145,7 @@ export default function ExperimentPanel({ guide, note, onNote, id, values, formu
          !guess ? (
           <>
             <small>Was vermutest du?</small>
+            <p>{learningGoals[id].goal}</p>
             <h3>{question}</h3>
             <div className="lab-choices">
               {(first ? [answer, distractor] : [distractor, answer]).map(choice =>
@@ -171,7 +173,11 @@ export default function ExperimentPanel({ guide, note, onNote, id, values, formu
                 <button type="button" aria-pressed={reached}
                   onClick={() => applyTrial(target)}>Ziel · {show(target)}</button>
               </div>
-              {result && <p className="lab-reading">{result}</p>}
+              {id === 'plotter2d' && aligned ? (
+                <p className="lab-reading">{value > 0
+                  ? 'Sekantensteigung sin(h)/h ≈ ' + numberText(Math.sin(value) / value)
+                  : 'Sekante ausgeschaltet. Wähle h größer als null.'}</p>
+              ) : result && <p className="lab-reading">{result}</p>}
             </div>
             {retry && !solved && <div className="lab-coach">
               <strong>Vergleiche Start und Ziel noch einmal.</strong>
@@ -182,6 +188,7 @@ export default function ExperimentPanel({ guide, note, onNote, id, values, formu
                 <div className="lab-result">
                   <strong><Check size={16}/>{guess === answer ? 'Richtig vermutet' : 'Entdeckt'} · {answer}</strong>
                   <p>{why}</p>
+                  <p>{learningGoals[id].limit}</p>
                 </div>
               ) : reached ? (
                 <>

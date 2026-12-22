@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { EXPERIMENTS } from '../src/patterns/experiments.ts';
+import { visualLessons } from '../src/patterns/visualLessons.ts';
+import { PATTERN_CALLOUTS } from '../src/patterns/callouts.ts';
+import { PATTERN_DERIVATIONS } from '../src/patterns/derivations.ts';
+import { formulaControl, proofSymbols, substitution } from '../src/patterns/formulaControls.ts';
 import { formulaLinks } from '../src/patterns/formulaLinks.ts';
 import { supports2DAnalysis } from '../src/patterns/categories.ts';
 import { lessonGuide } from '../src/patterns/lessonMarkers.ts';
@@ -62,6 +66,11 @@ assert.deepEqual(Object.keys(WALKS).sort(), PATTERNS.map(p => p.id).filter(id =>
 let walkCount = 0;
 const bodies = new Set();
 
+assert.match(substitution('bloch','P(0)',{theta:90}), /50 %/);
+assert.match(substitution('kepler','a',{semiMajor:3,eccentricity:0.5}), /1,5$/);
+assert.equal(formulaControl('plotter2d','h',{}),'secantH');
+assert.equal(formulaControl('piArea','Treffer',{mode:1}),'rate');
+assert.equal(formulaControl('linear2d','Δx',{}),undefined);
 for (const { id, params } of PATTERNS) {
   await loadPatternPack(id);
   const values = defaults[id];
@@ -78,11 +87,38 @@ for (const { id, params } of PATTERNS) {
     assert.equal(position.version, version, 'Keine erneute Positionsübertragung während der Animation');
   }
   try {
+    const lesson = visualLessons[id];
+    if (lesson) {
+      assert.equal(lesson.steps.length, WALKS[id].length, id);
+      assert.equal(lesson.symbols.length, PATTERN_CALLOUTS[id].length, id);
+      for (const {key,anchor,label} of lesson.steps) {
+        assert.ok(Number.isFinite(values[key]) && PATTERN_CALLOUTS[id][anchor] && label.length, id + ' ' + key);
+      }
+    }
     const links = formulaLinks(id,values,{tangent:true,integral:true}).filter(t=>typeof t!=='string');
+    assert.ok(links.length >= 2, id + ' needs two visual links');
+    for (const sym of proofSymbols[id] ?? []) {
+      assert.ok(PATTERN_DERIVATIONS[id].symbols.some(s=>s.sym===sym),id+' glossary '+sym);
+      assert.ok(links.some(t=>t.symbol===sym),id+' trace '+sym);
+    }
+    if (!supports2DAnalysis(id)) assert.ok(links.some(t=>formulaControl(id,t.symbol,values)), id+' missing control');
+    for (const {symbol} of links) {
+      const key = formulaControl(id,symbol,values);
+      if (!key) continue;
+      const param = params.find(p=>p.key===key);
+      assert.ok(param,id+' '+symbol+' → '+key);
+      for (const value of [param.min, values[key], param.max]) {
+        const sample = sanitizePatternValues(id,{...values,[key]:value});
+        const result = substitution(id,symbol,sample);
+        if (result !== undefined) assert.ok(result && !/NaN|undefined|Infinity/.test(result),id+' '+symbol);
+      }
+    }
     if (links.length) {
       if (supports2DAnalysis(id)) model.setAnalysis2D({showTangent:true,showIntegral:true});
       if (id === 'fibonacci') model.setBloomProgress(1);
       model.updateFrame(1,1/60,values,palette,true);
+      model.group.updateMatrixWorld(true);
+      assert.equal(new Set(links.map(t=>t.name)).size,links.length,id);
       assert.equal(new Set(links.map(t=>t.symbol)).size,links.length);
       for(const term of links) {
         const traces = term.traces(model);
@@ -95,7 +131,7 @@ for (const { id, params } of PATTERNS) {
     if (id !== 'fibonacci') {
       const walk = WALKS[id];
       assert.ok(walk.length >= 3, id);
-      const custom = id === 'linear2d' || id === 'exponential2d';
+      const custom = id === 'linear2d' || id === 'exponential2d' || id === 'plotter2d';
       const original = custom && getStoredCustomFormula(id);
       let prev;
       for (const step of walk) {
@@ -109,6 +145,25 @@ for (const { id, params } of PATTERNS) {
         model.setExample?.(true);
         model.updateGeometry(snapshot, palette);
         model.updateFrame(0.5, 1 / 60, snapshot, palette, true);
+        if (id === 'plotter2d') {
+          model.setAnalysis2D({ showTangent: true, animateTangent: true });
+          const secant = model.group.getObjectByName('plotter-secant');
+          assert.ok(secant.visible);
+          const ends = secant.children[0].geometry.attributes.position;
+          const slope = (ends.getY(1) - ends.getY(0)) / (ends.getX(1) - ends.getX(0));
+          assert.ok(Math.abs(slope - Math.sin(snapshot.secantH) / snapshot.secantH) < 1e-6);
+          assert.equal(model.getEquation2DStats().tangentX, 0);
+          assert.ok(!model.getDragHandles().some(h => h.id === 'analysis_tangent'));
+        }
+        model.group.updateMatrixWorld(true);
+        if (id === 'bloch') {
+          const [x,y,z] = model.getLessonAnchors()[0];
+          assert.ok(Math.abs(y/Math.hypot(x,y,z) - Math.cos(snapshot.theta*Math.PI/180)) < 1e-6);
+        }
+        if (id === 'doubleslit') {
+          const anchors = model.getLessonAnchors();
+          assert.equal(anchors[0][2] - anchors[2][2],snapshot.slitSep);
+        }
         for (const term of formulaLinks(id,snapshot)) {
           if(typeof term==='string') continue;
           for(const trace of term.traces(model)) {
@@ -116,11 +171,11 @@ for (const { id, params } of PATTERNS) {
           }
         }
         const guide = lessonGuide(id, walk.indexOf(step), snapshot);
-        if (!is2DPattern(id)) assert.ok(guide.markers.length, id);
+        assert.ok(guide.markers.length, id);
         if (guide.connect) assert.equal(guide.markers.length, 2);
         for (const mark of guide.markers) {
           const anchor = mark.live !== undefined ? model.lessonPoints?.[mark.live]?.toArray()
-            : model.getCalloutAnchors?.()?.[mark.hint] ?? mark.point;
+            : model.getLessonAnchors?.()?.[mark.hint] ?? model.getCalloutAnchors?.()?.[mark.hint] ?? mark.point;
           assert.ok(mark.label && anchor?.length === 3 && anchor.every(Number.isFinite), id + ' ' + step.title);
           if (mark.end !== undefined) assert.ok(model.lessonPoints[mark.end].length() > 0, id);
         }
@@ -137,7 +192,8 @@ for (const { id, params } of PATTERNS) {
         if (guide.previous) assert.ok(guide.previous.every(Number.isFinite));
         if (custom) {
           const {x,y} = model.getEquation2DStats();
-          const expected = id === 'linear2d' ? snapshot.slope*x + snapshot.intercept :
+          const expected = id === 'plotter2d' ? Math.sin(x) :
+            id === 'linear2d' ? snapshot.slope*x + snapshot.intercept :
             snapshot.initial*Math.exp(snapshot.rate*x);
           assert.ok(Math.abs(y - expected) < 1e-5, id);
         }

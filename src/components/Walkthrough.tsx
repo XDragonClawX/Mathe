@@ -34,11 +34,13 @@ export default function Walkthrough({ id, scene, viewport, analysisLinks, sound,
   const example = useMemo(() => sanitizePatternValues(id, step.values), [id, step]);
   const cue = useMemo(() => lessonCue(id, index, pattern.params,
     sanitizePatternValues(id, steps[index - 1]?.values), example), [id, index, pattern, steps, example]);
-  const result = observation(id, example);
+  const result = id === 'plotter2d'
+    ? 'Sekantensteigung ≈ ' + (Math.sin(example.secantH) / example.secantH).toFixed(3).replace('.', ',')
+    : observation(id, example);
   const formula = id === 'linear2d' ? 'f(x) = ' + formatLinearFormula(example.slope, example.intercept)
     : id === 'exponential2d' ? 'f(x) = ' + formatExponentialFormula(example.initial, example.rate)
     : id === 'parabola2d' ? 'f(x) = ' + formatParabolaFormula(example.a, example.h, example.k)
-    : pattern.formatFormula(example);
+    : id === 'plotter2d' ? 'f(x) = sin(x)' : pattern.formatFormula(example);
 
   useLayoutEffect(() => {
     close.current?.focus({ preventScroll: true });

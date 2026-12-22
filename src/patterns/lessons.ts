@@ -72,8 +72,8 @@ export const LESSONS = {
     'Ziehe den Scheitelpunkt über die x-Achse und beobachte, wann aus zwei Nullstellen eine doppelte Berührung oder gar keine reelle Nullstelle wird.',
   ],
   plotter2d: [
-    'Ein Funktionsplotter macht abstrakte Formeln sofort sichtbar: Nullstellen, Extremwerte, Wendepunkte und Polstellen lassen sich direkt am Graphen ablesen.',
-    'Schalte Tangente und Integral hinzu, um Steigung f′(x) und orientierte Fläche ∫ f(x) dx gleichzeitig mit der eigenen Formel zu untersuchen.',
+    'Eine Sekante verbindet zwei Kurvenpunkte. Rückt der zweite zum ersten, nähert sich die Gerade bei einer glatten Kurve der Tangente. Deren Steigung ist die Ableitung an dieser Stelle.',
+    'Vergleiche bei sin(x) die Sekanten ab dem Ursprung für h = 2 und h = 0,25. Achte auf die Steigung m. Mit h = 0 blendest du die Sekante aus.',
   ],
   euler2d: [
     'Ein Zeiger dreht sich gleichmäßig im Kreis. Seine Spitze steigt, wird in der Höhe immer langsamer und sinkt wieder. Zeichnest du die Höhe über der Zeit auf, bekommst du eine Sinuswelle.',

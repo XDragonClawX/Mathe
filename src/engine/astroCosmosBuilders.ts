@@ -1,3 +1,4 @@
+import { trackLandmarks } from './lessonAnchors';
 import * as THREE from 'three';
 import { PaletteConfig } from '../patterns/types';
 import type { ActivePatternObject } from './patternBuilders';
@@ -280,6 +281,7 @@ export function buildAnalemma(
 
   return {
     group,
+    getLessonAnchors: trackLandmarks(group, sunMarker, axisTip),
     updateGeometry(v, p) {
       rebuild(v, p);
       animate(v, phase);
@@ -448,6 +450,7 @@ export function buildGalaxyMerge(
 
   return {
     group,
+    getLessonAnchors: trackLandmarks(group, coreA, null, coreB),
     updateGeometry(v, p) {
       update(v, p, phase);
     },
@@ -661,6 +664,7 @@ export function buildDarkMatter(
 
   return {
     group,
+    getLessonAnchors: trackLandmarks(group, [haloPts,0], [diskMesh,0]),
     updateGeometry(v, p) {
       update(v, p, phase);
     },
@@ -925,6 +929,7 @@ export function buildFriedmann(
 
   return {
     group,
+    getLessonAnchors: trackLandmarks(group, lcdmSphere, crunchSphere, ripSphere),
     updateGeometry(v, p) {
       rebuildCurves(v, p);
       animate(v, phase);
@@ -1145,6 +1150,7 @@ export function buildSpacetime(
 
   return {
     group,
+    getLessonAnchors: trackLandmarks(group, null, observerBead),
     updateGeometry(v, p) {
       update(v, p, phase);
     },
@@ -1613,6 +1619,7 @@ export function buildSupernova(
 
   return {
     group,
+    getLessonAnchors: trackLandmarks(group, [ejecta,0], [ejecta,1]),
     updateGeometry(v, p) {
       update(v, p, phase);
     },
@@ -1773,6 +1780,7 @@ export function buildPlanck(
 
   return {
     group,
+    getLessonAnchors: trackLandmarks(group, wienBeacon),
     updateGeometry(v, p) {
       update(v, p, phase);
     },
@@ -2058,6 +2066,7 @@ export function buildAlfven(
 
   return {
     group,
+    getLessonAnchors: trackLandmarks(group, [crests,0]),
     updateGeometry(v, p) {
       update(v, p, phase);
     },
@@ -2376,6 +2385,7 @@ export function buildCme(
 
   return {
     group,
+    getLessonAnchors: trackLandmarks(group, spotN, shockArc),
     updateGeometry(v, p) {
       update(v, p, phase);
     },

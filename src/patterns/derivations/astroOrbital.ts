@@ -23,9 +23,9 @@ export const ASTRO_ORBITAL_DERIVATIONS = {
     keyEquation: 'r̈ᵢ = −G · Σ_{j≠i} mⱼ · (rᵢ − rⱼ) / |rᵢ − rⱼ|³',
     principle: 'Nicht-integrables Dreikörperproblem & periodische Choreografien',
     steps: [
-      'Für N ≥ 3 Punktmassen existieren nur 10 klassische Erhaltungsgrößen (Energie, Impuls, Drehimpuls, Schwerpunkt) bei 18 Phasenraumdimensionen.',
-      'Deshalb existiert keine allgemeine geschlossene Lösung; symmetrische Spezialfälle wie Chenciners Achter-Bahn entstehen jedoch durch periodische Randwertsuche.',
-      'Nahe Begegnungen führen zu extrem empfindlicher Abhängigkeit vom Anfangszustand.',
+      'Die Anziehung durch j hat Betrag Gmⱼ/r² pro Masseneinheit. Der Einheitsvektor zum Nachbarn ist (rⱼ − rᵢ)/r. Zusammen erklären sie die dritte Potenz im Nenner.',
+      'Addiere die beiden Beschleunigungspfeile für jeden Körper und aktualisiere Geschwindigkeiten und Positionen gemeinsam. Spezielle Anfangswerte erlauben periodische Achterbahnen.',
+      'Kleine Änderungen der Startwerte können sich in chaotischen Bereichen verstärken. Die Erhaltungssätze allein liefern keine allgemeine Bahnform.',
     ],
     symbols: [
       { sym: 'mᵢ', meaning: 'Masse des i-ten Körpers' },
@@ -38,7 +38,7 @@ export const ASTRO_ORBITAL_DERIVATIONS = {
     steps: [
       'Jeder Körper spürt die Vektorsumme der Newtonschen Anziehung aller anderen Massen.',
       'Das Softening ε verhindert numerische Singularitäten bei Fast-Kollisionen zweier Teilchen.',
-      'Der Verlet-/Leapfrog-Integrator erhält die Phasenraum-Struktur langfristig und verhindert künstliches Aufheizen der Gesamtenergie.',
+      'Ein Verlet-Schritt verändert zuerst die Geschwindigkeit um einen halben Schritt, dann den Ort und danach erneut die Geschwindigkeit mit der neuen Beschleunigung. Bei fester kleiner Schrittweite bleibt die Energie oft näherungsweise erhalten. Bei engen Begegnungen ist das nicht garantiert.',
     ],
     symbols: [
       { sym: 'ε', meaning: 'Glättungsradius gegen singuläre Kraftspitzen' },
@@ -50,8 +50,8 @@ export const ASTRO_ORBITAL_DERIVATIONS = {
     principle: 'Kräftegleichgewicht aus Gravitation und Zentrifugalkraft im mitrotierenden System',
     steps: [
       'Im mit Winkelgeschwindigkeit ω rotierenden Bezugssystem zweier Massen M₁, M₂ wirken neben beiden Anziehungskräften die Zentrifugal- und Corioliskraft.',
-      'Nullstellen des effektiven Potenzials ∇U_eff = 0 liefern genau fünf Gleichgewichtspunkte: L₁–L₃ kollinear (instabil, Sattelpunkte) und L₄, L₅ als gleichseitige Dreiecke.',
-      'Ist das Massenverhältnis M₁/(M₁+M₂) < 0,0385, stabilisiert die Corioliskraft Bahnen dauerhaft um L₄ und L₅.',
+      'Für einen ruhenden Begleiter verschwindet die Corioliskraft. Gesucht sind Nullstellen des Gradienten, also stationäre Stellen des effektiven Potenzials. Drei liegen auf der Verbindungslinie, zwei bilden mit den Massen gleichseitige Dreiecke.',
+      'Im kreisförmigen eingeschränkten Dreikörperproblem lautet das lineare Stabilitätskriterium für L₄ und L₅ bei μ = min(M₁,M₂)/(M₁ + M₂) und μ > 0 genau 27μ(1 − μ) < 1. Das entspricht μ unter etwa 0,03852 und garantiert keine dauerhafte Stabilität bei beliebigen Störungen.',
     ],
     symbols: [
       { sym: 'U_eff', meaning: 'Effektives Roche-/Zentrifugalpotenzial' },
@@ -59,14 +59,14 @@ export const ASTRO_ORBITAL_DERIVATIONS = {
     ],
   },
   resonance: {
-    keyEquation: 'p · n₂ − q · n₁ ≈ 0   (z. B. 4:2:1 Laplace-Resonanz)',
+    keyEquation: 'T₁/T₂ = p/q   ⇔   p n₁ = q n₂   ⇔   q T₁ = p T₂',
     principle: 'Wiederkehrende gravitative Konjunktionen in kommensurablen Umlaufzeiten',
     steps: [
-      'Stehen mittlere Winkelgeschwindigkeiten n₁, n₂ im Verhältnis kleiner ganzer Zahlen p : q, treffen sich die Körper immer wieder an denselben Bahnpunkten.',
-      'Diese periodischen Störungsstöße summieren sich kohärent auf und können entweder Orbits stabilisieren (Io–Europa–Ganymed, Neptun–Pluto) oder Lücken freiräumen (Kirkwood-Lücken).',
+      'Kürze das Verhältnis der Umlaufzeiten auf p zu q. Nach qT₁ = pT₂ haben beide erstmals gleichzeitig ganze Runden geschafft. Bei 2 zu 3 sind das innen drei Runden und außen zwei.',
+      'Ein nahezu ganzzahliges Verhältnis allein beweist keine dynamisch gebundene Resonanz. Dafür untersucht man zusätzlich, wie sich ein passender Resonanzwinkel entwickelt.',
     ],
     symbols: [
-      { sym: 'p, q', meaning: 'Ganzzahliges Umlaufverhältnis der Resonanz' },
+      { sym: 'p, q', meaning: 'Positive ganze Zahlen für das Verhältnis der Umlaufzeiten innen zu außen' },
       { sym: 'nᵢ', meaning: 'Mittlere Bahnbewegung 2π / Tᵢ' },
     ],
   },
@@ -89,11 +89,11 @@ export const ASTRO_ORBITAL_DERIVATIONS = {
   },
   hohmann: {
     keyEquation: 'Δv₁ = √(μ/r₁)·(√(2r₂/(r₁+r₂)) − 1),   a_T = (r₁ + r₂) / 2',
-    principle: 'Treibstoffminimaler Zweischub-Transfer über eine doppelt tangentiale Ellipse',
+    principle: 'Zwei tangentiale Schübe zwischen koplanaren Kreisbahnen',
     steps: [
-      'Aus der Vis-Viva-Gleichung v² = μ(2/r − 1/a) folgt, dass jede tangentiale Geschwindigkeitsänderung pro Δv den größtmöglichen Energiegewinn liefert.',
+      'Die Kreisbahn hat v₁ = √(μ/r₁). Setze a = (r₁ + r₂)/2 und r = r₁ in v² = μ(2/r − 1/a) ein. Die positive Wurzel minus v₁ ergibt den ersten Schub für r₂ > r₁.',
       'Die Transferellipse berührt r₁ im Periapsis und r₂ im Apoapsis nach der halben Umlaufzeit T_T/2 = π √(a_T³/μ).',
-      'Ein zweiter Schub Δv₂ am Zielradius zirkularisiert den Orbit auf die höhere Kreisbahn.',
+      'Am Ziel fehlt Δv₂ = √(μ/r₂) · (1 − √(2r₁/(r₁ + r₂))) zur Kreisgeschwindigkeit. Ein zusätzlicher Vorbeiflug gehört nicht zur idealen Hohmann-Bahn.',
     ],
     symbols: [
       { sym: 'r₁, r₂', meaning: 'Start- und Zielbahnradius' },
@@ -105,8 +105,8 @@ export const ASTRO_ORBITAL_DERIVATIONS = {
     principle: 'Gezeitenkraft eines Hauptkörpers übersteigt Eigengravitation des Begleiters',
     steps: [
       'Über einen Satelliten vom Radius r_m im Abstand d fällt das Gravitationsfeld mit 2GM_M·r_m / d³ unterschiedlich stark ab.',
-      'Setzt man diese Gezeitenstreckung gleich der Selbstanziehung Gm_m/r_m² (inklusive Flüssigkeitsverformung nach Roche), erhält man den kritischen Grenzabstand d_Roche.',
-      'Unterschreitet ein Mond diese Grenze, wird er zu einem planetaren Ringsystem zerrissen.',
+      'Gleichsetzen mit Gm_m/r_m² und Einsetzen der Kugelmassen ergibt die grobe Schätzung d ≈ R_M(2ρ_M/ρ_m)^(1/3). Das erklärt die Dichteabhängigkeit, liefert aber nicht den Faktor 2,44.',
+      'Der Faktor 2,44 stammt aus einem Modell eines verformbaren, synchron rotierenden Flüssigkeitsmondes auf Kreisbahn. Materialfestigkeit kann einen realen Mond auch weiter innen zusammenhalten.',
     ],
     symbols: [
       { sym: 'R_M', meaning: 'Radius des massereichen Zentralkörpers' },
@@ -118,8 +118,8 @@ export const ASTRO_ORBITAL_DERIVATIONS = {
     principle: 'Nullgeodäten in gekrümmter Raumzeit & Photonensphäre bei r = 1,5 r_s',
     steps: [
       'Lichtstrahlen folgen lokal geradesten Weltlinien (ds² = 0) in der Schwarzschild-Metrik.',
-      'Das effektive Photonenpotenzial besitzt bei r_ph = 3GM/c² = 1,5 r_s ein instabiles Maximum: Streifende Strahlen kreisen dort beliebig oft.',
-      'Für größere Stoßparameter b wächst der Ablenkwinkel Δθ ≈ 4GM/(c²b) auf das Doppelte des klassischen Newton-Wertes.',
+      'Für das radiale Photonenpotenzial ist der Faktor (1 − rₛ/r)/r² entscheidend. Seine Ableitung (3rₛ − 2r)/r⁴ verschwindet bei 1,5rₛ. Dort liegt eine instabile Kreisbahn.',
+      'Im schwachen Feld ist der Ablenkwinkel näherungsweise 4GM/(c²b). Bei größerem Stoßparameter b nimmt er ab. Nahe der Photonensphäre versagt diese Näherung.',
     ],
     symbols: [
       { sym: 'r_s', meaning: 'Schwarzschild-Radius 2GM/c²' },
@@ -130,20 +130,22 @@ export const ASTRO_ORBITAL_DERIVATIONS = {
     keyEquation: 'r_± = M ± √(M² − a²),   r_ergo(θ) = M + √(M² − a² cos²θ)',
     principle: 'Rotierende Kerr-Raumzeit mit Frame-Dragging und Ergosphäre',
     steps: [
-      'Die off-diagonale Metrikkomponente g_{tφ} ≠ 0 koppelt Zeit und Azimutwinkel: Selbst lokal ruhende Teilchen werden mit der Winkelgeschwindigkeit ω_FD = −g_{tφ}/g_{φφ} mitgezogen.',
-      'Zwischen äußerem Ereignishorizont r₊ und statischer Grenze r_ergo existiert kein zeitartiger Ruhe-Zustand — Energie lässt sich dort via Penrose-Prozess extrahieren.',
+      'Setze G = c = 1 und a = J/M, also a* = a/M. Die Horizontgleichung r² − 2Mr + a² = 0 hat für |a*| ≤ 1 die Lösungen r₊ und r₋. Für a = 0 bleibt der äußere Horizont bei 2M.',
+      'An der statischen Grenze gilt r² − 2Mr + a² cos²θ = 0. Die größere Lösung trifft den äußeren Horizont an den Polen. Dazwischen liegt außerhalb des Horizonts die Ergosphäre, wo kein Beobachter gegenüber der Ferne stillstehen kann.',
     ],
     symbols: [
-      { sym: 'a', meaning: 'Dimensionsloser Kerr-Drehimpulsparameter J/(Mc)' },
-      { sym: 'r_ergo', meaning: 'Außenradius der abgeflachten Ergosphäre' },
+      { sym: 'a', meaning: 'Kerr-Längenparameter in geometrischen Einheiten' },
+      { sym: 'a*', meaning: 'Dimensionsloser Spin des Reglers' },
+      { sym: 'M', meaning: 'Masse in geometrischen Einheiten' },
+      { sym: 'r_ergo', meaning: 'Äußere statische Grenze' },
     ],
   },
   accretion: {
-    keyEquation: 'T(r) ∝ (GMṀ / (8πσ r³))^(1/4),   I_obs = I_em · (1 / (γ(1 − β cos θ)))³⁺ᵅ',
+    keyEquation: 'σT⁴ ≈ 3GMṀ/(8πr³),   δ = 1/[γ(1 − β cos θ)]',
     principle: 'Viskose Scheibenerhitzung (Shakura–Sunyaev) + relativistisches Doppler-Beaming',
     steps: [
-      'Einfallende Materie transportiert Drehimpuls über Magnetorotations-Turbulenz nach außen und strahlt die Hälfte der Gravitationsenergie als Schwarzkörperwärme ab ⇒ T(r) ∝ r^(−3/4).',
-      'Weil die innere Scheibe relativistisch schnell v ≈ 0,3c…0,5c rotiert, verstärkt der relativistische Dopplerfaktor δ = [γ(1 − β cos θ)]⁻¹ die auf den Beobachter zulaufende Seite um δ³⁺ᵅ.',
+      'Eine stationäre, optisch dicke, geometrisch dünne Keplerscheibe gibt Energie ab, während Drehimpuls nach außen übertragen wird. Fern vom Innenrand ist die Strahlungsleistung pro Fläche proportional zu r⁻³.',
+      'Für Strahlung mit spektraler Intensität proportional zu ν^(−α) ergibt sich bei fester beobachteter Frequenz ein Faktor δ^(3+α). Dabei ist β = v/c und θ der Winkel zur Blickrichtung. Die Grafik illustriert den Effekt qualitativ.',
     ],
     symbols: [
       { sym: 'Ṁ', meaning: 'Massenakkretionsrate' },
@@ -151,12 +153,13 @@ export const ASTRO_ORBITAL_DERIVATIONS = {
     ],
   },
   gravwaves: {
-    keyEquation: 'h₊(t, r) = (2G / c⁴ r) · Q̈_{xx} ,   h_×(t, r) = (2G / c⁴ r) · Q̈_{xy}',
+    keyEquation: 'hᵀᵀᵢⱼ(t,r) ≈ 2G Q̈ᵀᵀᵢⱼ(t − r/c) / (c⁴r)',
     principle: 'Linearisierte Einstein-Gleichungen: Quadrupol-Transversalwelle der Metrik',
     steps: [
-      'Für kleine Störungen g_{μν} = η_{μν} + h_{μν} vereinfacht sich Einsteins Gleichung in TT-Eichung zur Wellengleichung □h_{μν} = −(16πG/c⁴)T_{μν}.',
-      'Da Masse und Impuls erhalten bleiben, verschwinden Monopol- und Dipolstrahlung: Erst die zweite Zeitableitung des Massen-Quadrupolmoments Q̈ erzeugt Wellen.',
-      'Die beiden Polarisationen + und × dehnen und stauchen Raumachsen senkrecht zur Ausbreitungsrichtung um 45° gegeneinander verdreht.',
+      'Vergleiche zwei senkrechte Durchmesser eines frei fallenden Rings. Bei einer schwachen Plus-Welle entlang der dritten Achse ändern sich ihre Längen relativ um etwa +h₊/2 und −h₊/2.',
+      'Die Kreuzpolarisation zeigt dasselbe Muster um 45° gedreht. TT bezeichnet den Anteil quer zur Ausbreitung mit verschwindender Spur.',
+      'Für eine isolierte, langsam bewegte Quelle ändern sich Gesamtmasse und Schwerpunktbewegung in führender Ordnung nicht durch innere Kräfte. Der erste strahlende Beitrag hängt von der zweiten Zeitableitung des Massenquadrupols ab.',
+      'Im Fernfeld fällt die Amplitude wie 1/r. Der Zeitpunkt t − r/c berücksichtigt die Lichtlaufzeit. Für Ausbreitung entlang z liest man h₊ an der xx- und h× an der xy-Komponente des TT-Felds ab.',
     ],
     symbols: [
       { sym: 'h₊, h_×', meaning: 'Dimensionslose Dehnungsamplituden (Plus- und Kreuzmode)' },
@@ -167,8 +170,8 @@ export const ASTRO_ORBITAL_DERIVATIONS = {
     keyEquation: 'f_GW(t) ∝ (τ)^(-3/8)   mit   τ = t_c − t   (Masse ℳ_c)',
     principle: 'Inspiral durch Abstrahlung, Verschmelzung und Quasinormal-Ringdown',
     steps: [
-      'Die abgestrahlte Quadrupolleistung P ∝ G⁴(m₁m₂)²(m₁+m₂)/(c⁵ r⁵) entzieht der Bahn Energie ⇒ Bahnradius r sinkt und Umlauffrequenz f steigt als (t_c − t)^(−3/8) zum charakteristischen „Chirp“.',
-      'Am innersten stabilen Orbit stürzen die Horizonte zusammen und formen einen gemeinsamen, kurzzeitig deformierten Horizont.',
+      'Für eine fast kreisförmige Bahn gilt E ∝ −1/r und die abgestrahlte Leistung ist proportional zu r⁻⁵. Aus dE/dt = −P folgt dr/dt ∝ −r⁻³ und damit r⁴ ∝ τ. Die Kepler-Skalierung f ∝ r^(−3/2) ergibt f ∝ τ^(−3/8).',
+      'Kurz vor der Verschmelzung versagt das Potenzgesetz. Die starke Wechselwirkung lässt sich nicht durch Fortsetzen der Näherung bis τ = 0 berechnen.',
       'Im Ringdown klingt dieser über gedämpfte quasinormale Schwingungen in ein ruhiges Kerr-Loch ab.',
     ],
     symbols: [
@@ -194,10 +197,10 @@ export const ASTRO_ORBITAL_DERIVATIONS = {
   },
   saturnrings: {
     keyEquation: 'ω(r) = √(GM / r³)   &   m·(ω(r) − ω_Mond) = ±κ(r)',
-    principle: 'Kepler-Scherung und Lindblad-Resonanzen erzeugen die Cassini-Teilung',
+    principle: 'Kepler-Scherung und die Resonanz am äußeren Rand des B-Rings',
     steps: [
       'Unzählige Eispartikel umkreisen Saturn auf nahezu kreisförmigen Keplerbahnen mit radial abfallender Winkelgeschwindigkeit ω ∝ r^(−3/2).',
-      'Wo die Umlaufzeit genau im 2:1-Verhältnis zum Mond Mimas steht, regt eine innere Lindblad-Resonanz Bahnexzentrizitäten an und fegt eine rund 4.800 km breite Lücke (Cassini-Teilung) frei.',
+      'Am Außenrand des B-Rings laufen Teilchen ungefähr zweimal pro Umlauf des Mondes Mimas um Saturn. Die 2:1-Resonanz beeinflusst diesen Rand. Die gesamte Cassini-Teilung ist weder leer noch durch diese einzelne Gleichung erklärt.',
     ],
     symbols: [
       { sym: 'ω(r)', meaning: 'Keplersche Winkelgeschwindigkeit im Ringabstand r' },
@@ -209,7 +212,7 @@ export const ASTRO_ORBITAL_DERIVATIONS = {
     principle: 'Projektionseffekt beim Überholen zweier koplanarer Keplerbahnen',
     steps: [
       'Da innere Planeten nach Keplers drittem Gesetz T² ∝ a³ deutlich schneller umlaufen (ω₁ > ω₂), überholt die Erde äußere Planeten wie Mars alle synodischen Perioden.',
-      'In der relativen Sichtlinie r_Mars − r_Erde kehrt sich die scheinbare Winkelbewegung vor dem Sternhimmel um und beschreibt eine Rückwärtsschleife.',
+      'Beim Überholen kann die scheinbare Winkelgeschwindigkeit der Sichtlinie vorübergehend ihr Vorzeichen wechseln. Im exakt ebenen Fall läuft der Punkt auf derselben Linie zurück. Erst ein Höhenunterschied ermöglicht eine Schleife am Himmel.',
     ],
     symbols: [
       { sym: 'λ_app', meaning: 'Scheinbare ekliptikale Länge am Nachthimmel' },
@@ -222,7 +225,7 @@ export const ASTRO_ORBITAL_DERIVATIONS = {
     steps: [
       'Zwei gemeinsame äußere Tangenten zwischen Sonne (Radius R_⊙) und Mond (R_☾) laufen in einem Konuspunkt hinter dem Mond zusammen.',
       'Da Sonne etwa 400-mal größer und zugleich ~400-mal weiter entfernt ist als der Mond, erscheinen beide am Himmel fast identisch groß (≈ 0,5°).',
-      'Je nach aktuellem Mondabstand trifft entweder die Kernschattenspitze die Erde (totale Finsternis) oder endet knapp davor (ringförmig).',
+      'Bei zentraler Bedeckung ist die Finsternis total, wenn der Beobachter innerhalb des Kernschattens liegt. Hinter der Schattenspitze sieht er einen Ring. Die Länge in der Formel wird von der Mondmitte aus gemessen.',
     ],
     symbols: [
       { sym: 'R_Umbra', meaning: 'Länge des Kernschattenkegels hinter dem Mond' },

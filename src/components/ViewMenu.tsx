@@ -44,7 +44,23 @@ interface Scenery {
   toggleBackdrop: () => void;
 }
 
+function ViewGroup({ title, subtitle, active, initial, children }: {
+  title: string; subtitle?: string; active?: boolean; initial?: boolean; children: React.ReactNode;
+}) {
+  return <details name="view-options" open={initial} onToggle={event => {
+    const group = event.currentTarget;
+    if (group.open) group.querySelector('summary')?.scrollIntoView({block:'nearest'});
+  }}>
+    <summary><span>{title}{subtitle && <small>{subtitle}</small>}</span>
+      {active && <small>Aktiv</small>}<ChevronDown size={16} aria-hidden="true"/>
+    </summary>
+    {children}
+  </details>;
+}
+
 interface ViewMenuProps {
+  expandedTools: boolean;
+  onToggleTools: () => void;
   scenery: Scenery;
   paletteId: PaletteId;
   wireframe: boolean;
@@ -158,7 +174,6 @@ const PalettePicker: React.FC<{
       <SwitchRow label="Themenfarben" checked={scenery.worldColors} onToggle={scenery.toggleColors} palette={palette} />
       <SwitchRow label="Hintergrund" checked={scenery.backdrop} onToggle={scenery.toggleBackdrop} palette={palette} />
       <ThemeSwitch palette={palette} />
-      <TasksSwitch palette={palette} />
     </>
   );
 };
@@ -581,6 +596,8 @@ export const CameraMenu: React.FC<{
 
 /** All view options in one sheet for phones, where the bar has no room. */
 export const ViewMenu: React.FC<ViewMenuProps> = ({
+  expandedTools,
+  onToggleTools,
   paletteId,
   wireframe,
   particlesVisible,
@@ -631,6 +648,57 @@ export const ViewMenu: React.FC<ViewMenuProps> = ({
   const palette = PALETTES[paletteId];
   const [glowSettingsOpen, setGlowSettingsOpen] = useState(false);
 
+  const analysis = (
+      <ViewGroup title={has2DAnalysis ? 'Tangente, Integral und Messen' : is2D ? 'Abstand messen' : 'Messen und Schneiden'} initial={has2DAnalysis} active={measureEnabled || (!is2D && clippingConfig.enabled) || (has2DAnalysis && (showTangent || showIntegral))}>
+        {is2D && has2DAnalysis && onToggleTangent && onToggleIntegral && (
+          <>
+            {onToggleAnimateTangent && onChangeTangentSpeed ? (
+              <TangentControls
+                idPrefix="view"
+                showTangent={showTangent}
+                animateTangent={animateTangent}
+                tangentSpeed={tangentSpeed}
+                palette={palette}
+                onToggleTangent={onToggleTangent}
+                onToggleAnimateTangent={onToggleAnimateTangent}
+                onChangeTangentSpeed={onChangeTangentSpeed}
+              />
+            ) : (
+              <SwitchRow
+                label="Tangente & Ableitung f′(x)"
+                shortcut="T"
+                checked={showTangent}
+                palette={palette}
+                onToggle={onToggleTangent}
+              />
+            )}
+            <SwitchRow
+              label="Fläche / Integral ∫ f(x) dx"
+              shortcut="I"
+              checked={showIntegral}
+              palette={palette}
+              onToggle={onToggleIntegral}
+            />
+            {(showTangent || showIntegral) && <SwitchRow label="Rechenhinweise" className="flex md:hidden"
+              checked={calloutsVisible} palette={palette} onToggle={onToggleCallouts} />}
+          </>
+        )}
+        <SwitchRow
+          label={is2D ? 'Abstand messen' : '3D-Abstand messen'}
+          shortcut="D"
+          checked={measureEnabled}
+          palette={palette}
+          onToggle={onToggleMeasure}
+        />
+        {!is2D && (
+          <ClipControls
+            config={clippingConfig}
+            palette={palette}
+            onChange={onChangeClippingConfig}
+          />
+        )}
+      </ViewGroup>
+  );
   return (
     <MenuPanel
       id="phi-view-menu"
@@ -639,9 +707,9 @@ export const ViewMenu: React.FC<ViewMenuProps> = ({
       triggerId={VIEW_MENU_TRIGGER_ID}
       onClose={onClose}
     >
-      <section className="mt-3">
-        <GroupTitle>Darstellung</GroupTitle>
-        <PalettePicker scenery={scenery} paletteId={paletteId} onSelect={onSelectPalette} />
+      <div className="view-groups">
+      {has2DAnalysis && analysis}
+      <ViewGroup title={is2D ? 'Darstellung' : 'Drahtgitter und Achsen'} initial={!has2DAnalysis}>
         {!is2D && (
           <SwitchRow label="Drahtgitter" shortcut="W" checked={wireframe} palette={palette} onToggle={onToggleWireframe} />
         )}
@@ -676,10 +744,12 @@ export const ViewMenu: React.FC<ViewMenuProps> = ({
         )}
         {/* Callout boxes are only drawn from the md breakpoint up */}
         <SwitchRow label="Hinweise am Modell" shortcut="C" checked={calloutsVisible} palette={palette} onToggle={onToggleCallouts} className="hidden md:flex" />
-      </section>
-
-      <section className="mt-3 pt-2.5 border-t border-white/[0.08]">
-        <GroupTitle>Effekte</GroupTitle>
+      </ViewGroup>
+      {!has2DAnalysis && analysis}
+      <ViewGroup title="Farbe und Hintergrund" subtitle={palette.label}>
+        <PalettePicker scenery={scenery} paletteId={paletteId} onSelect={onSelectPalette} />
+      </ViewGroup>
+      <ViewGroup title="Licht und Glow">
         {!is2D && (
           <>
             <SwitchRow
@@ -734,59 +804,8 @@ export const ViewMenu: React.FC<ViewMenuProps> = ({
             />
           </div>
         )}
-      </section>
-
-      <section className="mt-3 pt-2.5 border-t border-white/[0.08]">
-        <GroupTitle>{is2D ? 'Analyse' : 'Analyse & Schnitt-Ebene'}</GroupTitle>
-        {is2D && has2DAnalysis && onToggleTangent && onToggleIntegral && (
-          <>
-            {onToggleAnimateTangent && onChangeTangentSpeed ? (
-              <TangentControls
-                idPrefix="view"
-                showTangent={showTangent}
-                animateTangent={animateTangent}
-                tangentSpeed={tangentSpeed}
-                palette={palette}
-                onToggleTangent={onToggleTangent}
-                onToggleAnimateTangent={onToggleAnimateTangent}
-                onChangeTangentSpeed={onChangeTangentSpeed}
-              />
-            ) : (
-              <SwitchRow
-                label="Tangente & Ableitung f′(x)"
-                shortcut="T"
-                checked={showTangent}
-                palette={palette}
-                onToggle={onToggleTangent}
-              />
-            )}
-            <SwitchRow
-              label="Fläche / Integral ∫ f(x) dx"
-              shortcut="I"
-              checked={showIntegral}
-              palette={palette}
-              onToggle={onToggleIntegral}
-            />
-          </>
-        )}
-        <SwitchRow
-          label={is2D ? 'Abstand messen' : '3D-Abstand messen'}
-          shortcut="D"
-          checked={measureEnabled}
-          palette={palette}
-          onToggle={onToggleMeasure}
-        />
-        {!is2D && (
-          <ClipControls
-            config={clippingConfig}
-            palette={palette}
-            onChange={onChangeClippingConfig}
-          />
-        )}
-      </section>
-
-      <section className="mt-3 pt-2.5 border-t border-white/[0.08]">
-        <GroupTitle>{is2D ? '2D-Ansicht' : 'Kamera'}</GroupTitle>
+      </ViewGroup>
+      <ViewGroup title={is2D ? 'Zentrieren und Neustart' : 'Kamera und Drehung'}>
         {is2D ? (
           <div className="space-y-1">
             {onReset2DGrowth && (
@@ -821,10 +840,8 @@ export const ViewMenu: React.FC<ViewMenuProps> = ({
             </div>
           </>
         )}
-      </section>
-
-      <section className="mt-3 pt-2.5 border-t border-white/[0.08]">
-        <GroupTitle>Vorführung</GroupTitle>
+      </ViewGroup>
+      <ViewGroup title={document.fullscreenEnabled ? 'Vorführung und Vollbild' : 'Vorführung'}>
         {document.fullscreenEnabled && (
           <SwitchRow label="Vollbild" shortcut="F" checked={fullscreen} palette={palette} onToggle={onToggleFullscreen} />
         )}
@@ -833,7 +850,13 @@ export const ViewMenu: React.FC<ViewMenuProps> = ({
           onChange={onChangePresentation}
           onStart={onStartPresentation}
         />
-      </section>
+      </ViewGroup>
+      <ViewGroup title="Bedienung und Lernen">
+        <TasksSwitch palette={palette} />
+        <SwitchRow label="Erweiterte Werkzeugleiste" className="hidden min-[1161px]:flex"
+          checked={expandedTools} palette={palette} onToggle={onToggleTools} />
+      </ViewGroup>
+      </div>
     </MenuPanel>
   );
 };

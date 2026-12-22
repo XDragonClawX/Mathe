@@ -53,7 +53,7 @@ export const ASTRO_PHYSICS_PATTERNS: PatternDef[] = [
       { key: 'speed', label: 'Tempo', min: 0, max: 2.5, step: 0.05, defaultValue: 0.9, unit: '×', decimals: 2 },
     ],
     formatFormula: (v) =>
-      `T₁ : T₂ = ${Math.round(v.ratioA)} : ${Math.round(v.ratioB)} · ${Math.round(v.planets)} Planeten`,
+      `T₁ : T₂ = ${Math.round(v.ratioA)} : ${Math.max(Math.round(v.ratioA) + 1, Math.round(v.ratioB))} · ${Math.round(v.planets)} Planeten`,
     cameraPosition: [5.4, 5.8, 6.4],
     cameraTarget: [0, 0.0, 0],
   },
@@ -312,7 +312,7 @@ export const ASTRO_PHYSICS_PATTERNS: PatternDef[] = [
       { key: 'speed', label: 'Tempo', min: 0, max: 2.5, step: 0.05, defaultValue: 0.85, unit: '×', decimals: 2 },
     ],
     formatFormula: (v) =>
-      `R(t) = (E₀/ρ₀)^(1/5)·t^(2/5) · E₀ = ${v.energy.toFixed(2)}`,
+      `R(t) ∝ (E₀/ρ₀)^(1/5)·t^(2/5) · E₀ = ${v.energy.toFixed(2)}`,
     cameraPosition: [5.8, 4.0, 6.6],
     cameraTarget: [0, 0.0, 0],
   },
@@ -348,7 +348,7 @@ export const ASTRO_PHYSICS_PATTERNS: PatternDef[] = [
       { key: 'speed', label: 'Tempo', min: 0, max: 2.5, step: 0.05, defaultValue: 0.55, unit: '×', decimals: 2 },
     ],
     formatFormula: (v) =>
-      `L = 4πR²σT⁴ · L ∝ M^3,5 · ${Math.round(v.stars)} Sterne`,
+      `L = 4πR²σT⁴ · R ∝ √L/T² · ${Math.round(v.stars)} Sterne`,
     cameraPosition: [6.4, 4.2, 7.2],
     cameraTarget: [0, 0.0, 0],
   },

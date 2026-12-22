@@ -405,6 +405,7 @@ export function buildWave(
 
   return {
     group,
+    getLessonAnchors: () => [peakPos],
     updateGeometry(values, palette) {
       deform(values, palette, phase);
     },
@@ -1357,6 +1358,7 @@ export function buildFourier(
 
   return {
     group,
+    getLessonAnchors: () => [tipSphere.position.toArray(), waveHead.position.toArray(), waveHead.position.toArray()],
     updateGeometry(values, palette) {
       updateFourier(values, palette, phase);
     },

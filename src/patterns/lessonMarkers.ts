@@ -1,6 +1,6 @@
 import { PATTERN_CALLOUTS } from './callouts';
 import { clockRate } from './clockRates';
-import { is2DPattern } from './categories';
+import { visualLessons } from './visualLessons';
 import { WALKS, type WalkId } from './walkthroughs';
 
 type Point = [number, number, number];
@@ -10,7 +10,41 @@ export interface LessonGuide { markers: Marker[]; connect?: boolean; previous?: 
 const fixed = (x: number) => x.toFixed(2).replace('.', ',');
 
 export function lessonGuide(id: WalkId, step: number, v: Record<string, number>): LessonGuide {
-  if (is2DPattern(id)) return { markers: [] };
+  if (id === 'plotter2d') return { connect: true, markers: [
+    {hint: 0, label: 'Ursprung'}, {hint: 1, label: 'h = ' + fixed(v.secantH)},
+  ]};
+  if (id === 'linear2d' || id === 'exponential2d') {
+    const start = step === 0 || step === 3;
+    return { markers: [{hint: start ? 2 : 0, label: start ? 'f(0)' :
+      id === 'linear2d' ? 'm = ' + fixed(v.slope) : 'k = ' + fixed(v.rate)}] };
+  }
+  if (id === 'parabola2d') {
+    const r = Math.sqrt(-v.k / v.a);
+    return step === 1 && r > 0 ? {markers: [
+      {point:[v.h-r,0,0],label:'x₁ = ' + fixed(v.h-r)}, {point:[v.h+r,0,0],label:'x₂ = ' + fixed(v.h+r)},
+    ]} : {markers:[{hint:0,label:step === 2 ? 'Hochpunkt' : 'Scheitel'}]};
+  }
+  if (id === 'doubleslit' && step < 2) return {connect:true, markers:[
+    {hint:0,label:'Spalt A'}, {hint:2,label:'d = ' + fixed(v.slitSep)},
+  ]};
+  const pair = (a:number, labelA:string, b:number, labelB:string, connect=false): LessonGuide =>
+    ({ connect, markers: [{hint:a,label:labelA},{hint:b,label:labelB}] });
+  if (id === 'lagrange') return step === 2 ? pair(0,'L₄',2,'L₅') : pair(3,'Masse 1',4,'Masse 2',true);
+  if (id === 'retrograde' && step < 2) return pair(2,'Beobachter',1,'Äußerer Planet',step === 1);
+  if (id === 'threebody') return pair(0,'Körper 1',step === 1 ? 2 : 1,step === 1 ? 'Körper 3' : 'Körper 2',true);
+  if (id === 'resonance') return pair(0,'Innen',1,'Außen');
+  if (id === 'expansion') return pair(1,'Galaxie A',2,'Galaxie B',true);
+  if (id === 'nbody') return pair(0,'Körper A',2,'Körper B',true);
+  if (id === 'hohmann' && step < 2) return pair(2,'Start',0,'Ziel',true);
+  if (id === 'bhmerger' && step === 0) return pair(0,'Kern A',2,'Kern B');
+  if (id === 'galaxymerge' && step !== 1) return pair(0,'Kern A',2,'Kern B');
+  if (id === 'mitosis') return step === 0 ? pair(0,'Pol A',3,'Pol B') : step === 2 ?
+    {markers:[{point:[0,0,0],label:'Einschnürung'}]} : pair(1,'Kopie A',2,'Kopie B',true);
+  if (id === 'eclipse' && step === 2) return pair(1,'Knoten A',2,'Knoten B');
+  if (id === 'eclipse' && step === 1) return {markers:[{hint:3,label:'Mond'}]};
+  if (id === 'pendulum') return {connect:true, markers: step === 0 ? [
+    {hint:0,label:'Aufhängung'}, {hint:2,label:'Gelenk'},
+  ] : [{hint:2,label:'Gelenk'}, {hint:1,label:step === 1 ? 'L₂ = ' + fixed(v.length2) : 'Spurende'}]};
   if (id === 'timedilation') return {markers: [
     { live: 0, label: 'A · innen ' + fixed(10 * clockRate(v.mass, 0)) + ' s' },
     { live: 1, label: 'B · außen ' + fixed(10 * clockRate(v.mass, 1)) + ' s' },
@@ -46,15 +80,17 @@ export function lessonGuide(id: WalkId, step: number, v: Record<string, number>)
     {live:0, label:'Innen · ' + (v.polygon * Math.sin(Math.PI/v.polygon)).toFixed(4).replace('.',',')},
     {live:1, label:'Außen · ' + (v.polygon * Math.tan(Math.PI/v.polygon)).toFixed(4).replace('.',',')},
   ]};
-  // General orientation uses the same local landmarks as the model's information boxes.
-  const hints = PATTERN_CALLOUTS[id];
-  if (!hints.length) return {markers: []};
-  const { title, body } = WALKS[id][step];
-  const text = (title + ' ' + body).toLocaleLowerCase('de');
-  const relevant = hints.findIndex(item => item.label.toLocaleLowerCase('de')
-    .split(/[^a-zäöüß]+/).some(word => word.length >= 5 && text.includes(word)));
-  const hint = relevant >= 0 ? relevant : step % hints.length;
-  const spec = hints[hint];
-  return {markers:[{hint, point:spec.anchor(v), label:spec.label}]};
+  const focus = visualLessons[id]!.steps[step];
+  const spec = PATTERN_CALLOUTS[id][focus.anchor];
+  const extra: Record<string,string> = {
+    theta: 'θ', phi: 'φ', tilt: 'i', sigma: 'σ', tempMax: 'T', phaseDeg: 'φ',
+    amplitude: 'A', eccentricity: 'e', rho: 'ρ', gravity: 'g', spin: 'a*',
+    n: 'n', m: 'm', omegaM: 'Ωₘ', omegaL: 'ΩΛ', petals: 'n', probe: 'n',
+    orderM: 'm', degreeL: 'ℓ', efolds: 'N', slitSep: 'd', wavelength: 'λ',
+  };
+  const symbol = extra[focus.key];
+  const value = Number(v[focus.key].toFixed(3)).toLocaleString('de-DE');
+  const label = symbol ? focus.label + ' · ' + symbol + '=' + value : focus.label;
+  return {markers:[{hint:focus.anchor, point:spec.anchor(v), label}]};
 }
 
