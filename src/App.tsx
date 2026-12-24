@@ -727,6 +727,7 @@ export default function App() {
   const tourActive = Boolean(activeTour);
   useEffect(() => {
     controllerRef.current?.setTopInset(tourActive);
+    if (!tourActive) controllerRef.current?.setJourney(null);
   }, [tourActive]);
 
   const handleToggleSound = useCallback(() => {

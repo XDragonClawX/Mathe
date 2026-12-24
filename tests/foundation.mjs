@@ -14,6 +14,7 @@ import { resolveCalloutText } from '../src/patterns/callouts/types.ts';
 import { PATTERN_DERIVATIONS } from '../src/patterns/derivations.ts';
 import { nextDiscovery, RELATED_PATTERNS } from '../src/patterns/related.ts';
 import { GUIDED_TOURS } from '../src/patterns/tours.ts';
+import { mixPoses, poseOf } from '../src/engine/cameraPath.ts';
 import { PATTERNS, PALETTES, isPatternId, sanitizePatternValues, valueSpecs } from '../src/patterns/types.ts';
 import { advanceMotions, startMotion } from '../src/patterns/parameterMotion.ts';
 import { parseHash, buildHash } from '../src/utils/shareLink.ts';
@@ -238,6 +239,13 @@ for (const tour of GUIDED_TOURS) {
     const entry = MODEL_CATALOG[stop.patternId];
     assert.ok(entry.stops.some(s => s.tourId === tour.id && s.index === index));
     if (stop.paletteId) assert.ok(PALETTES[stop.paletteId]);
+    // Die Kamerafahrt muss fertig sein, bevor „Auto“ nach 11 Sekunden weiterschaltet
+    const moves = stop.camera ?? [];
+    assert.ok(moves.reduce((sum, m) => sum + m.seconds, 0) <= 11, `${tour.id} ${index}: Fahrt zu lang`);
+    for (const m of moves) {
+      assert.ok(m.seconds > 0);
+      assert.ok(Math.abs(m.tilt ?? 0) <= 85 && (m.zoom ?? 1) >= 0.3 && (m.zoom ?? 1) <= 1.5, `${tour.id} ${index}`);
+    }
     const safe = sanitizePatternValues(stop.patternId, stop.values);
     for (const [key, value] of Object.entries(stop.values ?? {})) {
       assert.equal(safe[key], value, tour.id + '/' + stop.patternId + '.' + key);
@@ -465,3 +473,18 @@ assert.deepEqual(readReviews(),{});
 assert.equal(loadLearningNotes().fibonacci,'Test');
 assert.equal(reviewRound(learningPlan(ids,new Set(),new Set()).tasks,{}).cards[0].priority,2);
 console.log('Lernrunde, Wiederholungen und Rückmeldungen geprüft.');
+
+// Kamerafahrt: genaue Endpunkte, kürzester Weg herum, gleichmäßiger Zoom
+{
+  const from = poseOf({ angle: 170, tilt: 0, seconds: 1 }, [0, 0, 8], [0, 0, 0]);
+  const to = poseOf({ angle: -170, tilt: 30, zoom: 0.5, target: [1, 2, 3], seconds: 1 }, [0, 0, 8], [0, 0, 0]);
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} statt ${b}`);
+  near(mixPoses(from, to, 0).radius, 8);
+  const end = mixPoses(from, to, 2);
+  near(end.radius, 4);
+  near(end.phi, Math.PI / 3);
+  near(end.theta, 190 * Math.PI / 180);
+  assert.deepEqual(end.target, [1, 2, 3]);
+  near(mixPoses(from, to, 0.5).radius, Math.sqrt(32));
+  near(mixPoses(from, to, 0.5).theta, Math.PI);
+}

@@ -1,4 +1,5 @@
 import { createWorldBackdrop } from './worldBackdrop';
+import { mixPoses, poseOf, type CameraMove, type CameraPose } from './cameraPath';
 import { worldFor } from '../patterns/worlds';
 import { projectSound } from './projectSound';
 import * as THREE from 'three';
@@ -518,6 +519,7 @@ export class MathSceneController {
 
     // Cancel automated camera transition & yield auto-orbit when user interacts
     this.handleControlsStart = () => {
+      this.journey = null;
       this.cancelCameraTransition();
       this.currentAutoOrbitRate = 0;
       this.isUserDragging = true;
@@ -746,6 +748,7 @@ export class MathSceneController {
         const hit = hitTestHandle(e.clientX, e.clientY, e.pointerType === 'touch');
         if (hit && this.activePattern?.onDragHandle) {
           e.stopImmediatePropagation();
+          this.journey = null;
           this.cancelCameraTransition();
           this.activeDragHandle = hit;
           this.hoveredHandleId = hit.id;
@@ -1410,6 +1413,8 @@ export class MathSceneController {
   }
 
   public setAutoOrbit(enabled: boolean): void {
+    // Wer „Drehen“ umschaltet, will selbst bestimmen
+    if (enabled !== this.autoOrbit) this.journey = null;
     this.autoOrbit = enabled;
     if (enabled) {
       this.orbitResumeDelay = 0;
@@ -1493,6 +1498,7 @@ export class MathSceneController {
   }
 
   public resetCamera(): void {
+    this.journey = null;
     this.userOverrode2DZoom = false;
     const pDef = PATTERN_MAP[this.currentPatternId];
     this.beginCameraTransition(pDef.cameraPosition, pDef.cameraTarget, false);
@@ -1500,6 +1506,7 @@ export class MathSceneController {
   }
 
   public applyCameraPreset(preset: CameraPreset): void {
+    this.journey = null;
     const pDef = PATTERN_MAP[this.currentPatternId];
     const [tx, ty, tz] = pDef.cameraTarget;
     const baseDist = Math.max(
@@ -1562,6 +1569,7 @@ export class MathSceneController {
     localPt: [number, number, number],
     distance = 3.8
   ): void {
+    this.journey = null;
     const worldTarget = new THREE.Vector3(localPt[0], localPt[1], localPt[2]);
     if (this.activePattern?.group) {
       this.activePattern.group.updateMatrixWorld(true);
@@ -1672,6 +1680,14 @@ export class MathSceneController {
     this.camTransitionActive = true;
   }
 
+  /** Kamerafahrt der aktuellen Reisestation */
+  private journey: {
+    id: PatternId;
+    moves: CameraMove[];
+    index: number;
+    time: number;
+    from: CameraPose | null;
+  } | null = null;
   private frontPattern: ActivePatternObject | null = null;
   private frontView = false;
   private frontTurn = 0;
@@ -1888,6 +1904,89 @@ export class MathSceneController {
       this.camera.position.copy(this.controls.target).add(this._orbitOffset);
       this.controls.update();
     }
+  }
+
+  /**
+   * Startet eine ruhige Kamerafahrt, sobald das Modell da ist. Eigenes Drehen,
+   * Zoomen oder Ziehen beendet sie sofort. null bricht ab und kehrt zurück.
+   */
+  public setJourney(id: PatternId, moves: CameraMove[] | undefined): void;
+  public setJourney(id: null): void;
+  public setJourney(id: PatternId | null, moves?: CameraMove[]): void {
+    const running = this.journey;
+    this.journey = id && moves?.length ? { id, moves, index: 0, time: 0, from: null } : null;
+    if (!id && running?.from && running.id === this.currentPatternId) {
+      const { cameraPosition, cameraTarget } = PATTERN_MAP[this.currentPatternId];
+      this.beginCameraTransition(cameraPosition, cameraTarget, false);
+    }
+    this.requestRender();
+  }
+
+  private journeyPose(move: CameraMove): CameraPose {
+    const { cameraPosition, cameraTarget } = PATTERN_MAP[this.currentPatternId];
+    const pose = poseOf(move, cameraPosition, cameraTarget);
+    pose.radius = THREE.MathUtils.clamp(
+      pose.radius * this.framingScale,
+      this.controls.minDistance,
+      this.controls.maxDistance
+    );
+    pose.phi = THREE.MathUtils.clamp(pose.phi, 0.08, this.controls.maxPolarAngle);
+    return pose;
+  }
+
+  private applyPose(pose: CameraPose): void {
+    this.controls.target.set(...pose.target);
+    this._orbitSpherical.set(pose.radius, pose.phi, pose.theta);
+    this._orbitOffset.setFromSpherical(this._orbitSpherical);
+    this.camera.position.copy(this.controls.target).add(this._orbitOffset);
+    this.camera.lookAt(this.controls.target);
+  }
+
+  /** Führt die Kamerafahrt fort. Liefert true, solange sie die Kamera hält. */
+  private stepJourney(delta: number, playing: boolean): boolean {
+    const journey = this.journey;
+    if (!journey || journey.id !== this.currentPatternId || !this.activePattern) return false;
+    if (this.isUserDragging) {
+      this.journey = null;
+      return false;
+    }
+    this.frontTurn = 0;
+    const last = journey.moves.length - 1;
+    if (this.prefersReducedMotion) {
+      // Ohne Fahrt direkt zur wichtigen Ansicht
+      if (!journey.from) {
+        journey.from = this.journeyPose(journey.moves[last]);
+        this.applyPose(journey.from);
+      }
+      return true;
+    }
+    if (!playing) return true;
+    if (!journey.from) {
+      this._orbitOffset.copy(this.camera.position).sub(this.controls.target);
+      this._orbitSpherical.setFromVector3(this._orbitOffset);
+      journey.from = {
+        theta: this._orbitSpherical.theta,
+        phi: this._orbitSpherical.phi,
+        radius: this._orbitSpherical.radius,
+        target: this.controls.target.toArray(),
+      };
+    }
+    journey.time += delta;
+    const move = journey.moves[journey.index];
+    const goal = this.journeyPose(move);
+    const done = journey.time >= move.seconds;
+    if (done && journey.index < last) {
+      journey.from = goal;
+      journey.index++;
+      journey.time = 0;
+    }
+    const pose = done ? goal : mixPoses(journey.from, goal, journey.time / move.seconds);
+    if (done && journey.index === last && this.autoOrbit) {
+      // Am Ziel nur noch leicht schwanken, damit die Ansicht erhalten bleibt
+      pose.theta += 0.07 * Math.sin((journey.time - move.seconds) * 0.35);
+    }
+    this.applyPose(pose);
+    return true;
   }
 
   /** Merkt, wann ein Modell flach wird oder sich wieder in den Raum öffnet. */
@@ -2225,6 +2324,8 @@ export class MathSceneController {
       this.trackFrontView();
       if (this.camTransitionActive) {
         this.stepCameraSpring(delta);
+      } else if (this.stepJourney(delta, activePlay)) {
+        this.currentAutoOrbitRate = 0;
       } else if (this.frontTurn > 0 && !this.isUserDragging) {
         this.stepFrontTurn(delta);
       } else if (

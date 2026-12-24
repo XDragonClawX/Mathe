@@ -55,12 +55,7 @@ export function useTours({
         setAllValues(allValuesRef.current);
       }
       selectPatternRef.current(stop.patternId, false, false, stop.paletteId);
-      if (stop.cameraPreset && stop.cameraPreset !== 'default') {
-        const preset = stop.cameraPreset;
-        requestAnimationFrame(() => {
-          controllerRef.current?.applyCameraPreset(preset);
-        });
-      }
+      controllerRef.current?.setJourney(stop.patternId, stop.camera);
     },
     [allValuesRef, setAllValues, controllerRef, selectPatternRef]
   );
