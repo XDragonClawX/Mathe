@@ -1,3 +1,4 @@
+import { harmonicAmp } from '../patterns/fourierSeries';
 import * as THREE from 'three';
 import { PaletteConfig, PatternId } from '../patterns/types';
 
@@ -295,8 +296,8 @@ export function createParticleField(
           const x = -3.8 + u * 9.8;
           const env = 0.4 + Math.sin(u * Math.PI) * 0.9;
           const sampleT = t * 1.2 - u * 7.2;
-          const h1 = values.h1 ?? 1;
-          const h3 = values.h3 ?? 0.33;
+          const h1 = harmonicAmp(values, 1);
+          const h3 = harmonicAmp(values, 3);
           const waveY =
             (h1 * Math.sin(freq * sampleT) + h3 * Math.sin(3 * freq * sampleT)) * amp;
           const spreadAngle = swarmPhase[i] + t * 0.7;

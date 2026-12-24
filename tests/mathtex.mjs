@@ -22,3 +22,16 @@ if (process.env.SHOW) for (const p of PATTERNS.slice(0, +process.env.SHOW)) {
 console.log(`${parts} Formelteile, ${fallback.length} als Klartext.`);
 if (fallback.length) console.log(fallback.join('\n'));
 assert.ok(fallback.length <= parts * 0.05, 'Zu viele Formeln nicht setzbar');
+
+// Weitblick der Primzahl-Treppe gegen bekannte Werte, Rechteck-Reihe gegen 4/π-Grenzwert
+const { primePi, offsetLi, viewLimit } = await import('../src/patterns/primeCounting.ts');
+const { fourierHarmonics } = await import('../src/patterns/fourierSeries.ts');
+const { strict: check } = await import('node:assert');
+check.deepEqual([100, 1000, 1e6].map(primePi), [25, 168, 78498]);
+check.ok(Math.abs(offsetLi(1e6) - 78626.5) < 0.1);
+check.equal(viewLimit({ limit: 100, far: 4 }), 1e6);
+check.equal(viewLimit({ limit: 100 }), 100);
+const plateau = fourierHarmonics({ terms: 50 }).reduce((sum, { k, amp }) => sum + amp * Math.sin(k * Math.PI / 2), 0);
+check.ok(Math.abs(plateau - Math.PI / 4) < 0.006);
+check.equal(fourierHarmonics({ terms: 0, h2: 0.5 })[1].amp, 0.5);
+console.log('Primzahlzählung und Rechteck-Reihe geprüft.');

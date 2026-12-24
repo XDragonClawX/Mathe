@@ -1,3 +1,4 @@
+import { harmonicAmp } from '../../patterns/fourierSeries';
 import { PatternId } from '../../patterns/types';
 import {
   listTwinPairs,
@@ -1003,7 +1004,7 @@ export function stepNatureChaosTone(ctx: StepContext): StepResult | null {
     case 'fourier': {
       const activeHarmonics: Array<{ k: number; amp: number }> = [];
       for (let k = 1; k <= 8; k++) {
-        const a = v[`h${k}`] ?? 0;
+        const a = harmonicAmp(v, k);
         if (a > 0.03) activeHarmonics.push({ k, amp: a });
       }
       const fBase = root * (v.frequency ?? 1.0);

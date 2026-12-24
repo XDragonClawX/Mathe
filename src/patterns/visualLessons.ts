@@ -62,6 +62,8 @@ export const visualLessons: Partial<Record<PatternId, VisualLesson>> = {
       { anchor: 1, label: 'Teiler zählen', key: 'probe' },
       { anchor: 1, label: 'Nur zwei Teiler', key: 'probe' },
       { anchor: 0, label: 'Zählsprünge', key: 'limit' },
+      { anchor: 0, label: 'Feinere Stufen', key: 'far' },
+      { anchor: 0, label: 'Glatte Linie', key: 'far' },
     ],
   },
   fibSphere: {
@@ -633,6 +635,7 @@ export const visualLessons: Partial<Record<PatternId, VisualLesson>> = {
       { anchor: 0, label: 'Grundton', key: 'h3' },
       { anchor: 0, label: 'Oberton', key: 'h3' },
       { anchor: 2, label: 'Summe', key: 'h5' },
+      { anchor: 1, label: 'Überschwinger', key: 'terms' },
     ],
   },
   resonance: {

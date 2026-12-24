@@ -1,3 +1,4 @@
+import { harmonicAmp } from '../patterns/fourierSeries';
 import type { Mix } from './preferences';
 import { AudioClock } from './AudioClock';
 import { worldFor } from '../patterns/worlds';
@@ -598,14 +599,14 @@ export class AmbientSynth {
       const fBase = root * (v.frequency ?? 1.0);
       const ampScale = Math.min(1.2, (v.amplitude ?? 1.25) / 1.25);
       let sum = 0;
-      for (let k = 1; k <= 8; k++) sum += v[`h${k}`] ?? 0;
+      for (let k = 1; k <= 8; k++) sum += harmonicAmp(v, k);
       const norm = sum > 0.01 ? 0.58 / Math.max(1.1, sum) : 0;
 
       for (let i = 0; i < 8; i++) {
         const k = i + 1;
         this.additiveOscs[i].frequency.setTargetAtTime(fBase * k, now, 0.14);
         const targetGain = isFourier
-          ? Math.max(0.0001, (v[`h${k}`] ?? 0) * norm * ampScale)
+          ? Math.max(0.0001, harmonicAmp(v, k) * norm * ampScale)
           : 0.0001;
         this.additiveGains[i].gain.setTargetAtTime(targetGain, now, 0.14);
       }

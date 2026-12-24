@@ -1,3 +1,4 @@
+import { formatInt, viewLimit } from './primeCounting';
 import type { PatternId } from './schema';
 
 import { clockRate } from './clockRates';
@@ -41,7 +42,7 @@ export function readings(id: PatternId, v: Record<string, number>): Record<strin
       return { 'Grenze √N': Math.floor(Math.sqrt(n)) };
     }
     case 'primeCount': {
-      const n = Math.max(40, Math.min(180, Math.round(v.limit ?? 100)));
+      const n = viewLimit(v);
       return { 'N / ln(N)': n / Math.log(n) };
     }
     case 'galaxy': return { 'Winkel pro Arm (°)': 360 / v.arms };
@@ -84,7 +85,7 @@ export function observation(id: PatternId, values: Record<string, number>): stri
   if (id === 'planck') return `Maximum bei etwa ${Math.round(Object.values(reading)[0])} nm`;
   if (id === 'ulam') return `${values.size} × ${values.size} = ${a} Felder`;
   if (id === 'sieve') return `N = ${Math.round(values.limit ?? 100)} · Sieb bis p ≤ ${a}`;
-  if (id === 'primeCount') return `N = ${Math.round(values.limit ?? 100)} · N/ln(N) ≈ ${a}`;
+  if (id === 'primeCount') return `N = ${formatInt(viewLimit(values))} · N/ln(N) ≈ ${a}`;
   if (id === 'nbody') return `${values.bodies} Körper · ${a} Paare`;
   return `${Object.keys(reading)[0]} · ${a}`;
 }

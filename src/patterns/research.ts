@@ -61,7 +61,7 @@ export const missions: Partial<Record<PatternId, Mission[]>> = {
   ],
   fourier: [
     {slug:'third',type:'Zielaufgabe',title:'Die dritte Harmonische',key:'h3',
-      start:{amplitude:1,h1:1,h2:0,h3:0,h4:0,h5:0,h6:0,h7:0,h8:0},
+      start:{terms:0,amplitude:1,h1:1,h2:0,h3:0,h4:0,h5:0,h6:0,h7:0,h8:0},
       prompt:'Mische dem Grundton eine dritte Harmonische mit einem Viertel seiner Amplitude bei.',
       measure:v=>100*v.h3/v.h1,metric:'Anteil am Grundton in %',goal:25,
       hint:'Der Grundton hat Amplitude 1. Teile sie durch vier.',

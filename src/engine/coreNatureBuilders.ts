@@ -14,6 +14,7 @@ import {
   disposeObjectTree,
   sampleGradient,
 } from './builderShared';
+import { MAX_SERIES_TERMS, fourierHarmonics, seriesTerms } from '../patterns/fourierSeries';
 
 export function buildNautilus(
   initialValues: Record<string, number>,
@@ -1080,8 +1081,12 @@ export function buildFourier(
   initialPalette: PaletteConfig
 ): ActivePatternObject {
   const group = new THREE.Group();
-  const MAX_H = 8;
-  const WAVE_SAMPLES = 220;
+  const MAX_H = MAX_SERIES_TERMS;
+  // Fein genug für den 99. Oberton der Rechteck-Reihe
+  const WAVE_SAMPLES = 961;
+  // Das Band darunter braucht nur jede vierte Stützstelle
+  const RIB_STEP = 4;
+  const RIB_SAMPLES = (WAVE_SAMPLES - 1) / RIB_STEP + 1;
   const EPIC_X = -3.35;
   const WAVE_START_X = -1.15;
   const WAVE_LEN = 6.55;
@@ -1100,7 +1105,7 @@ export function buildFourier(
     const mat = new THREE.LineBasicMaterial({
       color: initialPalette.wire,
       transparent: true,
-      opacity: 0.42 - i * 0.032,
+      opacity: Math.max(0.14, 0.42 - i * 0.032),
       depthWrite: false,
     });
     const loop = new THREE.LineLoop(unitCircleGeo, mat);
@@ -1181,10 +1186,10 @@ export function buildFourier(
   const waveLine = new THREE.Line(waveGeo, waveMat);
   group.add(waveLine);
 
-  const ribPos = new Float32Array(WAVE_SAMPLES * 2 * 3);
-  const ribCol = new Float32Array(WAVE_SAMPLES * 2 * 3);
+  const ribPos = new Float32Array(RIB_SAMPLES * 2 * 3);
+  const ribCol = new Float32Array(RIB_SAMPLES * 2 * 3);
   const ribIndices: number[] = [];
-  for (let i = 0; i < WAVE_SAMPLES - 1; i++) {
+  for (let i = 0; i < RIB_SAMPLES - 1; i++) {
     const a = i * 2;
     ribIndices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
   }
@@ -1214,7 +1219,7 @@ export function buildFourier(
   function applyColors(palette: PaletteConfig) {
     activeColorHex = palette.core;
     ringMats.forEach((mat, idx) => {
-      sampleGradient(idx / MAX_H, palette, _colOut);
+      sampleGradient(Math.min(1, idx / 8), palette, _colOut);
       mat.color.copy(_colOut);
     });
     armMat.color.set(palette.core);
@@ -1237,10 +1242,11 @@ export function buildFourier(
     const freq = values.frequency ?? 1.0;
     const helix = values.helix ?? 0.45;
 
-    const amps: number[] = [];
-    for (let k = 1; k <= MAX_H; k++) {
-      amps.push(values[`h${k}`] ?? 0);
-    }
+    const terms = seriesTerms(values);
+    // Freie Töne dürfen unhörbar klein wegfallen, Reihenglieder nicht.
+    const harmonics = fourierHarmonics(values)
+      .map(({ k, amp }) => ({ k, r: amp * baseAmp }))
+      .filter(({ r }) => r > (terms > 0 ? 0 : 0.015));
 
     let cx = EPIC_X;
     let cy = 0;
@@ -1254,14 +1260,10 @@ export function buildFourier(
     joints.setMatrixAt(jointIdx++, _dummy.matrix);
 
     for (let i = 0; i < MAX_H; i++) {
-      const k = i + 1;
-      const r = amps[i] * baseAmp;
-      if (r <= 0.015) {
-        rings[i].visible = false;
-        continue;
-      }
-
-      rings[i].visible = true;
+      const harmonic = harmonics[i];
+      rings[i].visible = harmonic !== undefined;
+      if (!harmonic) continue;
+      const { k, r } = harmonic;
       rings[i].position.set(cx, cy, cz);
       rings[i].scale.set(r, r, 1);
 
@@ -1278,7 +1280,7 @@ export function buildFourier(
       cz = nz;
 
       _dummy.position.set(cx, cy, cz);
-      _dummy.scale.setScalar(0.82 - i * 0.04);
+      _dummy.scale.setScalar(terms > 0 ? Math.max(0.1, 0.82 / Math.sqrt(k)) : 0.82 - (k - 1) * 0.04);
       _dummy.updateMatrix();
       joints.setMatrixAt(jointIdx++, _dummy.matrix);
     }
@@ -1294,10 +1296,8 @@ export function buildFourier(
 
     let headY = 0;
     let headZ = 0;
-    for (let i = 0; i < MAX_H; i++) {
-      const r = amps[i] * baseAmp;
-      if (r <= 0.015) continue;
-      const angle = (i + 1) * freq * t;
+    for (const { k, r } of harmonics) {
+      const angle = k * freq * t;
       headY += Math.sin(angle) * r;
       headZ += Math.cos(angle) * r * helix * 0.92;
     }
@@ -1315,12 +1315,20 @@ export function buildFourier(
 
       let y = 0;
       let z = 0;
-      for (let h = 0; h < MAX_H; h++) {
-        const r = amps[h] * baseAmp;
-        if (r <= 0.015) continue;
-        const a = (h + 1) * freq * sampleT;
-        y += Math.sin(a) * r;
-        z += Math.cos(a) * r * helix * 0.92;
+      // cos/sin der Vielfachen durch Weiterdrehen statt je Glied neu berechnet
+      const c1 = Math.cos(freq * sampleT);
+      const s1 = Math.sin(freq * sampleT);
+      let c = 1;
+      let s = 0;
+      let at = 0;
+      for (const { k, r } of harmonics) {
+        for (; at < k; at++) {
+          const next = c * c1 - s * s1;
+          s = s * c1 + c * s1;
+          c = next;
+        }
+        y += s * r;
+        z += c * r * helix * 0.92;
       }
 
       wavePosAttr.setXYZ(i, x, y, z);
@@ -1330,7 +1338,8 @@ export function buildFourier(
       sampleGradient(1 - hNorm * 0.85, palette, _colOut);
       waveColAttr.setXYZ(i, _colOut.r * fade, _colOut.g * fade, _colOut.b * fade);
 
-      const rIdx = i * 2;
+      if (i % RIB_STEP !== 0) continue;
+      const rIdx = (i / RIB_STEP) * 2;
       ribPosAttr.setXYZ(rIdx, x, 0, 0);
       ribPosAttr.setXYZ(rIdx + 1, x, y, z);
       ribColAttr.setXYZ(

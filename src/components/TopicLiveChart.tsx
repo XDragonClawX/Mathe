@@ -17,6 +17,7 @@ import {
 } from 'recharts';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import type { PaletteConfig, PatternId } from '../patterns/types';
+import { fourierHarmonics, harmonicAmp, seriesTerms } from '../patterns/fourierSeries';
 
 interface XYPoint {
   x: number;
@@ -57,22 +58,21 @@ export const TopicLiveChart: React.FC<TopicLiveChartProps> = ({
         const amp = values.amplitude ?? 1.25;
         const harmonics = [1, 2, 3, 4, 5, 6, 7, 8].map((k) => ({
           k: `h${k}`,
-          val: Number((values[`h${k}`] ?? (k === 1 ? 1 : 0)).toFixed(2)),
+          val: Number(harmonicAmp(values, k).toFixed(2)),
         }));
         const data: XYPoint[] = [];
-        for (let i = 0; i <= 72; i++) {
-          const t = (i / 72) * Math.PI * 2;
+        const parts = fourierHarmonics(values);
+        const samples = seriesTerms(values) > 0 ? 400 : 72;
+        for (let i = 0; i <= samples; i++) {
+          const t = (i / samples) * Math.PI * 2;
           let y = 0;
-          for (let k = 1; k <= 8; k++) {
-            const hk = values[`h${k}`] ?? (k === 1 ? 1 : 0);
-            y += hk * Math.sin(k * freq * t);
-          }
+          for (const { k, amp: hk } of parts) y += hk * Math.sin(k * freq * t);
           data.push({
-            x: Number((t / Math.PI).toFixed(2)),
+            x: Number((t / Math.PI).toFixed(3)),
             y: Number((y * amp * 0.6).toFixed(3)),
           });
         }
-        const activeCount = harmonics.filter((h) => h.val > 0.02).length;
+        const activeCount = parts.filter((h) => h.amp > 0.005).length;
         return {
           title: 'Fourier-Synthese',
           subtitle: `${activeCount} Harmonische · f=${freq.toFixed(1).replace('.', ',')}`,

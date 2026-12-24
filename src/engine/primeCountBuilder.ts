@@ -12,6 +12,7 @@ import {
   primeFactorHex,
   readPrimeFilter,
 } from '../patterns/primeFilter';
+import { farZoom, formatInt, offsetLi, primePi, viewLimit } from '../patterns/primeCounting';
 import { buildPrimePickItem } from './pickInspector';
 
 const MAX_N = 180;
@@ -19,6 +20,12 @@ const SPAN_X = 9.8;
 const FRONT_Z = 1.05;
 const BACK_Z = -0.8;
 const MAX_STAIR_H = 4.15;
+/** Stützstellen der Kurven im Weitblick; mehr Stufen kann der Bildschirm nicht trennen. */
+const FAR_SAMPLES = 1600;
+/** Die Wand darunter bleibt grob, sonst überstrahlt sie im Drahtgitter-Stil. */
+const WALL_PARTS = 48;
+/** Bis zu diesem Weitblick schrumpfen die Teiler-Säulen, danach sind sie weg. */
+const PILLAR_FADE = 0.4;
 
 function factorColor(p: number): THREE.Color {
   return new THREE.Color(primeFactorHex(p));
@@ -233,7 +240,7 @@ export function buildPrimeCount(
   group.add(ribbonMesh);
 
   // Crisp glowing staircase line π(x)
-  const stairPos = new Float32Array(MAX_N * 2 * 3);
+  const stairPos = new Float32Array(FAR_SAMPLES * 2 * 3);
   const stairGeo = new THREE.BufferGeometry();
   stairGeo.setAttribute('position', new THREE.BufferAttribute(stairPos, 3));
   stairGeo.setDrawRange(0, 0);
@@ -249,7 +256,7 @@ export function buildPrimeCount(
   group.add(stairLine);
 
   // Smooth curve: x / ln(x)
-  const xLnPos = new Float32Array(MAX_N * 3);
+  const xLnPos = new Float32Array(FAR_SAMPLES * 3);
   const xLnGeo = new THREE.BufferGeometry();
   xLnGeo.setAttribute('position', new THREE.BufferAttribute(xLnPos, 3));
   xLnGeo.setDrawRange(0, 0);
@@ -265,7 +272,7 @@ export function buildPrimeCount(
   group.add(xLnLine);
 
   // Smooth curve: Li(x)
-  const liPos = new Float32Array(MAX_N * 3);
+  const liPos = new Float32Array(FAR_SAMPLES * 3);
   const liGeo = new THREE.BufferGeometry();
   liGeo.setAttribute('position', new THREE.BufferAttribute(liPos, 3));
   liGeo.setDrawRange(0, 0);
@@ -362,7 +369,7 @@ export function buildPrimeCount(
   const resolvePrimePick = (instanceId: number | undefined, worldPt: THREE.Vector3) => {
     if (instanceId === undefined) return null;
     const n = instanceId + 1;
-    if (n < 1 || n > lastLimit) return null;
+    if (n < 1 || n > lastLimit || !pillars.visible) return null;
     return buildPrimePickItem('primeCount', n, [worldPt.x, worldPt.y, worldPt.z], {
       limit: lastLimit,
     });
@@ -387,6 +394,61 @@ export function buildPrimeCount(
     return -SPAN_X * 0.5 + ((n - 1) / Math.max(1, limit - 1)) * SPAN_X;
   }
 
+  /** Treppe und Näherungen bis N. Ändert sich nur mit N, daher einmal je Wert gebaut. */
+  let farKey = '';
+  function buildFarCurves(view: number, curvesMode: number): void {
+    const key = `${view}|${curvesMode}|${curPalette.id}`;
+    if (key === farKey) return;
+    farKey = key;
+    const count = Math.min(view, FAR_SAMPLES);
+    const at = (i: number) => Math.round(1 + (i * (view - 1)) / (count - 1));
+    const scale = farScale(view);
+    let sv = 0;
+    let rv = 0;
+    let cv = 0;
+    let prevX = xFor(1, view);
+    let prevY = 0;
+    const stair = (x: number, y: number) => {
+      stairPos.set([x, y, BACK_Z], sv++ * 3);
+    };
+    const wall = (x: number, y: number, c: THREE.Color) => {
+      ribbonPos.set([x, y, BACK_Z - 0.02], rv * 3);
+      ribbonCol.set([c.r, c.g, c.b], rv++ * 3);
+    };
+    stair(prevX, 0);
+    for (let i = 1; i < count; i++) {
+      const n = at(i);
+      const x = xFor(n, view);
+      const y = primePi(n) * scale;
+      stair(x, prevY);
+      if (y !== prevY) stair(x, y);
+      xLnPos.set([x, (n / Math.log(n)) * scale, BACK_Z + 0.05], cv * 3);
+      liPos.set([x, offsetLi(n) * scale, BACK_Z + 0.1], cv * 3);
+      cv++;
+      prevY = y;
+    }
+    prevX = xFor(1, view);
+    prevY = 0;
+    for (let i = 1; i <= WALL_PARTS; i++) {
+      const n = Math.round(1 + (i * (view - 1)) / WALL_PARTS);
+      const x = xFor(n, view);
+      const y = primePi(n) * scale;
+      wall(prevX, 0, botColor); wall(x, 0, botColor); wall(x, y, topColor);
+      wall(prevX, 0, botColor); wall(x, y, topColor); wall(prevX, prevY, topColor);
+      prevX = x;
+      prevY = y;
+    }
+    for (const [geo, used] of [[stairGeo, sv], [ribbonGeo, rv], [xLnGeo, cv], [liGeo, cv]] as const) {
+      geo.attributes.position.needsUpdate = true;
+      geo.setDrawRange(0, used);
+    }
+    ribbonGeo.attributes.color.needsUpdate = true;
+  }
+
+  function farScale(view: number): number {
+    return MAX_STAIR_H / Math.max(primePi(view), offsetLi(view), view / Math.log(view), 1);
+  }
+
   function syncFrame(dt: number, playing: boolean) {
     const limit = Math.max(40, Math.min(MAX_N, Math.round(curValues.limit ?? 100)));
     if (limit !== lastLimit) {
@@ -395,6 +457,16 @@ export function buildPrimeCount(
       scanPhase = Math.min(scanPhase, limit);
     }
 
+    const far = farZoom(curValues);
+    const isFar = far > 0;
+    const view = isFar ? viewLimit(curValues) : limit;
+    const nearFade = Math.max(0, 1 - far / PILLAR_FADE);
+    const nearVisible = nearFade > 0;
+    pillars.visible = nearVisible;
+    primeCaps.visible = nearVisible;
+    cursorLine.visible = nearVisible;
+    probeRing.visible = nearVisible;
+
     const curvesMode = Math.round(curValues.curves ?? 2);
     const showTwins = (curValues.twins ?? 1) >= 0.5;
     const speed = Math.max(0, curValues.speed ?? 0.55);
@@ -402,7 +474,7 @@ export function buildPrimeCount(
     const { mode: filterMode, factor: filterFactor } = readPrimeFilter(curValues);
     const twinFlags = filterMode === 2 ? buildTwinFlags(limit) : null;
     const filterCol = factorColor(filterFactor);
-    const drawTwinBridges = showTwins || filterMode === 2;
+    const drawTwinBridges = nearVisible && (showTwins || filterMode === 2);
 
     coreCol.set(curPalette.core);
     midCol.set(curPalette.mid);
@@ -421,10 +493,10 @@ export function buildPrimeCount(
 
     // Height scale for back curves
     const maxYVal = Math.max(data.pi[limit], data.li[limit], data.xLn[limit], 1);
-    const yScale = MAX_STAIR_H / maxYVal;
+    const yScale = isFar ? farScale(view) : MAX_STAIR_H / maxYVal;
 
     // 1. Update Front Row Divisor Pillars & Prime Beacons
-    const colW = (SPAN_X / limit) * 0.72;
+    const colW = (SPAN_X / view) * 0.72;
     const pulse = 0.5 + 0.5 * Math.sin((performance.now() / 1000) * 4.5);
 
     let probePillarTop = 0.6;
@@ -440,7 +512,7 @@ export function buildPrimeCount(
         continue;
       }
 
-      const wx = xFor(n, limit);
+      const wx = xFor(n, view);
       const isP = n >= 2 && data.spf[n] === 0;
       const dCount = data.divCount[n];
       const matchesFactor = filterMode === 1 && n % filterFactor === 0;
@@ -470,6 +542,8 @@ export function buildPrimeCount(
       } else if (n === probeN) {
         probePillarTop = h;
       }
+      h *= nearFade || 1;
+      if (n === probeN) probePillarTop = h;
       pillarTops[n] = h;
 
       if (matchesFactor) {
@@ -514,7 +588,7 @@ export function buildPrimeCount(
       if (showBeacon) {
         capDummy.position.set(wx, h + 0.15, FRONT_Z);
         capDummy.rotation.set(0, (performance.now() / 1000) * 1.2 + n * 0.2, 0);
-        const capScale = Math.max(0.5, Math.min(1.05, colW * 14));
+        const capScale = Math.max(0.5, Math.min(1.05, colW * 14)) * (nearFade || 1);
         capDummy.scale.setScalar(
           n === probeN || n === filterFactor || matchesTwin
             ? capScale * 1.28
@@ -548,12 +622,16 @@ export function buildPrimeCount(
     botColor.set(curPalette.outer).multiplyScalar(0.55);
     topColor.copy(accentCol);
 
+    if (isFar) {
+      buildFarCurves(view, curvesMode);
+    } else {
+    farKey = '';
     let sIdx = 0;
     let rIdx = 0;
     let prevY = 0;
     for (let n = 1; n <= limit; n++) {
-      const wx = xFor(n, limit);
-      const wxPrev = n === 1 ? wx : xFor(n - 1, limit);
+      const wx = xFor(n, view);
+      const wxPrev = n === 1 ? wx : xFor(n - 1, view);
       const curY = data.pi[n] * yScale;
 
       if (n > 1) {
@@ -593,7 +671,7 @@ export function buildPrimeCount(
       }
       prevY = curY;
     }
-    stairPos[sIdx * 3] = xFor(limit, limit);
+    stairPos[sIdx * 3] = xFor(limit, view);
     stairPos[sIdx * 3 + 1] = prevY;
     stairPos[sIdx * 3 + 2] = BACK_Z;
     sIdx++;
@@ -603,6 +681,7 @@ export function buildPrimeCount(
     ribbonGeo.attributes.position.needsUpdate = true;
     ribbonGeo.attributes.color.needsUpdate = true;
     ribbonGeo.setDrawRange(0, rIdx);
+    }
 
     // 3. Approximation curves: x/ln(x) & Li(x)
     xLnLine.visible = curvesMode >= 1;
@@ -612,17 +691,19 @@ export function buildPrimeCount(
 
     if (curvesMode >= 1) {
       let c = 0;
-      for (let n = 2; n <= limit; n++) {
-        xLnPos[c * 3] = xFor(n, limit);
+      for (let n = 2; !isFar && n <= limit; n++) {
+        xLnPos[c * 3] = xFor(n, view);
         xLnPos[c * 3 + 1] = data.xLn[n] * yScale;
         xLnPos[c * 3 + 2] = BACK_Z + 0.05;
         c++;
       }
-      xLnGeo.attributes.position.needsUpdate = true;
-      xLnGeo.setDrawRange(0, c);
+      if (!isFar) {
+        xLnGeo.attributes.position.needsUpdate = true;
+        xLnGeo.setDrawRange(0, c);
+      }
       lblXLn.sprite.position.set(
-        xFor(limit, limit) + 0.65,
-        data.xLn[limit] * yScale,
+        SPAN_X * 0.5 + 0.65,
+        (isFar ? view / Math.log(view) : data.xLn[limit]) * yScale,
         BACK_Z + 0.05
       );
       lblXLn.setLines('x / ln(x)', '#ffe082');
@@ -630,25 +711,27 @@ export function buildPrimeCount(
 
     if (curvesMode >= 2) {
       let c = 0;
-      for (let n = 2; n <= limit; n++) {
-        liPos[c * 3] = xFor(n, limit);
+      for (let n = 2; !isFar && n <= limit; n++) {
+        liPos[c * 3] = xFor(n, view);
         liPos[c * 3 + 1] = data.li[n] * yScale;
         liPos[c * 3 + 2] = BACK_Z + 0.1;
         c++;
       }
-      liGeo.attributes.position.needsUpdate = true;
-      liGeo.setDrawRange(0, c);
+      if (!isFar) {
+        liGeo.attributes.position.needsUpdate = true;
+        liGeo.setDrawRange(0, c);
+      }
       lblLi.sprite.position.set(
-        xFor(limit, limit) + 0.65,
-        data.li[limit] * yScale + 0.34,
+        SPAN_X * 0.5 + 0.65,
+        (isFar ? offsetLi(view) : data.li[limit]) * yScale + 0.34,
         BACK_Z + 0.1
       );
       lblLi.setLines('Li(x)', '#67e8f9');
     }
 
     lblPi.sprite.position.set(
-      xFor(limit, limit) + 0.65,
-      data.pi[limit] * yScale - 0.32,
+      SPAN_X * 0.5 + 0.65,
+      (isFar ? primePi(view) : data.pi[limit]) * yScale - (isFar ? 0 : 0.32),
       BACK_Z
     );
     lblPi.setLines('π(x)', curPalette.core);
@@ -660,8 +743,8 @@ export function buildPrimeCount(
       let tv = 0;
       for (let p = 3; p + 2 <= limit; p++) {
         if (data.spf[p] === 0 && data.spf[p + 2] === 0) {
-          const x1 = xFor(p, limit);
-          const x2 = xFor(p + 2, limit);
+          const x1 = xFor(p, view);
+          const x2 = xFor(p + 2, view);
           const y1 = pillarTops[p] + 0.16;
           const y2 = pillarTops[p + 2] + 0.16;
           const segs = 6;
@@ -684,15 +767,15 @@ export function buildPrimeCount(
     }
 
     // 5. Divisor Arcs from probeN to every exact divisor d | probeN (hidden when filtering)
-    divLines.visible = showTwins && filterMode === 0;
-    if (showTwins && filterMode === 0) {
-      const px = xFor(probeN, limit);
+    divLines.visible = nearVisible && showTwins && filterMode === 0;
+    if (divLines.visible) {
+      const px = xFor(probeN, view);
       const py = probePillarTop;
       let dv = 0;
       divMat.color.set(isProbePrime ? curPalette.core : '#ffd166');
       for (const d of divisors) {
         if (d === probeN) continue;
-        const dx = xFor(d, limit);
+        const dx = xFor(d, view);
         const dy = pillarTops[d] + 0.04;
         const span = Math.abs(px - dx);
         const arcH = Math.min(2.15, 0.38 + span * 0.28);
@@ -715,7 +798,7 @@ export function buildPrimeCount(
     }
 
     // 6. Probe cursor linking front pillar n to back staircase (n, π(n))
-    const px = xFor(probeN, limit);
+    const px = xFor(probeN, view);
     const stairY = data.pi[probeN] * yScale;
     cursorPos[0] = px; cursorPos[1] = 0.01; cursorPos[2] = FRONT_Z;
     cursorPos[3] = px; cursorPos[4] = 0.01; cursorPos[5] = BACK_Z;
@@ -733,7 +816,11 @@ export function buildPrimeCount(
     let line1Color = isProbePrime ? curPalette.core : '#ffd166';
     let line2 = '';
 
-    if (filterMode === 1) {
+    if (isFar) {
+      line1 = `Weitblick bis N = ${formatInt(view)}`;
+      line1Color = curPalette.core;
+      line2 = `π(N) = ${formatInt(primePi(view))}  ·  x/ln(x) ≈ ${formatInt(view / Math.log(view))}  ·  Li(x) ≈ ${formatInt(offsetLi(view))}`;
+    } else if (filterMode === 1) {
       const hits = Math.floor(limit / filterFactor);
       const preview = Array.from(
         { length: Math.min(8, hits) },
@@ -759,7 +846,7 @@ export function buildPrimeCount(
     }
 
     probeBanner.sprite.position.set(
-      Math.max(-2.6, Math.min(2.6, px * 0.45)),
+      isFar ? 0 : Math.max(-2.6, Math.min(2.6, px * 0.45)),
       MAX_STAIR_H + 0.72,
       BACK_Z + 0.2
     );
@@ -788,7 +875,7 @@ export function buildPrimeCount(
       [2.1, 2.5, -1.2],
       [-1.8, 0.9, 1.3],
     ],
-    getDragHandles: () => [
+    getDragHandles: () => farZoom(curValues) > 0 ? [] : [
       {
         id: 'primeCursor',
         label: 'Messpunkt n verschieben',

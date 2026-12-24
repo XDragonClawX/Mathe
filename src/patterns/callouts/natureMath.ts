@@ -1,3 +1,4 @@
+import { farZoom, formatInt, primePi, viewLimit } from '../primeCounting';
 import type { CalloutSpec } from './types';
 import { fmt } from './types';
 
@@ -389,6 +390,7 @@ export const NATURE_MATH_CALLOUTS = {
       slotY: 28,
       label: 'Primzahl-Treppe π(x)',
       value: (v) => {
+        if (farZoom(v) > 0) return `π(${formatInt(viewLimit(v))}) = ${formatInt(primePi(viewLimit(v)))}`;
         const n = Math.max(40, Math.min(180, Math.round(v.limit ?? 100)));
         const comp = new Uint8Array(n + 1);
         let pi = 0;
@@ -400,7 +402,7 @@ export const NATURE_MATH_CALLOUTS = {
         }
         return `π(${n}) = ${pi}`;
       },
-      detail: (v) => `N/ln(N) ≈ ${(Math.max(40, Math.round(v.limit ?? 100)) / Math.log(Math.max(40, Math.round(v.limit ?? 100)))).toFixed(1)}`,
+      detail: (v) => farZoom(v) > 0 ? `N/ln(N) ≈ ${formatInt(viewLimit(v) / Math.log(viewLimit(v)))}` : `N/ln(N) ≈ ${(Math.max(40, Math.round(v.limit ?? 100)) / Math.log(Math.max(40, Math.round(v.limit ?? 100)))).toFixed(1)}`,
       subFormula: 'π(x) ~ x / ln(x) ~ Li(x)',
       note: 'Jede Primzahl hebt die hintere Leuchttreppe um +1 an. Im Großen folgt die gezackte Kurve überraschend eng den glatten Näherungskurven.',
     },
@@ -410,7 +412,7 @@ export const NATURE_MATH_CALLOUTS = {
       side: 'left',
       slotY: 42,
       label: 'Teiler-Säulen d(n)',
-      value: () => 'Prim ⇔ d(n) = 2',
+      value: (v) => farZoom(v) > 0.4 ? 'Nur im Nahbereich' : 'Prim ⇔ d(n) = 2',
       detail: () => 'Farben nach kleinstem Primfaktor',
       subFormula: 'Teiler-Bögen zeigen alle echten Teiler von n',
       note: 'Im Vordergrund steht jede Zahl als Säule ihrer Teileranzahl d(n). Stark zusammengesetzte Zahlen wie 60 oder 120 ragen hoch heraus; Primzahlen leuchten klar als Kristallspitzen.',

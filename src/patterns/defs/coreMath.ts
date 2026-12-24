@@ -1,5 +1,7 @@
 import { PatternDef } from '../schema';
 import { readPrimeFilter } from '../primeFilter';
+import { seriesTerms } from '../fourierSeries';
+import { farZoom, formatInt, offsetLi, primePi, viewLimit } from '../primeCounting';
 
 export const CORE_MATH_PATTERNS: PatternDef[] = [
   {
@@ -351,6 +353,15 @@ export const CORE_MATH_PATTERNS: PatternDef[] = [
         decimals: 2,
       },
       {
+        key: 'terms',
+        label: 'Rechteck-Glieder (0 = eigene Töne)',
+        min: 0,
+        max: 50,
+        step: 1,
+        defaultValue: 0,
+        decimals: 0,
+      },
+      {
         key: 'speed',
         label: 'Tempo',
         min: 0,
@@ -362,6 +373,11 @@ export const CORE_MATH_PATTERNS: PatternDef[] = [
       },
     ],
     formatFormula: (v) => {
+      const terms = seriesTerms(v);
+      if (terms > 0) {
+        const last = 2 * terms - 1;
+        return `y(t) = Σ sin(kωt)/k   k = ${terms > 3 ? `1, 3, …, ${last}` : [1, 3, 5].slice(0, terms).join(', ')}`;
+      }
       const active: string[] = [];
       for (let k = 1; k <= 8; k++) {
         const amp = v[`h${k}`] ?? 0;
@@ -1095,6 +1111,15 @@ export const CORE_MATH_PATTERNS: PatternDef[] = [
         decimals: 0,
       },
       {
+        key: 'far',
+        label: 'Weitblick (0 = nah, 4 = ×10.000)',
+        min: 0,
+        max: 4,
+        step: 0.02,
+        defaultValue: 0,
+        decimals: 2,
+      },
+      {
         key: 'probe',
         label: 'Messpunkt n (0 = Auto)',
         min: 0,
@@ -1133,6 +1158,10 @@ export const CORE_MATH_PATTERNS: PatternDef[] = [
       },
     ],
     formatFormula: (v) => {
+      if (farZoom(v) > 0) {
+        const big = viewLimit(v);
+        return `π(${formatInt(big)}) = ${formatInt(primePi(big))}   ·   N/ln(N) ≈ ${formatInt(big / Math.log(big))}   ·   Li(N) ≈ ${formatInt(offsetLi(big))}`;
+      }
       const n = Math.max(40, Math.min(180, Math.round(v.limit ?? 100)));
       const { mode, factor } = readPrimeFilter(v);
       if (mode === 1) {

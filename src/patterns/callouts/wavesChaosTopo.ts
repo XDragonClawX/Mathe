@@ -1,3 +1,4 @@
+import { seriesTerms } from '../fourierSeries';
 import type { CalloutSpec } from './types';
 import { fmt } from './types';
 
@@ -119,6 +120,8 @@ export const WAVES_CHAOS_TOPO_CALLOUTS = {
       slotY: 27,
       label: 'Epizykel-Kette',
       value: (v) => {
+        const terms = seriesTerms(v);
+        if (terms > 0) return `${terms} ${terms === 1 ? 'Glied' : 'Glieder'} der Rechteck-Reihe`;
         let count = 0;
         for (let k = 1; k <= 8; k++) if ((v[`h${k}`] ?? 0) > 0.02) count++;
         return `${count} / 8 Obertöne`;

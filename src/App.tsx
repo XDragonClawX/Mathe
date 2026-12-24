@@ -1093,7 +1093,7 @@ export default function App() {
 
   const handleApplyFourierPreset = useCallback(
     (preset: FourierPreset) => {
-      const nextFourier = { ...allValuesRef.current.fourier };
+      const nextFourier: Record<string, number> = { ...allValuesRef.current.fourier, terms: 0 };
       preset.harmonics.forEach((amp, idx) => {
         nextFourier[`h${idx + 1}`] = amp;
       });
@@ -1887,6 +1887,8 @@ export default function App() {
       {showChart &&
         !reading &&
         (patternId === 'primeCount' || patternId === 'sieve' || patternId === 'ulam') &&
+        // Das Diagramm zählt nur den Nahbereich und widerspräche dem Weitblick
+        !(patternId === 'primeCount' && (activeValues.far ?? 0) > 0) &&
         !presenting &&
         !webglError &&
         !contextLost && (

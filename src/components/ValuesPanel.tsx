@@ -500,7 +500,7 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
                 className="flex flex-wrap items-center gap-1 -mx-2"
               >
                 {FOURIER_PRESETS.map((preset) => {
-                  const isMatch = FOURIER_OVERTONE_KEYS.every(
+                  const isMatch = !((values.terms ?? 0) > 0) && FOURIER_OVERTONE_KEYS.every(
                     (k, idx) =>
                       Math.abs((values[k] ?? 0) - preset.harmonics[idx]) < 0.025
                   );
@@ -537,11 +537,16 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
                   decimals={2}
                   compact
                   accentHex={palette.accentHex}
-                  disabled={lockedKeys.includes(key)}
+                  disabled={lockedKeys.includes(key) || (values.terms ?? 0) > 0}
                   onChange={(next) => onChangeValue(key, next)}
                 />
               ))}
             </div>
+            {(values.terms ?? 0) > 0 && (
+              <p className="text-[12px] text-neutral-400">
+                Die Rechteck-Reihe bestimmt gerade alle Töne. Stelle die Glieder auf 0 oder wähle eine Vorlage, um selbst zu mischen.
+              </p>
+            )}
           </div>
         )}
 
