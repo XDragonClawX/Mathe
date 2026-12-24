@@ -64,6 +64,8 @@ export const visualLessons: Partial<Record<PatternId, VisualLesson>> = {
       { anchor: 0, label: 'Zählsprünge', key: 'limit' },
       { anchor: 0, label: 'Feinere Stufen', key: 'far' },
       { anchor: 0, label: 'Glatte Linie', key: 'far' },
+      { anchor: 0, label: 'Fehler', key: 'error' },
+      { anchor: 0, label: 'Fehler und Grenze', key: 'error' },
     ],
   },
   fibSphere: {

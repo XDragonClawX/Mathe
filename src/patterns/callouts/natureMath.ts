@@ -1,4 +1,4 @@
-import { farZoom, formatInt, primePi, viewLimit } from '../primeCounting';
+import { countError, errorMode, farZoom, formatInt, primePi, viewLimit } from '../primeCounting';
 import type { CalloutSpec } from './types';
 import { fmt } from './types';
 
@@ -390,6 +390,7 @@ export const NATURE_MATH_CALLOUTS = {
       slotY: 28,
       label: 'Primzahl-Treppe π(x)',
       value: (v) => {
+        if (errorMode(v) > 0) return `Fehler ≈ ${countError(viewLimit(v)).toFixed(1).replace('.', ',')}`;
         if (farZoom(v) > 0) return `π(${formatInt(viewLimit(v))}) = ${formatInt(primePi(viewLimit(v)))}`;
         const n = Math.max(40, Math.min(180, Math.round(v.limit ?? 100)));
         const comp = new Uint8Array(n + 1);

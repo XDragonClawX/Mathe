@@ -1,7 +1,7 @@
 import { PatternDef } from '../schema';
 import { readPrimeFilter } from '../primeFilter';
 import { seriesTerms } from '../fourierSeries';
-import { farZoom, formatInt, offsetLi, primePi, viewLimit } from '../primeCounting';
+import { BOUND_FROM, countError, errorMode, farZoom, formatInt, offsetLi, primePi, riemannBound, viewLimit } from '../primeCounting';
 
 export const CORE_MATH_PATTERNS: PatternDef[] = [
   {
@@ -1120,6 +1120,15 @@ export const CORE_MATH_PATTERNS: PatternDef[] = [
         decimals: 2,
       },
       {
+        key: 'error',
+        label: 'Fehlerkurve (0 = aus, 1 = Fehler, 2 = mit Grenze)',
+        min: 0,
+        max: 2,
+        step: 1,
+        defaultValue: 0,
+        decimals: 0,
+      },
+      {
         key: 'probe',
         label: 'Messpunkt n (0 = Auto)',
         min: 0,
@@ -1158,6 +1167,14 @@ export const CORE_MATH_PATTERNS: PatternDef[] = [
       },
     ],
     formatFormula: (v) => {
+      const error = errorMode(v);
+      if (error > 0) {
+        const big = viewLimit(v);
+        const gap = `Li(N) − π(N) ≈ ${countError(big).toFixed(1).replace('.', ',')}   N = ${formatInt(big)}`;
+        return error === 2 && big >= BOUND_FROM
+          ? `${gap}   √N·ln(N)/(8π) ≈ ${formatInt(riemannBound(big))}`
+          : gap;
+      }
       if (farZoom(v) > 0) {
         const big = viewLimit(v);
         return `π(${formatInt(big)}) = ${formatInt(primePi(big))}   ·   N/ln(N) ≈ ${formatInt(big / Math.log(big))}   ·   Li(N) ≈ ${formatInt(offsetLi(big))}`;

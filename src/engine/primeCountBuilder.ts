@@ -12,7 +12,17 @@ import {
   primeFactorHex,
   readPrimeFilter,
 } from '../patterns/primeFilter';
-import { farZoom, formatInt, offsetLi, primePi, viewLimit } from '../patterns/primeCounting';
+import {
+  BOUND_FROM,
+  countError,
+  errorMode,
+  farZoom,
+  formatInt,
+  offsetLi,
+  primePi,
+  riemannBound,
+  viewLimit,
+} from '../patterns/primeCounting';
 import { buildPrimePickItem } from './pickInspector';
 
 const MAX_N = 180;
@@ -396,6 +406,48 @@ export function buildPrimeCount(
 
   /** Treppe und Näherungen bis N. Ändert sich nur mit N, daher einmal je Wert gebaut. */
   let farKey = '';
+  let errorScale = 1;
+  let errorZero = 0;
+
+  /** Fehler Li(x) − π(x) als Sägezahnlinie, dazu Nulllinie und auf Wunsch die Grenze. */
+  function buildErrorCurve(view: number, withBound: boolean): void {
+    const key = `error|${view}|${withBound}`;
+    if (key === farKey) return;
+    farKey = key;
+    const count = Math.min(view - 1, FAR_SAMPLES);
+    const at = (i: number) => Math.round(2 + (i * (view - 2)) / (count - 1));
+    const boundShown = withBound && view >= BOUND_FROM;
+    let low = 0;
+    let high = boundShown ? riemannBound(view) : 1;
+    for (let i = 0; i < count; i++) {
+      const e = countError(at(i));
+      low = Math.min(low, e);
+      high = Math.max(high, e + 1);
+    }
+    errorScale = MAX_STAIR_H / (high - low);
+    errorZero = -low * errorScale;
+    let sv = 0;
+    let bv = 0;
+    for (let i = 0; i < count; i++) {
+      const n = at(i);
+      const x = xFor(n, view);
+      const after = countError(n);
+      // Jede Primzahl lässt den Fehler um genau 1 fallen
+      const before = offsetLi(n) - primePi(n - 1);
+      if (before !== after) stairPos.set([x, errorZero + before * errorScale, BACK_Z], sv++ * 3);
+      stairPos.set([x, errorZero + after * errorScale, BACK_Z], sv++ * 3);
+      if (boundShown && n >= BOUND_FROM) {
+        liPos.set([x, errorZero + riemannBound(n) * errorScale, BACK_Z + 0.1], bv++ * 3);
+      }
+    }
+    xLnPos.set([xFor(1, view), errorZero, BACK_Z + 0.05, xFor(view, view), errorZero, BACK_Z + 0.05], 0);
+    for (const [geo, used] of [[stairGeo, sv], [xLnGeo, 2], [liGeo, bv]] as const) {
+      geo.attributes.position.needsUpdate = true;
+      geo.setDrawRange(0, used);
+    }
+    ribbonGeo.setDrawRange(0, 0);
+  }
+
   function buildFarCurves(view: number, curvesMode: number): void {
     const key = `${view}|${curvesMode}|${curPalette.id}`;
     if (key === farKey) return;
@@ -459,6 +511,8 @@ export function buildPrimeCount(
 
     const far = farZoom(curValues);
     const isFar = far > 0;
+    const error = errorMode(curValues);
+    const boundShown = error === 2 && viewLimit(curValues) >= BOUND_FROM;
     const view = isFar ? viewLimit(curValues) : limit;
     const nearFade = Math.max(0, 1 - far / PILLAR_FADE);
     const nearVisible = nearFade > 0;
@@ -622,7 +676,11 @@ export function buildPrimeCount(
     botColor.set(curPalette.outer).multiplyScalar(0.55);
     topColor.copy(accentCol);
 
-    if (isFar) {
+    xLnMat.color.set(error ? '#8b98ad' : '#ffe082');
+    liMat.color.set(error ? '#ff9f7a' : '#67e8f9');
+    if (error) {
+      buildErrorCurve(view, error === 2);
+    } else if (isFar) {
       buildFarCurves(view, curvesMode);
     } else {
     farKey = '';
@@ -684,12 +742,12 @@ export function buildPrimeCount(
     }
 
     // 3. Approximation curves: x/ln(x) & Li(x)
-    xLnLine.visible = curvesMode >= 1;
-    lblXLn.sprite.visible = curvesMode >= 1;
-    liLine.visible = curvesMode >= 2;
-    lblLi.sprite.visible = curvesMode >= 2;
+    xLnLine.visible = error > 0 || curvesMode >= 1;
+    lblXLn.sprite.visible = xLnLine.visible;
+    liLine.visible = error > 0 ? boundShown : curvesMode >= 2;
+    lblLi.sprite.visible = liLine.visible;
 
-    if (curvesMode >= 1) {
+    if (!error && curvesMode >= 1) {
       let c = 0;
       for (let n = 2; !isFar && n <= limit; n++) {
         xLnPos[c * 3] = xFor(n, view);
@@ -709,7 +767,7 @@ export function buildPrimeCount(
       lblXLn.setLines('x / ln(x)', '#ffe082');
     }
 
-    if (curvesMode >= 2) {
+    if (!error && curvesMode >= 2) {
       let c = 0;
       for (let n = 2; !isFar && n <= limit; n++) {
         liPos[c * 3] = xFor(n, view);
@@ -734,7 +792,17 @@ export function buildPrimeCount(
       (isFar ? primePi(view) : data.pi[limit]) * yScale - (isFar ? 0 : 0.32),
       BACK_Z
     );
-    lblPi.setLines('π(x)', curPalette.core);
+    lblPi.setLines(error ? 'Fehler' : 'π(x)', curPalette.core);
+    if (error) {
+      const edge = SPAN_X * 0.5 + 0.65;
+      lblPi.sprite.position.y = errorZero + countError(view) * errorScale;
+      lblXLn.sprite.position.set(edge, errorZero, BACK_Z + 0.05);
+      lblXLn.setLines('0', '#b8c3d6');
+      if (boundShown) {
+        lblLi.sprite.position.set(edge, errorZero + riemannBound(view) * errorScale, BACK_Z + 0.1);
+        lblLi.setLines('Grenze', '#ff9f7a');
+      }
+    }
 
     // 4. Twin-Prime Golden Bridges (also shown whenever twin filter is active)
     twinLines.visible = drawTwinBridges;
@@ -799,7 +867,9 @@ export function buildPrimeCount(
 
     // 6. Probe cursor linking front pillar n to back staircase (n, π(n))
     const px = xFor(probeN, view);
-    const stairY = data.pi[probeN] * yScale;
+    const stairY = error
+      ? errorZero + countError(probeN) * errorScale
+      : data.pi[probeN] * yScale;
     cursorPos[0] = px; cursorPos[1] = 0.01; cursorPos[2] = FRONT_Z;
     cursorPos[3] = px; cursorPos[4] = 0.01; cursorPos[5] = BACK_Z;
     cursorPos[6] = px; cursorPos[7] = 0.01; cursorPos[8] = BACK_Z;
@@ -816,7 +886,16 @@ export function buildPrimeCount(
     let line1Color = isProbePrime ? curPalette.core : '#ffd166';
     let line2 = '';
 
-    if (isFar) {
+    if (error) {
+      const at = isFar ? view : probeN;
+      line1 = `Fehler bei x = ${formatInt(at)}: Li(x) − π(x) ≈ ${countError(at).toFixed(1).replace('.', ',')}`;
+      line1Color = curPalette.core;
+      line2 = error === 1
+        ? `Li(x) ≈ ${formatInt(offsetLi(at))}  ·  π(x) = ${formatInt(primePi(at))}`
+        : boundShown
+          ? `Grenze √x·ln(x)/(8π) ≈ ${formatInt(riemannBound(view))}`
+          : `Die Grenze gilt erst ab x = ${formatInt(BOUND_FROM)}`;
+    } else if (isFar) {
       line1 = `Weitblick bis N = ${formatInt(view)}`;
       line1Color = curPalette.core;
       line2 = `π(N) = ${formatInt(primePi(view))}  ·  x/ln(x) ≈ ${formatInt(view / Math.log(view))}  ·  Li(x) ≈ ${formatInt(offsetLi(view))}`;

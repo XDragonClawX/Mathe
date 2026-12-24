@@ -49,4 +49,16 @@ export function viewLimit(values: Record<string, number>): number {
   return Math.round(nearLimit(values) * 10 ** farZoom(values));
 }
 
+/** 0 = Treppe, 1 = Fehler Li(x) − π(x), 2 = Fehler mit Grenze. */
+export function errorMode(values: Record<string, number>): 0 | 1 | 2 {
+  const m = Math.round(values.error ?? 0);
+  return m === 1 || m === 2 ? m : 0;
+}
+
+export const countError = (n: number): number => offsetLi(n) - primePi(n);
+
+/** Ab hier gilt die Schranke von Schoenfeld (1976), sofern die Riemannsche Vermutung stimmt. */
+export const BOUND_FROM = 2657;
+export const riemannBound = (x: number): number => (Math.sqrt(x) * Math.log(x)) / (8 * Math.PI);
+
 export const formatInt = (n: number): string => Math.round(n).toLocaleString('de-DE');
