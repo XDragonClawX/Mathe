@@ -21,6 +21,7 @@ export type PatternId =
   | 'ulam'
   | 'sieve'
   | 'primeCount'
+  | 'conformal'
   | 'rossler'
   | 'aizawa'
   | 'pendulum'

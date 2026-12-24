@@ -1,6 +1,7 @@
 import { seriesTerms } from '../fourierSeries';
 import type { CalloutSpec } from './types';
 import { fmt } from './types';
+import { cornerAngle, mapName, mapPoint, stretchAt } from '../conformal';
 
 export const WAVES_CHAOS_TOPO_CALLOUTS = {
   wave: [
@@ -448,6 +449,50 @@ export const WAVES_CHAOS_TOPO_CALLOUTS = {
       detail: () => 'Stehende Plattenwelle',
       subFormula: 'f_(n,m) ∝ n² + m² (Chladni-Gesetz)',
       note: 'Aufschwingende Plattenbäuche schleudern lose Sandkörner fort, bis sie in den ruhigen Tälern der Knotenlinien liegen bleiben.',
+    },
+  ],
+  conformal: [
+    {
+      id: 'cf-map',
+      anchor: () => [0.72, -0.72, 0.05],
+      side: 'right',
+      slotY: 26,
+      label: 'Abbildung',
+      value: (v) => `z → ${mapName(v)}`,
+      detail: (v) => {
+        const [x, y] = mapPoint(v, 1, 1);
+        return `1 + i landet bei (${fmt(x, 2)} | ${fmt(y, 2)})`;
+      },
+      subFormula: 'z = x + iy',
+      note: 'Der Regler „Verformung“ mischt das ursprüngliche Gitter mit seinem Bild. So lässt sich verfolgen, wohin jeder Punkt wandert.',
+    },
+    {
+      id: 'cf-angle',
+      anchor: () => [-0.9, -1.1, 0.05],
+      side: 'left',
+      slotY: 32,
+      label: 'Winkel an der Ecke',
+      value: (v) => {
+        const angle = cornerAngle(v);
+        return angle === null ? 'nicht definiert' : `${fmt(angle, 0)}°`;
+      },
+      detail: () => 'im Ausgangsdreieck 60°',
+      subFormula: 'Winkeltreu, solange f′(z) ≠ 0',
+      note: 'Bei z² verdoppelt sich der Winkel, wenn die Ecke genau im Nullpunkt liegt. Dort ist die Ableitung null.',
+    },
+    {
+      id: 'cf-stretch',
+      anchor: () => [1.1, -0.4, 0.05],
+      side: 'right',
+      slotY: 58,
+      label: 'Streckung am Kreis',
+      value: (v) => {
+        const s = stretchAt(v, v.circX, v.circY);
+        return Number.isFinite(s) ? `${fmt(s, 2)}-fach` : 'unendlich groß';
+      },
+      detail: () => 'gemessen in der Kreismitte',
+      subFormula: '|f′(z)|',
+      note: 'Die Ableitung sagt, wie stark ein winziges Stück vergrößert und gedreht wird. In alle Richtungen ist die Streckung gleich, deshalb bleiben Winkel erhalten.',
     },
   ],
   klein: [

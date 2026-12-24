@@ -7,6 +7,7 @@ const handles: Partial<Record<PatternId,Record<string,string>>> = {
   fibonacci:{dome:'domeCenter'}, wave:{amplitude:'crest'}, fourier:{amplitude:'waveHead'},
   hyperboloid:{height:'topRing'}, kepler:{eccentricity:'periapsis'},
   linear2d:{slope:'front',intercept:'intercept'}, exponential2d:{rate:'front',initial:'intercept'},
+  conformal:{circX:'circle',circY:'circle',triX:'triangle',triY:'triangle'},
   parabola2d:{a:'arm',h:'vertex',k:'vertex'}, euler2d:{phaseDeg:'phasor'},
 };
 export function handleFor(id:PatternId,key:string) {

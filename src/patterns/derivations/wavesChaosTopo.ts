@@ -171,6 +171,22 @@ export const WAVES_CHAOS_TOPO_DERIVATIONS = {
       { sym: 'u, v', meaning: 'Umlaufwinkel (0..2π) und Querschnittsposition (−w..w)' },
     ],
   },
+  conformal: {
+    keyEquation: 'f(z + h) ≈ f(z) + f′(z) · h',
+    principle: 'Komplexe Ableitung als Drehung und Streckung',
+    steps: [
+      'Eine komplexe Zahl z = x + iy ist ein Punkt der Ebene. Eine Funktion f schickt ihn zum Bildpunkt f(z). Das Modell zeigt f(z) = 1/z, z² und eᶻ. Beim Verformen mischt es (1 − t) · z + t · f(z).',
+      'Hat f an der Stelle z eine komplexe Ableitung, gilt für einen kleinen Schritt h die Näherung f(z + h) ≈ f(z) + f′(z) · h. Jeder kleine Schritt wird also mit derselben Zahl f′(z) multipliziert.',
+      'Multiplizieren mit einer komplexen Zahl ungleich null dreht alle Schritte um denselben Winkel und streckt sie um |f′(z)|. Der Winkel zwischen zwei Richtungen ändert sich deshalb nicht.',
+      'Für 1/z ist |f′(z)| = 1/|z|². Für z² ist f′(z) = 2z. Im Nullpunkt wird die Ableitung null und die Regel gilt nicht mehr. Dort verdoppelt z² jeden Winkel.',
+    ],
+    symbols: [
+      { sym: 'f(z)', meaning: 'Bildpunkt der komplexen Zahl z' },
+      { sym: 'f′(z)', meaning: 'Komplexe Ableitung an der Stelle z' },
+      { sym: '|f′|', meaning: 'Streckfaktor für sehr kleine Stücke' },
+      { sym: 't', meaning: 'Grad der Verformung von 0 bis 1' },
+    ],
+  },
   klein: {
     keyEquation: 'x = (r + cos(u/2)sin v − sin(u/2)sin 2v) cos u   (Acht-Immersion)',
     principle: 'Geschlossene, randlose und nicht-orientierbare 2D-Mannigfaltigkeit',
@@ -249,6 +265,7 @@ export const WAVES_CHAOS_TOPO_DERIVATIONS = {
   | 'torusknot'
   | 'mobius'
   | 'klein'
+  | 'conformal'
   | 'tesseract'
   | 'hyperboloid'
   | 'superformula'

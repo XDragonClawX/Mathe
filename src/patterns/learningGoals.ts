@@ -52,6 +52,11 @@ export const learningGoals: Record<PatternId, { goal: string; prior: string; lim
     prior: 'Teiler und Quadratzahlen',
     limit: 'Die letzte nötige Siebstufe hängt von der gewählten Obergrenze ab.',
   },
+  conformal: {
+    goal: 'Erkläre, was eine Abbildung der Ebene verändert und was sie erhält.',
+    prior: 'Koordinaten und Winkel',
+    limit: 'Gezeigt wird nur ein Fenster um den Nullpunkt. Was weiter außen landet, wird abgeschnitten.',
+  },
   primeCount: {
     goal: 'Erkenne an den Teilern, wann die Primzahlzählung um eins steigt.',
     prior: 'Teiler positiver ganzer Zahlen',

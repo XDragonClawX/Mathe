@@ -115,6 +115,11 @@ export const RELATED_PATTERNS: Record<PatternId, RelatedPattern[]> = {
     { id: 'ulam', reason: 'Räumliche Diagonalmuster der Primzahlen' },
     { id: 'growth', reason: 'Wie schnell die Dichte abnimmt' },
   ],
+  conformal: [
+    { id: 'euler2d', reason: 'Komplexe Zahlen als Punkte und Zeiger' },
+    { id: 'mandelbrot', reason: 'Auch hier wird z quadriert' },
+    { id: 'vectorfield', reason: 'Eine Regel für jeden Punkt der Ebene' },
+  ],
   primeCount: [
     { id: 'sieve', reason: 'Wie zusammengesetzte Zahlen ausgesiebt werden' },
     { id: 'ulam', reason: 'Primzahlen auf einer Quadratspirale' },

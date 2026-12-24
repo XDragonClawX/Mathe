@@ -15,6 +15,7 @@ export const dragHints: Partial<Record<PatternId, [string, string]>> = {
   exponential2d: ['front', 'Zieh den Punkt an der Kurve nach unten.'],
   parabola2d: ['vertex', 'Zieh den Scheitelpunkt über die x-Achse, damit sich die Nullstellen ändern.'],
   plotter2d: ['analysis_tangent', 'Aktiviere „Tangente“ und zieh den Punkt entlang der Kurve.'],
+  conformal: ['circle', 'Zieh den Kreis an den Rand oder zur Mitte und beobachte seine Größe.'],
   euler2d: ['phasor', 'Zieh die Zeigerspitze auf die linke Seite.'],
 };
 

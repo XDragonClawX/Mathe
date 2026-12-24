@@ -105,6 +105,16 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
     explanation: "15 ist durch 3 und 20 durch 2 teilbar. 25 hat als kleinsten Primteiler die 5.",
   },
   {
+    id: "transfer-conformal",
+    domain: "numbers",
+    patternId: "conformal",
+    prompt: "Zwei Kurven schneiden sich bei z = 1 im Winkel von 30°. Unter welchem Winkel schneiden sich ihre Bilder unter z²?",
+    options: ["15°","30°","60°"],
+    correctIndex: 1,
+    hint: "Der Nullpunkt ist bei z² eine Ausnahme. Liegt der Schnittpunkt dort?",
+    explanation: "Bei z = 1 ist die Ableitung 2z = 2 und damit nicht null. Der Winkel bleibt erhalten. Nur im Nullpunkt würde er sich verdoppeln.",
+  },
+  {
     id: "transfer-primeCount",
     domain: "numbers",
     topic: "primes",

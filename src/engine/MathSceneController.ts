@@ -2178,7 +2178,17 @@ export class MathSceneController {
           );
           this._orbitOffset.copy(this.camera.position).sub(this.controls.target);
           this._orbitSpherical.setFromVector3(this._orbitOffset);
-          this._orbitSpherical.theta += delta * this.currentAutoOrbitRate;
+          if (this.currentPatternId === 'conformal') {
+            // Flache Ebene: nur sanft hin und her schwenken, nie auf die Kante drehen
+            this._orbitSpherical.theta = THREE.MathUtils.damp(
+              this._orbitSpherical.theta,
+              0.3 * Math.sin(this.elapsed * 0.25),
+              0.8,
+              delta
+            );
+          } else {
+            this._orbitSpherical.theta += delta * this.currentAutoOrbitRate;
+          }
           // Subtle vertical horizon breathing clamped safely above/below poles
           this._orbitSpherical.phi = THREE.MathUtils.clamp(
             this._orbitSpherical.phi + Math.sin(this.elapsed * 0.22) * delta * 0.018,

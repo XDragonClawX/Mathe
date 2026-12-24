@@ -72,6 +72,13 @@ export const additionalExamples = {
     problem: "Welche Primzahlen brauchst du zum Sieben bis 100? Warum reicht das?",
     solution: "√100 = 10. Die Primzahlen bis 10 sind 2, 3, 5 und 7. Die nächste wäre 11, aber 11² liegt schon über 100.",
   },
+  conformal: {
+    explore: "Wo werden die Maschen des Gitters größer und wo kleiner?",
+    explain: "Jeder Punkt der Ebene bekommt einen neuen Platz. Die Gitterlinien werden krumm, kreuzen sich aber fast überall weiter im rechten Winkel.",
+    bridge: "Eine komplexe Zahl z = x + iy ist ein Punkt der Ebene. Bei 1/z wird ihr Abstand vom Nullpunkt zum Kehrwert und ihr Winkel wechselt das Vorzeichen.",
+    problem: "Wohin schickt 1/z den Punkt z = 2i?",
+    solution: "1/(2i) = −i/2. Aus dem Abstand 2 wird 0,5 und der Punkt liegt nun unter dem Nullpunkt.",
+  },
   primeCount: {
     explore: "Beobachte die Treppe. Bei welchen Zahlen macht sie einen Sprung?",
     explain: "Eine Stufe zählt eine neue Primzahl. Die glatte Kurve beschreibt den langfristigen Verlauf und kann einzelne Sprünge nicht vorhersagen.",

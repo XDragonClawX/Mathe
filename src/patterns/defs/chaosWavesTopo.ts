@@ -1,4 +1,5 @@
 import { PatternDef } from '../schema';
+import { mapKind } from '../conformal';
 
 export const CHAOS_WAVES_TOPO_PATTERNS: PatternDef[] = [
   {
@@ -365,6 +366,81 @@ export const CHAOS_WAVES_TOPO_PATTERNS: PatternDef[] = [
       `cos(${Math.round(v.modeN)}πx)·cos(${Math.round(v.modeM)}πy) − cos(${Math.round(v.modeM)}πx)·cos(${Math.round(v.modeN)}πy) = 0`,
     cameraPosition: [0.4, 8.2, 8.4],
     cameraTarget: [0, 0.0, 0],
+  },
+  {
+    id: 'conformal',
+    shortLabel: 'Verformtes Gitter',
+    title: 'Verformtes Gitter',
+    subtitle: 'Komplexe Funktionen verbiegen die Ebene und erhalten Winkel',
+    natureNote:
+      'Schickt man jeden Punkt der Ebene durch eine komplexe Funktion, werden gerade Linien krumm. Ihre Kreuzungswinkel bleiben fast überall gleich. Deshalb kann man damit schwierige Formen auf einfache zurückführen.',
+    natureExamples: 'Winkeltreue Landkarten · Strömung um Tragflächen · Elektrische Felder',
+    params: [
+      {
+        key: 'func',
+        label: 'Abbildung (0 = 1/z, 1 = z², 2 = eᶻ)',
+        min: 0,
+        max: 2,
+        step: 1,
+        defaultValue: 0,
+        decimals: 0,
+      },
+      {
+        key: 'morph',
+        label: 'Verformung (0 = vorher, 1 = nachher)',
+        min: 0,
+        max: 1,
+        step: 0.01,
+        defaultValue: 1,
+        decimals: 2,
+      },
+      {
+        key: 'triX',
+        label: 'Dreieck waagerecht',
+        min: -2,
+        max: 2,
+        step: 0.05,
+        defaultValue: -0.9,
+        decimals: 2,
+      },
+      {
+        key: 'triY',
+        label: 'Dreieck senkrecht',
+        min: -2,
+        max: 2,
+        step: 0.05,
+        defaultValue: 0.6,
+        decimals: 2,
+      },
+      {
+        key: 'circX',
+        label: 'Kreis waagerecht',
+        min: -2,
+        max: 2,
+        step: 0.05,
+        defaultValue: 1.2,
+        decimals: 2,
+      },
+      {
+        key: 'circY',
+        label: 'Kreis senkrecht',
+        min: -2,
+        max: 2,
+        step: 0.05,
+        defaultValue: 0,
+        decimals: 2,
+      },
+    ],
+    formatFormula: (v) => {
+      const image = ['1/z', 'z²', 'e^z'][mapKind(v)];
+      const t = v.morph ?? 1;
+      if (t >= 0.995) return `f(z) = ${image}`;
+      if (t <= 0.005) return 'f(z) = z';
+      const part = (n: number) => n.toFixed(2).replace('.', ',');
+      return `f(z) = ${part(1 - t)} · z + ${part(t)} · ${image}`;
+    },
+    cameraPosition: [0, 1.1, 15.6],
+    cameraTarget: [0, 0.7, 0],
   },
   {
     id: 'klein',

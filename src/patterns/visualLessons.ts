@@ -56,6 +56,17 @@ export const visualLessons: Partial<Record<PatternId, VisualLesson>> = {
       { anchor: 1, label: 'Spiralordnung', key: 'limit' },
     ],
   },
+  conformal: {
+    symbols: ['f(z)', '∠', '|f′|'],
+    steps: [
+      { anchor: 0, label: 'Kreuzung im Gitter', key: 'morph' },
+      { anchor: 0, label: 'Dieselbe Kreuzung', key: 'morph' },
+      { anchor: 1, label: 'Ecke bleibt 60°', key: 'morph' },
+      { anchor: 2, label: 'Kreis nahe der Null', key: 'circX' },
+      { anchor: 1, label: 'Ecke im Nullpunkt', key: 'func' },
+      { anchor: 2, label: 'Kreis unter eᶻ', key: 'func' },
+    ],
+  },
   primeCount: {
     symbols: ['π(x)', 'd(n)'],
     steps: [

@@ -1,3 +1,4 @@
+export { buildConformal } from './conformalBuilder';
 import { trackLandmarks } from './lessonAnchors';
 import * as THREE from 'three';
 import { PaletteConfig } from '../patterns/types';

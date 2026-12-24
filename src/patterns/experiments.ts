@@ -48,6 +48,8 @@ export const EXPERIMENTS = {
     '49 Reihen mit je 49 Feldern ergeben 2.401 Plätze. Verfolge die Primzahldiagonalen bis in den neuen Rand.'),
   sieve: experiment('primeStep', 7, 'Für N = 100 ist √N = 10. Welche ist die größte Primzahl, deren Vielfache man noch streichen muss?', '7', '11',
     'Ab p = 11 liegt p² = 121 bereits über 100. Alle zusammengesetzten Zahlen bis 100 haben mindestens einen Faktor aus 2, 3, 5 oder 7.'),
+  conformal: experiment('circX', 0.7, 'Der Kreis rückt näher an den Nullpunkt. Was macht sein Bild unter 1/z?', 'Es wird größer', 'Es wird kleiner',
+    'Nahe am Nullpunkt streckt 1/z sehr stark, nämlich um den Faktor 1/|z|². Halbierst du den Abstand, wird ein kleines Stück viermal so groß abgebildet.'),
   primeCount: experiment('probe', 60, 'Wie viele positive Teiler hat die Zahl 60 im Vergleich zu einer Primzahl?', '12 Teiler', '2 Teiler',
     '60 ist hochkomposit: 1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30 und 60 teilen sie glatt. Eine Primzahl besitzt dagegen immer genau 2 Teiler.'),
   rossler: experiment('c', 8, 'Im Rössler-System steht der Faktor x − c. Bei welchem x wechselt er für c = 8 das Vorzeichen?', 'Bei 8', 'Bei −8',

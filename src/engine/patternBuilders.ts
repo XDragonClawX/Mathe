@@ -154,6 +154,9 @@ function buildFromPack(
     case 'platonic':
       return resolvedPacks['core-forms']!.buildPlatonic(values, palette);
 
+    case 'conformal':
+      return resolvedPacks['core-forms']!.buildConformal(values, palette);
+
     case 'growth':
       return resolvedPacks.extended!.buildGrowth(values, palette);
     case 'ulam':

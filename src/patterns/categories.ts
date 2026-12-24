@@ -17,7 +17,7 @@ export const MODEL_CATEGORIES: ModelCategory[] = [
   {
     world: 'numbers',
     label: 'Zahlen & Funktionen',
-    ids: ['piRoll', 'pi', 'piArea', 'growth', 'sieve', 'primeCount', 'ulam'],
+    ids: ['piRoll', 'pi', 'piArea', 'growth', 'sieve', 'primeCount', 'ulam', 'conformal'],
   },
   {
     world: 'garden',

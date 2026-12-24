@@ -14,6 +14,7 @@ export const MODEL_QUESTIONS = {
   piArea: 'Warum hat ein Kreis die Fläche π·r² – und wie schätzt Zufall π?',
   ulam: 'Was verraten die Diagonalen der Primzahlspirale?',
   sieve: 'Wie findet man alle Primzahlen, indem man nur Vielfache streicht?',
+  conformal: 'Was bleibt gleich, wenn man eine ganze Ebene verbiegt?',
   primeCount: 'Wie genau lässt sich die Anzahl der Primzahlen vorhersagen?',
   growth: 'Wann überholt exponentielles Wachstum eine Gerade?',
   linear2d: 'Was verrät die Steigung über eine Gerade?',

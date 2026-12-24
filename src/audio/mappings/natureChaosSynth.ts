@@ -1,3 +1,4 @@
+import { SHAPE_RADIUS, stretchAt } from '../../patterns/conformal';
 import { harmonicAmp } from '../../patterns/fourierSeries';
 import { PatternId } from '../../patterns/types';
 import {
@@ -747,6 +748,16 @@ export function computeNatureChaosDrone(
         droneLevel: 0.19,
       };
     }
+
+    case 'conformal':
+      return {
+        f0: root * 0.5,
+        f1: root * (1 + (v.morph ?? 1) * 0.5),
+        f2: root * 1.5,
+        cutoff: 620 + (v.morph ?? 1) * 520,
+        chimeCut: 2300,
+        droneLevel: 0.18,
+      };
 
     default:
       return null;
@@ -1535,6 +1546,20 @@ export function stepNatureChaosTone(ctx: StepContext): StepResult | null {
       return {
         nextMs: tempo(620),
         readout: `f(x) = ${formatCompactNumber(y)} · f'(x) = ${formatCompactNumber(slope)} · ${Math.round(freq)} Hz`,
+      };
+    }
+
+    case 'conformal': {
+      // Einmal um den Kreis: starke Streckung klingt höher, schwache tiefer
+      const a = ((i % 12) / 12) * Math.PI * 2;
+      const x = (v.circX ?? 0) + SHAPE_RADIUS * Math.cos(a);
+      const y = (v.circY ?? 0) + SHAPE_RADIUS * Math.sin(a);
+      const stretch = Math.max(0.05, Math.min(20, stretchAt(v, x, y)));
+      const freq = 330 * 2 ** (Math.atan(Math.log2(stretch) / 2) * 2 / Math.PI * 1.5);
+      triggerTone(freq, 2.4, 0.09, Math.cos(a) * 0.65, 0.25);
+      return {
+        nextMs: tempo(420),
+        readout: `Streckung ${formatCompactNumber(stretch)} · ${Math.round(freq)} Hz`,
       };
     }
 

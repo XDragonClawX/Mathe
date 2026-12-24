@@ -46,6 +46,11 @@ function symbol(id: PatternId, world: WorldId) {
         fill={p ? 'currentColor' : 'none'} opacity={p ? 1 : 0.45}/>;
     }))}
   </>;
+  if (id === 'conformal') return <>
+    {[6, 9, 14].map(r => <g key={r} opacity={r === 9 ? 1 : 0.55}>
+      <circle cx={r} r={r}/><circle cx={-r} r={r}/><circle cy={r} r={r}/><circle cy={-r} r={r}/>
+    </g>)}
+  </>;
   if (id === 'primeCount') return <>
     <path d="M-18 14h6v-5h6v-5h7v-6h6v-6h7v-6h4"/>
     <path d="M-18 15Q-2 3 18 -15" strokeDasharray="3 3" opacity="0.7"/>
