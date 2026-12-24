@@ -60,7 +60,7 @@ export const scenes = {
 
 const solos: Partial<Record<PatternId, Key>> = {
   nautilus:'harp', rose:'lyre', lsystem:'wood', barnsley:'flute', helix:'harp',
-  ulam:'wood', growth:'harp', euler2d:'water', conformal:'glass', zeta:'celesta', exponential2d:'reed', pendulum:'wood',
+  ulam:'wood', growth:'harp', euler2d:'water', conformal:'glass', zeta:'celesta', blockSeries:'kalimba', exponential2d:'reed', pendulum:'wood',
   mandelbrot:'glass', cosmicfractal:'strings', rossler:'lyre', aizawa:'choir',
   fourier:'pure', chladni:'bronze', spirograph:'lyre', lissajous:'flute',
   hyperboloid:'lyre', tesseract:'crystal', klein:'water', torusknot:'bronze',

@@ -160,6 +160,9 @@ function buildFromPack(
     case 'zeta':
       return resolvedPacks['core-forms']!.buildZeta(values, palette);
 
+    case 'blockSeries':
+      return resolvedPacks['core-forms']!.buildBlockSeries(values, palette);
+
     case 'growth':
       return resolvedPacks.extended!.buildGrowth(values, palette);
     case 'ulam':

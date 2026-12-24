@@ -72,6 +72,13 @@ export const additionalExamples = {
     problem: "Welche Primzahlen brauchst du zum Sieben bis 100? Warum reicht das?",
     solution: "√100 = 10. Die Primzahlen bis 10 sind 2, 3, 5 und 7. Die nächste wäre 11, aber 11² liegt schon über 100.",
   },
+  blockSeries: {
+    explore: "Wie viel höher wird der Turm nach dem zehnten Block noch?",
+    explain: "Jeder neue Block macht den Turm höher. Werden die Blöcke schnell genug dünner, bleibt er trotzdem unter einer festen Decke.",
+    bridge: "Für s = 1 fasst man Blöcke zusammen: 1/3 + 1/4 ist größer als 1/2, und 1/5 + 1/6 + 1/7 + 1/8 ist es auch. So kommt immer wieder mehr als ein halber Block hinzu.",
+    problem: "Wie hoch ist der Turm für s = 2 nach drei Blöcken?",
+    solution: "1 + 1/4 + 1/9 = 49/36 ≈ 1,36. Bis zur Grenze π²/6 ≈ 1,64 fehlen noch etwa 0,28.",
+  },
   zeta: {
     explore: "Wie oft läuft die Bahn durch die helle Mittelachse?",
     explain: "Zu jeder Zahl t gehört ein Punkt. Sein Abstand zur Achse ist der Betrag |ζ|. Null bedeutet, dass der Punkt auf der Achse liegt.",

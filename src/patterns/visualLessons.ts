@@ -56,6 +56,17 @@ export const visualLessons: Partial<Record<PatternId, VisualLesson>> = {
       { anchor: 1, label: 'Spiralordnung', key: 'limit' },
     ],
   },
+  blockSeries: {
+    symbols: ['S', 's', 'ζ(s)'],
+    steps: [
+      { anchor: 1, label: 'Erster Block', key: 'terms' },
+      { anchor: 0, label: 'Oberkante des Turms', key: 'terms' },
+      { anchor: 2, label: 'Decke bei π²/6', key: 'terms' },
+      { anchor: 0, label: 'Schon fast 6 hoch', key: 's' },
+      { anchor: 0, label: 'Steigt immer weiter', key: 'spread' },
+      { anchor: 0, label: 'Wird flach', key: 's' },
+    ],
+  },
   zeta: {
     symbols: ['ζ(s)', 'σ', 't'],
     steps: [

@@ -14,6 +14,7 @@ export const MODEL_QUESTIONS = {
   piArea: 'Warum hat ein Kreis die Fläche π·r² – und wie schätzt Zufall π?',
   ulam: 'Was verraten die Diagonalen der Primzahlspirale?',
   sieve: 'Wie findet man alle Primzahlen, indem man nur Vielfache streicht?',
+  blockSeries: 'Kann ein Turm aus unendlich vielen Blöcken eine feste Höhe haben?',
   zeta: 'Wann trifft diese Spirale genau die Mitte?',
   conformal: 'Was bleibt gleich, wenn man eine ganze Ebene verbiegt?',
   primeCount: 'Wie genau lässt sich die Anzahl der Primzahlen vorhersagen?',

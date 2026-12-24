@@ -2,6 +2,7 @@ import { seriesTerms } from '../fourierSeries';
 import type { CalloutSpec } from './types';
 import { fmt } from './types';
 import { ZETA_ZEROS, onCriticalLine, probeOf, spanOf, zeta, zerosShown } from '../zeta';
+import { blockCount, exponentOf, partialSum, towerLimit } from '../blockSeries';
 import { cornerAngle, mapName, mapPoint, stretchAt } from '../conformal';
 
 export const WAVES_CHAOS_TOPO_CALLOUTS = {
@@ -450,6 +451,49 @@ export const WAVES_CHAOS_TOPO_CALLOUTS = {
       detail: () => 'Stehende Plattenwelle',
       subFormula: 'f_(n,m) ∝ n² + m² (Chladni-Gesetz)',
       note: 'Aufschwingende Plattenbäuche schleudern lose Sandkörner fort, bis sie in den ruhigen Tälern der Knotenlinien liegen bleiben.',
+    },
+  ],
+  blockSeries: [
+    {
+      id: 'bs-sum',
+      anchor: () => [1, 2.4, 1],
+      side: 'right',
+      slotY: 30,
+      label: 'Höhe des Turms',
+      value: (v) => `S ≈ ${fmt(partialSum(exponentOf(v), blockCount(v)), 3)}`,
+      detail: (v) => blockCount(v) === 1 ? 'aus 1 Block' : `aus ${blockCount(v).toLocaleString('de-DE')} Blöcken`,
+      subFormula: '1 + 1/2ˢ + 1/3ˢ + … + 1/nˢ',
+      note: 'Diese Höhe heißt Teilsumme. Mit jedem weiteren Block wird sie größer.',
+    },
+    {
+      id: 'bs-exp',
+      anchor: () => [0, -1, 1],
+      side: 'left',
+      slotY: 58,
+      label: 'Exponent',
+      value: (v) => `s = ${fmt(v.s, 2)}`,
+      detail: (v) => `Block 2 ist ${fmt(2 ** -exponentOf(v), 2)} hoch`,
+      subFormula: 'Höhe von Block n = 1/nˢ',
+      note: 'Je größer s ist, desto schneller werden die Blöcke dünn. Genau bei s = 1 kippt das Verhalten.',
+    },
+    {
+      id: 'bs-limit',
+      anchor: () => [1.2, 2.8, 0],
+      side: 'left',
+      slotY: 24,
+      label: 'Grenze',
+      value: (v) => {
+        const limit = towerLimit(exponentOf(v));
+        return limit === null ? 'keine' : `ζ(${fmt(v.s, 2)}) ≈ ${fmt(limit, 3)}`;
+      },
+      detail: (v) => {
+        const limit = towerLimit(exponentOf(v));
+        if (limit === null) return 'Der Turm wächst ohne Ende';
+        const gap = limit - partialSum(exponentOf(v), blockCount(v));
+        return gap < 0.001 ? 'es fehlt weniger als 0,001' : `es fehlen noch ${fmt(gap, 3)}`;
+      },
+      subFormula: 'ζ(2) = π²/6',
+      note: 'Für s = 1 braucht der Turm rund eine Million Blöcke, um etwa 14,4 hoch zu werden. Trotzdem übertrifft er irgendwann jede Höhe.',
     },
   ],
   zeta: [

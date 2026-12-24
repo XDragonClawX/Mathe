@@ -51,6 +51,11 @@ function symbol(id: PatternId, world: WorldId) {
         fill={p ? 'currentColor' : 'none'} opacity={p ? 1 : 0.45}/>;
     }))}
   </>;
+  if (id === 'blockSeries') return <>
+    <path d="M-18 -17H18" strokeDasharray="3 3"/>
+    {[[16, 14, 1], [1, 8, 0.8], [-6, 5, 0.65], [-10.5, 3, 0.5], [-13, 1.5, 0.4]].map(([y, h, o]) =>
+      <rect key={y} x="-10" y={y - h + 1} width="20" height={h} fill="currentColor" fillOpacity={o * 0.5} opacity={o}/>)}
+  </>;
   if (id === 'zeta') return <><path d={zetaLoops}/><circle cx="-5" r="2" fill="currentColor" stroke="none"/></>;
   if (id === 'conformal') return <>
     {[6, 9, 14].map(r => <g key={r} opacity={r === 9 ? 1 : 0.55}>

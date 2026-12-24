@@ -23,6 +23,7 @@ export type PatternId =
   | 'primeCount'
   | 'conformal'
   | 'zeta'
+  | 'blockSeries'
   | 'rossler'
   | 'aizawa'
   | 'pendulum'

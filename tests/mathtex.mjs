@@ -120,3 +120,28 @@ console.log('Primzahlzählung und Rechteck-Reihe geprüft.');
   assert.ok(off > 0.03, `kleinster Abstand neben der Geraden ${off}`);
   console.log(`Zeta-Funktion: ${found} Nullstellen bis t = 60, kleinster Abstand daneben ${off.toFixed(3)}, größter Wert ${max.toFixed(1)}.`);
 }
+
+// Reihe als Blöcke: Summen, Grenzwerte und lückenlose Zerlegung
+{
+  const b = await import('../src/patterns/blockSeries.ts');
+  assert.ok(Math.abs(b.towerLimit(2) - Math.PI ** 2 / 6) < 1e-10);
+  assert.ok(Math.abs(b.towerLimit(3) - 1.2020569031596) < 1e-10);
+  assert.ok(Math.abs(b.towerLimit(1.5) - 2.6123753486854) < 1e-9);
+  assert.equal(b.towerLimit(1), null);
+  assert.ok(Math.abs(b.partialSum(1, 200) - 5.8780309) < 1e-6);
+  assert.ok(Math.abs(b.partialSum(1, 2000) - 8.1783681) < 1e-6);
+  let most = 0;
+  for (const s of [1, 1.05, 1.5, 2, 3]) for (const n of [1, 2, 47, 48, 49, 50, 333, 1999, 2000]) {
+    const parts = b.towerParts(s, n);
+    most = Math.max(most, parts.length);
+    assert.equal(parts[0].from, 1);
+    assert.equal(parts.at(-1).to, n);
+    parts.forEach((p, i) => assert.ok(!i || (p.from === parts[i - 1].to + 1 && p.bottom === parts[i - 1].top)));
+    assert.ok(Math.abs(parts.at(-1).top - b.partialSum(s, n)) < 1e-9);
+    const limit = b.towerLimit(s);
+    assert.ok(limit === null || parts.at(-1).top < limit);
+    assert.ok(parts.at(-1).top <= b.viewHeight(s) + 1e-9, `${s}/${n}`);
+  }
+  assert.ok(most <= b.MAX_PARTS, String(most));
+  console.log(`Reihe als Blöcke: Grenzwerte und Zerlegung geprüft, höchstens ${most} Teile.`);
+}

@@ -1,4 +1,5 @@
 import { PatternDef } from '../schema';
+import { blockCount, exponentOf, partialSum } from '../blockSeries';
 import { mapKind } from '../conformal';
 import { probeOf, spanOf, zeta } from '../zeta';
 
@@ -367,6 +368,32 @@ export const CHAOS_WAVES_TOPO_PATTERNS: PatternDef[] = [
       `cos(${Math.round(v.modeN)}πx)·cos(${Math.round(v.modeM)}πy) − cos(${Math.round(v.modeM)}πx)·cos(${Math.round(v.modeN)}πy) = 0`,
     cameraPosition: [0.4, 8.2, 8.4],
     cameraTarget: [0, 0.0, 0],
+  },
+  {
+    id: 'blockSeries',
+    shortLabel: 'Reihe als Blöcke',
+    title: 'Reihe als Blöcke',
+    subtitle: 'Unendlich viele Kehrwerte als Turm mit oder ohne Grenze',
+    natureNote:
+      'Stapelt man Blöcke der Höhe 1, 1/4, 1/9 und so weiter, wird der Turm nie höher als π²/6. Bei 1, 1/2, 1/3 und so weiter wächst er dagegen ohne Ende, nur immer langsamer.',
+    natureExamples: 'Überhängende Bücherstapel · Obertöne einer Saite · Primzahlen',
+    params: [
+      { key: 's', label: 'Exponent s', min: 1, max: 3, step: 0.05, defaultValue: 2, decimals: 2 },
+      { key: 'terms', label: 'Zahl der Blöcke', min: 1, max: 2000, step: 1, defaultValue: 30, decimals: 0 },
+      { key: 'spread', label: 'Auffächern (0 = Turm, 1 = Treppe)', min: 0, max: 1, step: 0.02, defaultValue: 0, decimals: 2 },
+    ],
+    formatFormula: (v) => {
+      const s = exponentOf(v);
+      const n = blockCount(v);
+      const exp = Number(s.toFixed(2)).toString().replace('.', ',');
+      const block = (k: number) => k === 1 ? '1' : s === 1 ? `1/${k}` : `1/${k}^(${exp})`;
+      const sum = n <= 3
+        ? Array.from({ length: n }, (_, i) => block(i + 1)).join(' + ')
+        : `1 + ${block(2)} + … + ${block(n)}`;
+      return n === 1 ? 'S = 1' : `S = ${sum}   S ≈ ${partialSum(s, n).toFixed(3).replace('.', ',')}`;
+    },
+    cameraPosition: [2.5, 2.4, 13],
+    cameraTarget: [0, 0.9, 0],
   },
   {
     id: 'zeta',

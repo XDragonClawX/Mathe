@@ -171,6 +171,21 @@ export const WAVES_CHAOS_TOPO_DERIVATIONS = {
       { sym: 'u, v', meaning: 'Umlaufwinkel (0..2π) und Querschnittsposition (−w..w)' },
     ],
   },
+  blockSeries: {
+    keyEquation: 'ζ(s) = 1 + 1/2^s + 1/3^s + 1/4^s + …',
+    principle: 'Unendliche Summen mit und ohne Grenzwert',
+    steps: [
+      'Der Turm aus n Blöcken hat die Höhe S = 1 + 1/2^s + … + 1/n^s. Alle Summanden sind positiv, deshalb wächst S mit jedem Block. Entweder bleibt S unter einer festen Schranke oder es übertrifft jede Zahl.',
+      'Für s = 1 fasst man Gruppen zusammen: 1/3 + 1/4 > 1/2, dann 1/5 + 1/6 + 1/7 + 1/8 > 1/2. Jede Gruppe mit doppelt so vielen Blöcken bringt mehr als 1/2. Der Turm wächst also ohne Grenze, ungefähr wie ln(n) + 0,577.',
+      'Für s > 1 vergleicht man mit der Fläche unter der Kurve 1/x^s ab x = 1. Sie ist 1/(s − 1). Deshalb bleibt der ganze Turm unter 1 + 1/(s − 1). Für s = 2 ist das 2, der genaue Grenzwert ist π²/6 ≈ 1,645.',
+      'Jede Zahl n lässt sich auf genau eine Weise in Primzahlen zerlegen. Darum ist die Summe auch ein Produkt über alle Primzahlen p mit den Faktoren 1/(1 − 1/p^s). So kommen die Primzahlen in die Zeta-Funktion.',
+    ],
+    symbols: [
+      { sym: 'S', meaning: 'Teilsumme, die Höhe des bisherigen Turms' },
+      { sym: 's', meaning: 'Exponent, bestimmt wie schnell die Blöcke dünner werden' },
+      { sym: 'ζ(s)', meaning: 'Grenzwert der Summe für s > 1' },
+    ],
+  },
   zeta: {
     keyEquation: 'ζ(s) = 1 + 1/2^s + 1/3^s + 1/4^s + …',
     principle: 'Fortsetzung einer unendlichen Summe in die komplexe Ebene',
@@ -282,6 +297,7 @@ export const WAVES_CHAOS_TOPO_DERIVATIONS = {
   | 'klein'
   | 'conformal'
   | 'zeta'
+  | 'blockSeries'
   | 'tesseract'
   | 'hyperboloid'
   | 'superformula'

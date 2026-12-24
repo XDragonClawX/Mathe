@@ -1,5 +1,6 @@
 export { buildConformal } from './conformalBuilder';
 export { buildZeta } from './zetaBuilder';
+export { buildBlockSeries } from './blockSeriesBuilder';
 import { trackLandmarks } from './lessonAnchors';
 import * as THREE from 'three';
 import { PaletteConfig } from '../patterns/types';

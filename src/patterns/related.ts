@@ -115,6 +115,12 @@ export const RELATED_PATTERNS: Record<PatternId, RelatedPattern[]> = {
     { id: 'ulam', reason: 'Räumliche Diagonalmuster der Primzahlen' },
     { id: 'growth', reason: 'Wie schnell die Dichte abnimmt' },
   ],
+  blockSeries: [
+    { id: 'zeta', reason: 'Die Höhe des unendlichen Turms ist die Zeta-Funktion' },
+    { id: 'primeCount', reason: 'Dieselbe Summe lässt sich aus Primzahlen aufbauen' },
+    { id: 'pi', reason: 'Für s = 2 ergibt die Grenze π²/6' },
+    { id: 'growth', reason: 'Wachstum mit und ohne Grenze' },
+  ],
   zeta: [
     { id: 'primeCount', reason: 'Die Nullstellen steuern den Fehler beim Zählen der Primzahlen' },
     { id: 'euler2d', reason: 'Jeder Summand ist ein drehender Zeiger' },

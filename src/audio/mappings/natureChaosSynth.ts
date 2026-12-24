@@ -1,3 +1,4 @@
+import { blockCount, exponentOf } from '../../patterns/blockSeries';
 import { probeOf, spanOf, zeta } from '../../patterns/zeta';
 import { SHAPE_RADIUS, stretchAt } from '../../patterns/conformal';
 import { harmonicAmp } from '../../patterns/fourierSeries';
@@ -767,6 +768,16 @@ export function computeNatureChaosDrone(
         f2: root * 1.5,
         cutoff: 560 + spanOf(v) * 9,
         chimeCut: 2400,
+        droneLevel: 0.17,
+      };
+
+    case 'blockSeries':
+      return {
+        f0: root * 0.5,
+        f1: root,
+        f2: root * 1.5,
+        cutoff: 1500 - exponentOf(v) * 320,
+        chimeCut: 2300,
         droneLevel: 0.17,
       };
 
@@ -1585,6 +1596,18 @@ export function stepNatureChaosTone(ctx: StepContext): StepResult | null {
       return {
         nextMs: tempo(360),
         readout: `t = ${formatCompactNumber(t)} · Abstand ${formatCompactNumber(size)} · ${Math.round(freq)} Hz`,
+      };
+    }
+
+    case 'blockSeries': {
+      // Block n klingt als n-ter Oberton, so laut wie der Block hoch ist
+      const n = (i % Math.min(12, blockCount(v))) + 1;
+      const height = n ** -exponentOf(v);
+      const freq = 110 * n;
+      triggerTone(freq, 1.8, 0.02 + 0.09 * Math.sqrt(height), n % 2 ? -0.3 : 0.3, 0.2);
+      return {
+        nextMs: tempo(420),
+        readout: `Block ${n} · Höhe ${formatCompactNumber(height)} · ${Math.round(freq)} Hz`,
       };
     }
 

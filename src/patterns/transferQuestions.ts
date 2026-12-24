@@ -105,6 +105,16 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
     explanation: "15 ist durch 3 und 20 durch 2 teilbar. 25 hat als kleinsten Primteiler die 5.",
   },
   {
+    id: "transfer-blockSeries",
+    domain: "numbers",
+    patternId: "blockSeries",
+    prompt: "Jeder Block ist nun halb so hoch wie der vorige: 1 + 1/2 + 1/4 + 1/8 + … Welcher Höhe nähert sich der Turm?",
+    options: ["1,5","2","Er wächst ohne Grenze"],
+    correctIndex: 1,
+    hint: "Vergleiche nach jedem Block, wie viel bis zur Höhe 2 noch fehlt.",
+    explanation: "Nach jedem Schritt fehlt genau noch einmal die Höhe des letzten Blocks. Der Rest halbiert sich immer weiter, also ist die Grenze 2.",
+  },
+  {
     id: "transfer-zeta",
     domain: "numbers",
     patternId: "zeta",

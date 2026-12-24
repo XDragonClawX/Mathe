@@ -52,6 +52,11 @@ export const learningGoals: Record<PatternId, { goal: string; prior: string; lim
     prior: 'Teiler und Quadratzahlen',
     limit: 'Die letzte nötige Siebstufe hängt von der gewählten Obergrenze ab.',
   },
+  blockSeries: {
+    goal: 'Unterscheide unendliche Summen mit fester Grenze von solchen, die ohne Ende wachsen.',
+    prior: 'Brüche und Potenzen',
+    limit: 'Gezeigt werden höchstens 2.000 Blöcke. Ob eine Grenze existiert, zeigt erst der Beweis.',
+  },
   zeta: {
     goal: 'Beschreibe, was eine Nullstelle der Zeta-Funktion in diesem Bild bedeutet.',
     prior: 'Komplexe Zahlen als Punkte',
