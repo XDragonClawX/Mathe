@@ -51,6 +51,10 @@ export const LESSONS = {
     'Starte mit allen Zahlen von 2 bis N. Die erste ungestrichene Zahl ist prim – streiche danach alle ihre Vielfachen weg und wiederhole das bis zur Wurzel √N. Alle Zahlen, die am Ende noch oben stehen, haben keinen echten Teiler und sind garantiert prim.',
     'Achte beim Schritt zu p = 3, 5 und 7 darauf, dass die farbige Welle erst bei p² neue Zahlen erwischt: Kleinere Vielfache wurden schon vorher ausgesiebt.',
   ],
+  zeta: [
+    'Stell dir einen Zeiger vor, der sich dreht und dabei länger und kürzer wird. Während t wächst, wandert er nach vorn und seine Spitze zeichnet eine Bahn. Manchmal schrumpft er genau auf null.',
+    'Schau entlang der Achse, dann siehst du die Schleifen übereinander. Fast alle laufen durch denselben Punkt in der Mitte. Verschiebe danach σ ein wenig und beobachte, wie sich dort eine Lücke öffnet.',
+  ],
   conformal: [
     'Stell dir ein Gitter auf einem Gummituch vor. Die Abbildung schickt jeden Punkt an einen neuen Platz. Große Formen verbiegen sich dabei, sehr kleine Stücke werden nur gedreht und vergrößert.',
     'Folge einer orangefarbenen Dreiecksseite bis zur Ecke. Die Seiten werden krumm, der Winkel an der Ecke bleibt 60°. Suche danach zwei Gitterlinien, die sich im Bild kreuzen.',

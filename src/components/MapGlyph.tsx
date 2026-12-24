@@ -1,6 +1,7 @@
 import { MODEL_CATEGORIES } from '../patterns/categories';
 import type { PatternId } from '../patterns/schema';
 import type { WorldId } from '../patterns/worlds';
+import { zeta } from '../patterns/zeta';
 
 const tau = Math.PI * 2;
 const worldOf = new Map(MODEL_CATEGORIES.flatMap(c => c.ids.map(id => [id, c.world] as const)));
@@ -17,6 +18,10 @@ const wings = polar(t => [19 * Math.cos(t), 13 * Math.sin(2 * t) * (1 + 0.3 * Ma
 const helix = polar(t => [10 * Math.sin(t * 1.65), 6 * t - 19]);
 const rose = polar(t => [19 * Math.cos(5 * t) * Math.cos(t), 19 * Math.cos(5 * t) * Math.sin(t)]);
 const wave = polar(t => [6 * t - 19, Math.sin(t * 1.5) * 11]);
+const zetaLoops = polar(t => {
+  const [x, y] = zeta(0.5, 12 + t * 3.4);
+  return [x * 6.4 - 5, y * 7.5];
+}, 260);
 const petals = Array.from({ length: 68 }, (_, i) => {
   const r = Math.sqrt(i + 1) * 2.3;
   return <circle key={i} cx={Math.cos(i * 2.4) * r} cy={Math.sin(i * 2.4) * r}
@@ -46,6 +51,7 @@ function symbol(id: PatternId, world: WorldId) {
         fill={p ? 'currentColor' : 'none'} opacity={p ? 1 : 0.45}/>;
     }))}
   </>;
+  if (id === 'zeta') return <><path d={zetaLoops}/><circle cx="-5" r="2" fill="currentColor" stroke="none"/></>;
   if (id === 'conformal') return <>
     {[6, 9, 14].map(r => <g key={r} opacity={r === 9 ? 1 : 0.55}>
       <circle cx={r} r={r}/><circle cx={-r} r={r}/><circle cy={r} r={r}/><circle cy={-r} r={r}/>

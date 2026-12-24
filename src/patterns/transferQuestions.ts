@@ -105,6 +105,16 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
     explanation: "15 ist durch 3 und 20 durch 2 teilbar. 25 hat als kleinsten Primteiler die 5.",
   },
   {
+    id: "transfer-zeta",
+    domain: "numbers",
+    patternId: "zeta",
+    prompt: "Computer haben Billionen Nullstellen geprüft und alle lagen bei σ = ½. Ist die Riemannsche Vermutung damit bewiesen?",
+    options: ["Ja, das sind genug","Nein, es gibt unendlich viele","Ja, bis auf Rundungsfehler"],
+    correctIndex: 1,
+    hint: "Ein einziges Gegenbeispiel sehr weit draußen würde reichen.",
+    explanation: "Geprüfte Fälle stützen eine Vermutung. Für alle unendlich vielen Nullstellen braucht es ein Argument, das ohne Einzelprüfung auskommt.",
+  },
+  {
     id: "transfer-conformal",
     domain: "numbers",
     patternId: "conformal",

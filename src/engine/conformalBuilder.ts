@@ -347,6 +347,7 @@ export function buildConformal(
       rebuild(values, palette);
     },
     getBloomScale: () => 0.3,
+    facesFront: () => true,
     getLessonAnchors: () => anchors,
     getCalloutAnchors: () => anchors,
     getDragHandles: () => [

@@ -171,6 +171,21 @@ export const WAVES_CHAOS_TOPO_DERIVATIONS = {
       { sym: 'u, v', meaning: 'Umlaufwinkel (0..2π) und Querschnittsposition (−w..w)' },
     ],
   },
+  zeta: {
+    keyEquation: 'ζ(s) = 1 + 1/2^s + 1/3^s + 1/4^s + …',
+    principle: 'Fortsetzung einer unendlichen Summe in die komplexe Ebene',
+    steps: [
+      'Für reelle Zahlen s > 1 hat die Summe 1 + 1/2^s + 1/3^s + … einen endlichen Wert. Bei s = 2 ergibt sie π²/6. Mit s = σ + it wird jeder Summand zu einem Zeiger der Länge 1/n^σ, der sich beim Wachsen von t dreht.',
+      'Für σ ≤ 1 läuft diese Summe nicht mehr auf einen Wert zu. Die Reihe mit wechselnden Vorzeichen 1 − 1/2^s + 1/3^s − … tut es noch für alle σ > 0. Teilt man sie durch 1 − 2^(1 − s), erhält man die einzige glatte Fortsetzung von ζ in diesen Bereich.',
+      'Das Modell setzt s = σ + it ein und zeichnet den komplexen Wert ζ(s) quer zur Achse. Die Bahn trifft die Achse genau dann, wenn Real- und Imaginärteil zugleich null sind.',
+      'Jede dieser Nullstellen liefert eine Welle im Fehler Li(x) − π(x) der Primzahl-Treppe. Wenn alle bei σ = ½ liegen, bleibt dieser Fehler so klein wie möglich. Genau das behauptet die Riemannsche Vermutung.',
+    ],
+    symbols: [
+      { sym: 'ζ(s)', meaning: 'Riemannsche Zeta-Funktion' },
+      { sym: 'σ', meaning: 'Realteil von s, für die Vermutung ist ½ entscheidend' },
+      { sym: 't', meaning: 'Imaginärteil von s, aufgetragen entlang der Achse' },
+    ],
+  },
   conformal: {
     keyEquation: 'f(z + h) ≈ f(z) + f′(z) · h',
     principle: 'Komplexe Ableitung als Drehung und Streckung',
@@ -266,6 +281,7 @@ export const WAVES_CHAOS_TOPO_DERIVATIONS = {
   | 'mobius'
   | 'klein'
   | 'conformal'
+  | 'zeta'
   | 'tesseract'
   | 'hyperboloid'
   | 'superformula'

@@ -44,7 +44,7 @@ export const MODEL_PACKS: ModelPackDescriptor[] = [
   {
     pack: 'core-forms',
     label: 'Geometrische Skulpturen & Topologie',
-    ids: ['torusknot', 'mobius', 'superformula', 'hyperboloid', 'platonic', 'conformal'],
+    ids: ['torusknot', 'mobius', 'superformula', 'hyperboloid', 'platonic', 'conformal', 'zeta'],
   },
   {
     pack: 'extended',

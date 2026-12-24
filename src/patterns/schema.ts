@@ -22,6 +22,7 @@ export type PatternId =
   | 'sieve'
   | 'primeCount'
   | 'conformal'
+  | 'zeta'
   | 'rossler'
   | 'aizawa'
   | 'pendulum'

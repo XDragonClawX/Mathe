@@ -52,6 +52,11 @@ export const learningGoals: Record<PatternId, { goal: string; prior: string; lim
     prior: 'Teiler und Quadratzahlen',
     limit: 'Die letzte nötige Siebstufe hängt von der gewählten Obergrenze ab.',
   },
+  zeta: {
+    goal: 'Beschreibe, was eine Nullstelle der Zeta-Funktion in diesem Bild bedeutet.',
+    prior: 'Komplexe Zahlen als Punkte',
+    limit: 'Das Modell zeigt nur t bis 60. Ein Bild kann die Riemannsche Vermutung nicht beweisen.',
+  },
   conformal: {
     goal: 'Erkläre, was eine Abbildung der Ebene verändert und was sie erhält.',
     prior: 'Koordinaten und Winkel',

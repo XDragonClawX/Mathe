@@ -157,6 +157,9 @@ function buildFromPack(
     case 'conformal':
       return resolvedPacks['core-forms']!.buildConformal(values, palette);
 
+    case 'zeta':
+      return resolvedPacks['core-forms']!.buildZeta(values, palette);
+
     case 'growth':
       return resolvedPacks.extended!.buildGrowth(values, palette);
     case 'ulam':

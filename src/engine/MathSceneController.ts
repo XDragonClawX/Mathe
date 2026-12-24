@@ -1669,6 +1669,10 @@ export class MathSceneController {
     this.camTransitionActive = true;
   }
 
+  private frontPattern: ActivePatternObject | null = null;
+  private frontView = false;
+  private frontTurn = 0;
+
   private stepCameraSpring(delta: number): void {
     const subSteps = 4;
     const dt = delta / subSteps;
@@ -1864,6 +1868,47 @@ export class MathSceneController {
       this.camera.position.copy(this.controls.target).add(this._orbitOffset);
       this.controls.update();
     }
+  }
+
+  /** Merkt, wann ein Modell flach wird oder sich wieder in den Raum öffnet. */
+  private trackFrontView(): void {
+    const pattern = this.activePattern;
+    const flat = pattern?.facesFront?.() ?? false;
+    if (pattern !== this.frontPattern) {
+      this.frontPattern = pattern;
+      this.frontView = false;
+      this.frontTurn = 0;
+    }
+    // Sobald jemand selbst dreht, gehört die Kamera ihm
+    if (this.isUserDragging) this.frontTurn = 0;
+    if (flat === this.frontView) return;
+    this.frontView = flat;
+    this.frontTurn = 2;
+  }
+
+  /** Schwenkt einmalig nach vorn oder zurück in den Startwinkel des Modells. */
+  private stepFrontTurn(delta: number): void {
+    this.frontTurn = Math.max(0, this.frontTurn - delta);
+    // Wer weniger Bewegung wünscht, bekommt den Blickwechsel ohne Schwenk
+    const speed = this.prefersReducedMotion ? 1000 : 3;
+    let theta = 0;
+    let phi = Math.PI / 2 - 0.05;
+    if (!this.frontView) {
+      const { cameraPosition, cameraTarget } = PATTERN_MAP[this.currentPatternId];
+      this._orbitOffset.set(...cameraPosition);
+      this._orbitOffset.x -= cameraTarget[0];
+      this._orbitOffset.y -= cameraTarget[1];
+      this._orbitOffset.z -= cameraTarget[2];
+      this._orbitSpherical.setFromVector3(this._orbitOffset);
+      ({ theta, phi } = this._orbitSpherical);
+    }
+    this._orbitOffset.copy(this.camera.position).sub(this.controls.target);
+    this._orbitSpherical.setFromVector3(this._orbitOffset);
+    this._orbitSpherical.theta = THREE.MathUtils.damp(this._orbitSpherical.theta, theta, speed, delta);
+    this._orbitSpherical.phi = THREE.MathUtils.damp(this._orbitSpherical.phi, phi, speed, delta);
+    this._orbitOffset.setFromSpherical(this._orbitSpherical);
+    this.camera.position.copy(this.controls.target).add(this._orbitOffset);
+    this.controls.update();
   }
 
   private stopLoop(): void {
@@ -2157,8 +2202,11 @@ export class MathSceneController {
       }
 
       // Second-order spherical spring transitions when switching patterns / resetting
+      this.trackFrontView();
       if (this.camTransitionActive) {
         this.stepCameraSpring(delta);
+      } else if (this.frontTurn > 0 && !this.isUserDragging) {
+        this.stepFrontTurn(delta);
       } else if (
         activePlay &&
         this.examplePlaying === null && this.autoOrbit &&
@@ -2178,7 +2226,7 @@ export class MathSceneController {
           );
           this._orbitOffset.copy(this.camera.position).sub(this.controls.target);
           this._orbitSpherical.setFromVector3(this._orbitOffset);
-          if (this.currentPatternId === 'conformal') {
+          if (this.activePattern?.facesFront?.()) {
             // Flache Ebene: nur sanft hin und her schwenken, nie auf die Kante drehen
             this._orbitSpherical.theta = THREE.MathUtils.damp(
               this._orbitSpherical.theta,
@@ -2408,6 +2456,7 @@ export class MathSceneController {
         !this.tabHidden &&
         (activePlay ||
           this.camTransitionActive ||
+          this.frontTurn > 0 ||
           this.isUserDragging ||
           wasViewShifting ||
           this.viewShift !== this.viewShiftGoal ||

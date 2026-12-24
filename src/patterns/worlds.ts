@@ -36,7 +36,7 @@ export type World = typeof WORLDS[WorldId];
 
 const accents: Partial<Record<PatternId, PaletteId>> = {
   nautilus: 'ocean', rose: 'rose', lsystem: 'moss', barnsley: 'moss', helix: 'aurora',
-  piRoll: 'amber', pi: 'amber', piArea: 'ocean', growth: 'moss', conformal: 'ocean', rossler: 'rose', aizawa: 'violet', pendulum: 'copper',
+  piRoll: 'amber', pi: 'amber', piArea: 'ocean', growth: 'moss', conformal: 'ocean', zeta: 'indigo', rossler: 'rose', aizawa: 'violet', pendulum: 'copper',
   mandelbrot: 'indigo', chladni: 'solar', spirograph: 'violet', mobius: 'copper',
   tesseract: 'alabaster', hyperboloid: 'amber', platonic: 'alabaster',
   kerr: 'solar', gravwaves: 'violet', galaxymerge: 'rose', darkmatter: 'violet',

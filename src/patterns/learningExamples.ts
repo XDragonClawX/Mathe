@@ -72,6 +72,13 @@ export const additionalExamples = {
     problem: "Welche Primzahlen brauchst du zum Sieben bis 100? Warum reicht das?",
     solution: "√100 = 10. Die Primzahlen bis 10 sind 2, 3, 5 und 7. Die nächste wäre 11, aber 11² liegt schon über 100.",
   },
+  zeta: {
+    explore: "Wie oft läuft die Bahn durch die helle Mittelachse?",
+    explain: "Zu jeder Zahl t gehört ein Punkt. Sein Abstand zur Achse ist der Betrag |ζ|. Null bedeutet, dass der Punkt auf der Achse liegt.",
+    bridge: "Setze s = ½ + it ein. Der Wert ζ(s) hat einen Real- und einen Imaginärteil. Beide zusammen geben die Lage quer zur Achse an, t gibt die Lage entlang der Achse an.",
+    problem: "An einer Stelle ist ζ(s) = 0,3 + 0,4i. Wie weit ist die Bahn dort von der Achse entfernt?",
+    solution: "|ζ| = √(0,3² + 0,4²) = √0,25 = 0,5. Die Bahn verfehlt die Achse, es ist also keine Nullstelle.",
+  },
   conformal: {
     explore: "Wo werden die Maschen des Gitters größer und wo kleiner?",
     explain: "Jeder Punkt der Ebene bekommt einen neuen Platz. Die Gitterlinien werden krumm, kreuzen sich aber fast überall weiter im rechten Winkel.",

@@ -1,6 +1,7 @@
 import { seriesTerms } from '../fourierSeries';
 import type { CalloutSpec } from './types';
 import { fmt } from './types';
+import { ZETA_ZEROS, onCriticalLine, probeOf, spanOf, zeta, zerosShown } from '../zeta';
 import { cornerAngle, mapName, mapPoint, stretchAt } from '../conformal';
 
 export const WAVES_CHAOS_TOPO_CALLOUTS = {
@@ -449,6 +450,50 @@ export const WAVES_CHAOS_TOPO_CALLOUTS = {
       detail: () => 'Stehende Plattenwelle',
       subFormula: 'f_(n,m) ∝ n² + m² (Chladni-Gesetz)',
       note: 'Aufschwingende Plattenbäuche schleudern lose Sandkörner fort, bis sie in den ruhigen Tälern der Knotenlinien liegen bleiben.',
+    },
+  ],
+  zeta: [
+    {
+      id: 'ze-path',
+      anchor: () => [1.2, 0.8, 3.5],
+      side: 'right',
+      slotY: 26,
+      label: 'Bahn der Zeta-Funktion',
+      value: (v) => `t von 0 bis ${Math.round(spanOf(v))}`,
+      detail: () => 'quer zur Achse: ζ(σ + it)',
+      subFormula: 's = σ + it',
+      note: 'Jeder Punkt der Bahn ist ein komplexer Funktionswert. Entlang der Achse ist t aufgetragen, quer dazu Real- und Imaginärteil.',
+    },
+    {
+      id: 'ze-zero',
+      anchor: () => [0, 0, 0],
+      side: 'left',
+      slotY: 34,
+      label: 'Nullstellen',
+      value: (v) => {
+        const n = zerosShown(v);
+        if (!onCriticalLine(v)) return 'keine im Bild';
+        return n === 0 ? 'noch keine' : n === 1 ? '1 Treffer' : `${n} Treffer`;
+      },
+      detail: (v) => onCriticalLine(v) ? `die erste bei t ≈ ${fmt(ZETA_ZEROS[0], 2)}` : `σ = ${fmt(v.sigma, 2)} statt ½`,
+      subFormula: 'ζ(½ + it) = 0',
+      note: 'Die Riemannsche Vermutung sagt, dass alle Nullstellen mit 0 < σ < 1 bei σ = ½ liegen. Sie ist nicht bewiesen.',
+    },
+    {
+      id: 'ze-value',
+      anchor: () => [-0.8, -0.6, -2],
+      side: 'right',
+      slotY: 60,
+      label: 'Wert am Punkt',
+      value: (v) => {
+        const t = probeOf(v);
+        if (t === 0) return 'Punkt läuft';
+        const [re, im] = zeta(v.sigma, t);
+        return `|ζ| ≈ ${fmt(Math.hypot(re, im), 2)}`;
+      },
+      detail: (v) => probeOf(v) === 0 ? 'Mit „Stelle t“ hältst du ihn an' : `bei t = ${fmt(probeOf(v), 2)}`,
+      subFormula: '|ζ| = Abstand zur Achse',
+      note: 'Wird der Abstand null, liegt an dieser Stelle eine Nullstelle.',
     },
   ],
   conformal: [

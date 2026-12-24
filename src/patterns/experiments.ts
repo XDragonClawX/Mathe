@@ -48,6 +48,8 @@ export const EXPERIMENTS = {
     '49 Reihen mit je 49 Feldern ergeben 2.401 Plätze. Verfolge die Primzahldiagonalen bis in den neuen Rand.'),
   sieve: experiment('primeStep', 7, 'Für N = 100 ist √N = 10. Welche ist die größte Primzahl, deren Vielfache man noch streichen muss?', '7', '11',
     'Ab p = 11 liegt p² = 121 bereits über 100. Alle zusammengesetzten Zahlen bis 100 haben mindestens einen Faktor aus 2, 3, 5 oder 7.'),
+  zeta: experiment('sigma', 0.7, 'Du verschiebst σ von ½ auf 0,7. Was macht die Bahn an den alten Trefferstellen?', 'Sie verfehlt die Achse', 'Sie trifft die Achse öfter',
+    'Im gezeigten Bereich trifft die Bahn die Achse nur bei σ = ½. Die Riemannsche Vermutung sagt, dass das für jedes noch so große t gilt. Bewiesen ist sie nicht.'),
   conformal: experiment('circX', 0.7, 'Der Kreis rückt näher an den Nullpunkt. Was macht sein Bild unter 1/z?', 'Es wird größer', 'Es wird kleiner',
     'Nahe am Nullpunkt streckt 1/z sehr stark, nämlich um den Faktor 1/|z|². Halbierst du den Abstand, wird ein kleines Stück viermal so groß abgebildet.'),
   primeCount: experiment('probe', 60, 'Wie viele positive Teiler hat die Zahl 60 im Vergleich zu einer Primzahl?', '12 Teiler', '2 Teiler',

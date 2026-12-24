@@ -1,5 +1,6 @@
 import { PatternDef } from '../schema';
 import { mapKind } from '../conformal';
+import { probeOf, spanOf, zeta } from '../zeta';
 
 export const CHAOS_WAVES_TOPO_PATTERNS: PatternDef[] = [
   {
@@ -366,6 +367,33 @@ export const CHAOS_WAVES_TOPO_PATTERNS: PatternDef[] = [
       `cos(${Math.round(v.modeN)}πx)·cos(${Math.round(v.modeM)}πy) − cos(${Math.round(v.modeM)}πx)·cos(${Math.round(v.modeN)}πy) = 0`,
     cameraPosition: [0.4, 8.2, 8.4],
     cameraTarget: [0, 0.0, 0],
+  },
+  {
+    id: 'zeta',
+    shortLabel: 'Zeta-Spirale',
+    title: 'Zeta-Spirale',
+    subtitle: 'Die Riemannsche Zeta-Funktion auf der kritischen Geraden',
+    natureNote:
+      'Die Bahn windet sich um eine Achse und trifft sie immer wieder genau. Diese Treffer heißen Nullstellen. Sie bestimmen, wie stark die Primzahlen um ihre erwartete Anzahl schwanken.',
+    natureExamples: 'Verteilung der Primzahlen · Energieniveaus schwerer Atomkerne',
+    params: [
+      { key: 'height', label: 'Länge (t von 0 bis …)', min: 10, max: 60, step: 1, defaultValue: 40, decimals: 0 },
+      { key: 'sigma', label: 'Realteil σ', min: 0.3, max: 0.7, step: 0.01, defaultValue: 0.5, decimals: 2 },
+      { key: 'probe', label: 'Stelle t (0 = läuft)', min: 0, max: 60, step: 0.01, defaultValue: 0, decimals: 2 },
+      { key: 'flat', label: 'Zusammenschieben (0 = Raum, 1 = flach)', min: 0, max: 1, step: 0.02, defaultValue: 0, decimals: 2 },
+    ],
+    formatFormula: (v) => {
+      const num = (n: number, d = 2) => n.toFixed(d).replace('.', ',').replace('-', '−');
+      const t = probeOf(v);
+      if (t === 0) return `ζ(${num(v.sigma)} + t · i)   0 ≤ t ≤ ${Math.round(spanOf(v))}`;
+      const [re, im] = zeta(v.sigma, t);
+      // Gerundete Null ohne Vorzeichen anzeigen
+      const real = Math.abs(re) < 0.005 ? 0 : re;
+      const imag = Math.abs(im) < 0.005 ? 0 : im;
+      return `s = ${num(v.sigma)} + ${num(t)} · i   ζ(s) ≈ ${num(real)} ${imag < 0 ? '−' : '+'} ${num(Math.abs(imag))} · i`;
+    },
+    cameraPosition: [9.2, 4.6, 9.4],
+    cameraTarget: [0, 0.5, 0],
   },
   {
     id: 'conformal',

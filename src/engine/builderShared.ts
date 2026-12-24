@@ -57,6 +57,8 @@ export interface ActivePatternObject {
   getPiStats?: () => PiStats;
   resetPi?: () => void;
   getDesiredCameraView?: () => DesiredCameraView | null;
+  /** true, solange das Modell flach ist und von vorn betrachtet werden soll */
+  facesFront?: () => boolean;
   getEquation2DStats?: () => Equation2DStats;
   /** Live model-space landmarks for the guided lesson. */
   lessonPoints?: readonly THREE.Vector3[];

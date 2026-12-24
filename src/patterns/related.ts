@@ -115,6 +115,12 @@ export const RELATED_PATTERNS: Record<PatternId, RelatedPattern[]> = {
     { id: 'ulam', reason: 'Räumliche Diagonalmuster der Primzahlen' },
     { id: 'growth', reason: 'Wie schnell die Dichte abnimmt' },
   ],
+  zeta: [
+    { id: 'primeCount', reason: 'Die Nullstellen steuern den Fehler beim Zählen der Primzahlen' },
+    { id: 'euler2d', reason: 'Jeder Summand ist ein drehender Zeiger' },
+    { id: 'fourier', reason: 'Viele Schwingungen ergeben zusammen eine Form' },
+    { id: 'conformal', reason: 'Komplexe Funktionen bilden Punkte auf Punkte ab' },
+  ],
   conformal: [
     { id: 'euler2d', reason: 'Komplexe Zahlen als Punkte und Zeiger' },
     { id: 'mandelbrot', reason: 'Auch hier wird z quadriert' },

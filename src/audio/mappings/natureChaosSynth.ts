@@ -1,3 +1,4 @@
+import { probeOf, spanOf, zeta } from '../../patterns/zeta';
 import { SHAPE_RADIUS, stretchAt } from '../../patterns/conformal';
 import { harmonicAmp } from '../../patterns/fourierSeries';
 import { PatternId } from '../../patterns/types';
@@ -757,6 +758,16 @@ export function computeNatureChaosDrone(
         cutoff: 620 + (v.morph ?? 1) * 520,
         chimeCut: 2300,
         droneLevel: 0.18,
+      };
+
+    case 'zeta':
+      return {
+        f0: root * 0.5,
+        f1: root * (0.75 + (v.sigma ?? 0.5)),
+        f2: root * 1.5,
+        cutoff: 560 + spanOf(v) * 9,
+        chimeCut: 2400,
+        droneLevel: 0.17,
       };
 
     default:
@@ -1560,6 +1571,20 @@ export function stepNatureChaosTone(ctx: StepContext): StepResult | null {
       return {
         nextMs: tempo(420),
         readout: `Streckung ${formatCompactNumber(stretch)} · ${Math.round(freq)} Hz`,
+      };
+    }
+
+    case 'zeta': {
+      // Schritt für Schritt entlang t: nahe an der Achse tief, weit draußen hoch
+      const fixed = probeOf(v);
+      const t = fixed > 0 ? fixed : (i * 0.5) % spanOf(v);
+      const [re, im] = zeta(v.sigma ?? 0.5, t);
+      const size = Math.hypot(re, im);
+      const freq = 165 * 2 ** Math.min(2.2, size * 0.7);
+      triggerTone(freq, 2.2, 0.09, Math.max(-0.7, Math.min(0.7, im * 0.35)), 0.25);
+      return {
+        nextMs: tempo(360),
+        readout: `t = ${formatCompactNumber(t)} · Abstand ${formatCompactNumber(size)} · ${Math.round(freq)} Hz`,
       };
     }
 

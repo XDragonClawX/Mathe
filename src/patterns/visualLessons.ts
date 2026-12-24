@@ -56,6 +56,17 @@ export const visualLessons: Partial<Record<PatternId, VisualLesson>> = {
       { anchor: 1, label: 'Spiralordnung', key: 'limit' },
     ],
   },
+  zeta: {
+    symbols: ['ζ(s)', 'σ', 't'],
+    steps: [
+      { anchor: 2, label: 'Punkt zu diesem t', key: 'height' },
+      { anchor: 1, label: 'Erste Nullstelle', key: 'probe' },
+      { anchor: 1, label: 'Erster Treffer', key: 'height' },
+      { anchor: 1, label: 'Gemeinsame Mitte', key: 'flat' },
+      { anchor: 1, label: 'Lücke in der Mitte', key: 'sigma' },
+      { anchor: 0, label: 'Wie geht es weiter?', key: 'height' },
+    ],
+  },
   conformal: {
     symbols: ['f(z)', '∠', '|f′|'],
     steps: [

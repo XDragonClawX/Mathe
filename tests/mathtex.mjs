@@ -72,3 +72,51 @@ console.log('Primzahlzählung und Rechteck-Reihe geprüft.');
   assert.equal(c.cornerAngle({ ...base, triX: 0, triY: -0.45 }), null);
   console.log(`Verformtes Gitter: Winkel, Kreise und ${drags} Rückwege geprüft.`);
 }
+
+// Zeta-Funktion: bekannte Werte, alle Nullstellen bis 60 und keine Treffer neben der Geraden
+{
+  const { zeta, zetaSize, ZETA_ZEROS } = await import('../src/patterns/zeta.ts');
+  const near = (a, b, eps, what) => assert.ok(Math.abs(a - b) < eps, `${what}: ${a} statt ${b}`);
+  near(zeta(0.5, 0)[0], -1.4603545088, 1e-8, 'ζ(½)');
+  near(zeta(0.5, 10)[0], 1.5448952203, 1e-7, 'Re ζ(½ + 10i)');
+  near(zeta(0.5, 10)[1], -0.1153364653, 1e-7, 'Im ζ(½ + 10i)');
+  // Unabhängiger Weg über die alternierende Reihe mit gemittelten Teilsummen (Borwein)
+  const eta = (s, t) => {
+    const n = 60;
+    const d = [];
+    let term = 1 / n;
+    let sum = term;
+    d.push(n * sum);
+    for (let i = 1; i <= n; i++) {
+      term *= (4 * (n + i - 1) * (n - i + 1)) / ((2 * i) * (2 * i - 1));
+      sum += term;
+      d.push(n * sum);
+    }
+    let re = 0, im = 0;
+    for (let k = 0; k < n; k++) {
+      const c = (k % 2 ? -1 : 1) * (d[k] - d[n]) / -d[n] * (k + 1) ** -s;
+      re += c * Math.cos(t * Math.log(k + 1));
+      im -= c * Math.sin(t * Math.log(k + 1));
+    }
+    const p = 2 ** (1 - s);
+    const a = 1 - p * Math.cos(t * Math.LN2), b = p * Math.sin(t * Math.LN2);
+    const q = a * a + b * b;
+    return [(re * a + im * b) / q, (im * a - re * b) / q];
+  };
+  for (const s of [0.3, 0.5, 0.7]) for (let t = 0; t <= 60; t += 2.5) {
+    const a = zeta(s, t), b = eta(s, t);
+    assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-5, `ζ(${s} + ${t}i): ${a} / ${b}`);
+  }
+  for (const t of ZETA_ZEROS) assert.ok(zetaSize(0.5, t) < 1e-5, `Nullstelle ${t}: ${zetaSize(0.5, t)}`);
+  let found = 0;
+  let off = Infinity;
+  let max = 0;
+  for (let t = 0.02; t < 60; t += 0.02) {
+    const m = zetaSize(0.5, t);
+    if (m < zetaSize(0.5, t - 0.02) && m <= zetaSize(0.5, t + 0.02) && m < 0.03) found++;
+    for (const s of [0.3, 0.4, 0.6, 0.7]) { off = Math.min(off, zetaSize(s, t)); max = Math.max(max, zetaSize(s, t)); }
+  }
+  assert.equal(found, ZETA_ZEROS.length);
+  assert.ok(off > 0.03, `kleinster Abstand neben der Geraden ${off}`);
+  console.log(`Zeta-Funktion: ${found} Nullstellen bis t = 60, kleinster Abstand daneben ${off.toFixed(3)}, größter Wert ${max.toFixed(1)}.`);
+}
