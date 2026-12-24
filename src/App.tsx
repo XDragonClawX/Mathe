@@ -723,6 +723,12 @@ export default function App() {
     return () => window.removeEventListener('resize', update);
   }, [leftColumnOpen, modelMenuOpen, labOpen, reading]);
 
+  // Die Karte der Reise liegt oben: Das Modell rückt darunter
+  const tourActive = Boolean(activeTour);
+  useEffect(() => {
+    controllerRef.current?.setTopInset(tourActive);
+  }, [tourActive]);
+
   const handleToggleSound = useCallback(() => {
     const target = !soundEnabled;
     // The microphone would hear the app itself

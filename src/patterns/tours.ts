@@ -87,6 +87,50 @@ export const GUIDED_TOURS: GuidedTour[] = [
     ],
   },
   {
+    id: 'prime-rhythm',
+    title: 'Der Rhythmus der Primzahlen',
+    subtitle: 'Wie hängen Primzahlen, eine unendliche Summe und Wellen zusammen?',
+    level: 'Vertiefung · 6 Stationen',
+    stops: [
+      {
+        patternId: 'primeCount', headline: 'Eine Treppe ohne Muster',
+        story: 'Jede Primzahl hebt die Treppe um eine Stufe. Wann die nächste kommt, wirkt zufällig. Trotzdem folgt die ganze Treppe einer glatten Kurve.',
+        highlightParam: 'Erhöhe den Weitblick. Ab wann siehst du keine Stufen mehr?',
+        values: { limit: 120, far: 0, error: 0, probe: 0, curves: 2, twins: 0 },
+      },
+      {
+        patternId: 'primeCount', headline: 'Was übrig bleibt',
+        story: 'Zieht man die Treppe von der glatten Kurve ab, bleibt eine zittrige Linie. Dieses Zittern ist der Rhythmus, dem wir jetzt nachgehen.',
+        highlightParam: 'Stelle die Fehlerkurve auf 2. Bleibt der Fehler unter der Grenze?',
+        values: { limit: 100, far: 4, error: 1, probe: 0, curves: 2, twins: 0 },
+      },
+      {
+        patternId: 'blockSeries', headline: 'Eine Summe voller Primzahlen',
+        story: 'Der Turm hat die Höhe 1 + 1/2ˢ + 1/3ˢ + … Euler fand heraus, dass man dieselbe Zahl allein aus den Primzahlen berechnen kann.',
+        highlightParam: 'Senke den Exponenten s langsam auf 1. Was geschieht mit der Decke?',
+        values: { s: 2, terms: 30, spread: 0 },
+      },
+      {
+        patternId: 'conformal', headline: 'Zahlen werden zu Punkten',
+        story: 'Riemann setzte für s komplexe Zahlen ein. Das sind Punkte in einer Ebene. Eine Funktion verschiebt dann jeden Punkt und verbiegt das ganze Gitter.',
+        highlightParam: 'Bewege die Verformung von 0 bis 1 und verfolge das kleine Dreieck.',
+        values: { func: 0, morph: 1 },
+      },
+      {
+        patternId: 'zeta', headline: 'Die Bahn trifft die Mitte',
+        story: 'Setzt man in Eulers Summe, passend fortgesetzt, die Werte ½ + it ein, entsteht diese Bahn. Wo sie die Achse trifft, liegt eine Nullstelle.',
+        highlightParam: 'Verschiebe σ von 0,5 auf 0,6. Wie viele Treffer bleiben übrig?',
+        values: { height: 40, sigma: 0.5, probe: 0, flat: 0 },
+      },
+      {
+        patternId: 'fourier', headline: 'Aus Wellen wird das Zittern',
+        story: 'Jede Nullstelle steuert eine Welle zum Fehler der Primzahl-Treppe bei. Hier siehst du das Prinzip mit acht einfachen Tönen. Offen ist bis heute, ob alle Nullstellen mit 0 < σ < 1 bei σ = ½ liegen.',
+        highlightParam: 'Ändere einzelne Töne. Wie zittrig kannst du die Summe machen?',
+        values: { terms: 0, h1: 0.6, h2: 0.35, h3: 0.5, h4: 0.2, h5: 0.4, h6: 0.15, h7: 0.3, h8: 0.25 },
+      },
+    ],
+  },
+  {
     id: 'quantum-atom',
     title: 'Reise durch das Quanten-Atom',
     subtitle: 'Wie Wahrscheinlichkeitswellen Atome, Orbitale und Qubits formen.',

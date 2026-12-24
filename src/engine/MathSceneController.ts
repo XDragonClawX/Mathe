@@ -260,6 +260,9 @@ export class MathSceneController {
   // Pixels the scene sits right of center, to stay clear of the left column
   private viewShift = 0;
   private viewShiftGoal = 0;
+  /** 0 bis 1: wie weit das Bild einer Karte am oberen Rand ausweicht */
+  private topInset = 0;
+  private topInsetGoal = 0;
 
   private dragIndicator: THREE.Group;
   private dragRingMat: THREE.MeshBasicMaterial;
@@ -1772,6 +1775,12 @@ export class MathSceneController {
     this.requestRender();
   }
 
+  /** Macht oben Platz für die Karte einer geführten Reise. */
+  public setTopInset(active: boolean): void {
+    this.topInsetGoal = active ? 1 : 0;
+    this.requestRender();
+  }
+
   public getViewShift(): number {
     return this.viewShift;
   }
@@ -1780,7 +1789,18 @@ export class MathSceneController {
     const width = Math.max(1, this.container.clientWidth);
     const height = Math.max(1, this.container.clientHeight);
     // Also updates the aspect ratio and the projection matrix
-    this.camera.setViewOffset(width, height, -pixels, 0, width, height);
+    // Ein größerer Ausschnitt wirkt wie Herauszoomen, ohne die Kamera zu bewegen
+    const wide = width >= height;
+    const zoomOut = 1 + (wide ? 0.32 : 0.08) * this.topInset;
+    const down = (wide ? 0.09 : 0.13) * height * this.topInset;
+    this.camera.setViewOffset(
+      width,
+      height,
+      (width * (1 - zoomOut)) / 2 - pixels * zoomOut,
+      (height * (1 - zoomOut)) / 2 - down * zoomOut,
+      width * zoomOut,
+      height * zoomOut
+    );
   }
 
   private handleResize(): void {
@@ -2250,8 +2270,14 @@ export class MathSceneController {
         this.currentAutoOrbitRate = 0;
       }
 
-      const wasViewShifting = this.viewShift !== this.viewShiftGoal;
+      const wasViewShifting =
+        this.viewShift !== this.viewShiftGoal || this.topInset !== this.topInsetGoal;
       if (wasViewShifting) {
+        const inset = THREE.MathUtils.damp(this.topInset, this.topInsetGoal, 6, delta);
+        this.topInset =
+          this.prefersReducedMotion || Math.abs(inset - this.topInsetGoal) < 0.002
+            ? this.topInsetGoal
+            : inset;
         const next = THREE.MathUtils.damp(this.viewShift, this.viewShiftGoal, 9, delta);
         this.viewShift =
           this.prefersReducedMotion || Math.abs(next - this.viewShiftGoal) < 0.5
@@ -2460,6 +2486,7 @@ export class MathSceneController {
           this.isUserDragging ||
           wasViewShifting ||
           this.viewShift !== this.viewShiftGoal ||
+          this.topInset !== this.topInsetGoal ||
           controlsChanged ||
           this.quantumStorm?.isActive() ||
           this.renderRequested);
