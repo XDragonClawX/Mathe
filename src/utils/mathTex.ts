@@ -3,14 +3,16 @@
  * in TeX für KaTeX. Was nicht sicher übersetzbar ist, bleibt Klartext.
  */
 
+import { ROLE_MARKS } from '../patterns/formulaRoles';
+
 const SUB: Record<string, string> = {
   '₀': '0', '₁': '1', '₂': '2', '₃': '3', '₄': '4', '₅': '5', '₆': '6', '₇': '7', '₈': '8', '₉': '9',
   'ₙ': 'n', 'ₖ': 'k', 'ᵢ': 'i', 'ⱼ': 'j', 'ₓ': 'x', 'ₜ': 't', 'ₘ': 'm', 'ₐ': 'a', 'ₑ': 'e', 'ₚ': 'p', 'ₗ': 'l', 'ₛ': 's', 'ₕ': 'h', 'ᵣ': 'r', 'ᵤ': 'u', 'ᵥ': 'v', 'ₒ': 'o',
-  '₊': '+', '₋': '-',
+  '₊': '+', '₌': '=', '₋': '-',
 };
 const SUP: Record<string, string> = {
   '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9',
-  'ⁿ': 'n', '⁺': '+', '⁻': '-', 'ᵏ': 'k', 'ˣ': 'x', 'ᶻ': 'z',
+  'ⁿ': 'n', 'ᴺ': 'N', '⁺': '+', '⁻': '-', 'ᵏ': 'k', 'ˣ': 'x', 'ᶻ': 'z',
 };
 const SYM: Record<string, string> = {
   '·': '\\cdot ', '×': '\\times ', '−': '-', '≤': '\\le ', '≥': '\\ge ', '≈': '\\approx ', '≠': '\\neq ',
@@ -38,6 +40,10 @@ function group(s: string, i: number): [string, number] | null {
 
 /** Ein Basis-Token für Hochzahl/Wurzel ohne Klammer: Zahl, Name oder ein Zeichen. */
 function token(s: string, i: number): [string, number] {
+  if (s[i] === ROLE_MARKS.in || s[i] === ROLE_MARKS.out) {
+    const end = s.indexOf(ROLE_MARKS.end, i) + 1;
+    return [s.slice(i, end), end];
+  }
   const m = /^(-?[0-9]+(?:[.,][0-9]+)?|[A-Za-z]+|.)/u.exec(s.slice(i));
   const t = m ? m[0] : s[i];
   return [t, i + t.length];
@@ -49,6 +55,12 @@ function convert(s: string): string {
   let bar = false;
   while (i < s.length) {
     const c = s[i];
+    if (c === ROLE_MARKS.in || c === ROLE_MARKS.out) {
+      const end = s.indexOf(ROLE_MARKS.end, i);
+      out += `\\htmlClass{math-${c === ROLE_MARKS.in ? 'in' : 'out'}}{${convert(s.slice(i + 1, end))}}`;
+      i = end + 1;
+      continue;
+    }
     if (c === '|') {
       out += bar ? '\\rvert ' : '\\lvert ';
       bar = !bar;

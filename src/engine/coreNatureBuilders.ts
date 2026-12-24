@@ -1,3 +1,4 @@
+import { ROLE_IN_COLOR, ROLE_OUT_COLOR } from '../patterns/formulaRoles';
 import * as THREE from 'three';
 import { PaletteConfig } from '../patterns/types';
 import {
@@ -1138,7 +1139,8 @@ export function buildFourier(
   group.add(joints);
 
   const tipGeo = new THREE.SphereGeometry(0.115, 16, 16);
-  const tipMat = new THREE.MeshBasicMaterial({ color: initialPalette.core });
+  // Höhe des Zeigers = Ausgabe y, waagerechte Achse = Eingabe t
+  const tipMat = new THREE.MeshBasicMaterial({ color: ROLE_OUT_COLOR });
   const tipSphere = new THREE.Mesh(tipGeo, tipMat);
   group.add(tipSphere);
 
@@ -1147,7 +1149,7 @@ export function buildFourier(
   const bridgeGeo = new THREE.BufferGeometry();
   bridgeGeo.setAttribute('position', bridgeAttr);
   const bridgeMat = new THREE.LineBasicMaterial({
-    color: initialPalette.core,
+    color: ROLE_OUT_COLOR,
     transparent: true,
     opacity: 0.6,
     depthWrite: false,
@@ -1160,9 +1162,9 @@ export function buildFourier(
     new THREE.Vector3(WAVE_START_X + WAVE_LEN, 0, 0),
   ]);
   const axisMat = new THREE.LineBasicMaterial({
-    color: initialPalette.wire,
+    color: ROLE_IN_COLOR,
     transparent: true,
-    opacity: 0.28,
+    opacity: 0.8,
     depthWrite: false,
   });
   group.add(new THREE.Line(axisGeo, axisMat));
@@ -1224,9 +1226,6 @@ export function buildFourier(
     });
     armMat.color.set(palette.core);
     jointMat.color.set(palette.core);
-    tipMat.color.set(palette.core);
-    bridgeMat.color.set(palette.core);
-    axisMat.color.set(palette.wire);
   }
 
   function updateFourier(

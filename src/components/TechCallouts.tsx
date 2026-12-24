@@ -819,7 +819,7 @@ export const TechCallouts = forwardRef<TechCalloutsHandle, TechCalloutsProps>(
                       className="text-[14px] leading-snug break-words"
                       style={{ color: palette.accentHex }}
                     >
-                      <MathFormula formula={resolveCalloutText(spec.subFormula, values) ?? formula ?? ""}/>
+                      <MathFormula formula={resolveCalloutText(spec.subFormula, values) ?? formula ?? ""} model={patternId}/>
                     </div>
                   )}
                   {(spec.note || modelNote) && (

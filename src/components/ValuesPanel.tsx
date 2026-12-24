@@ -36,6 +36,8 @@ import { supportsPrimeFilter } from '../patterns/primeFilter';
 import type { ProfileControls } from '../audio/preferences';
 import { ErrorBoundary } from './ErrorBoundary';
 import { MathFormula } from './MathFormula';
+import { RoleLegend } from './RoleLegend';
+import { FORMULA_ROLES } from '../patterns/formulaRoles';
 
 import type { LessonScene } from './LessonMarkers';
 const FormulaExplorer = React.lazy(() => import('./FormulaExplorer'));
@@ -368,7 +370,7 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
           </ErrorBoundary>
         )}
         {onCurve && <button className="walk-start" type="button" onClick={onCurve}>Kurvendiskussion</button>}
-        <div className="live-formula"><span>Formel</span><MathFormula formula={formula}/></div>
+        <div className="live-formula"><span>Formel</span><MathFormula formula={formula} model={activePattern.id}/><RoleLegend id={activePattern.id}/></div>
         {exploreFormula && <ErrorBoundary fallback={null}><React.Suspense fallback={null}>
           <FormulaExplorer key={activePattern.id + ':' + (values.mode ?? '')} id={activePattern.id}
             values={values} scene={scene} viewport={viewport} analysisLinks={analysisLinks}/>
@@ -388,6 +390,7 @@ export const ValuesPanel: React.FC<ValuesPanelProps> = ({
                 key={inputId}
                 id={inputId}
                 label={param.label}
+                isInput={FORMULA_ROLES[activePattern.id]?.params?.includes(param.key)}
                 value={val}
                 min={param.min}
                 max={param.max}

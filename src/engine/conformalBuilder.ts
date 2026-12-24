@@ -10,6 +10,7 @@ import {
   unmapPoint,
   type Complex,
 } from '../patterns/conformal';
+import { ROLE_IN_COLOR, ROLE_OUT_COLOR } from '../patterns/formulaRoles';
 import type { PaletteConfig } from '../patterns/types';
 import { ActivePatternObject, disposeObjectTree } from './builderShared';
 import { LabelPool } from './labelSprites';
@@ -20,9 +21,6 @@ const LINES = 17;
 const SAMPLES = 96;
 const BORDER = 120;
 const RINGS = 6;
-/** Eigene Farben der beiden Formen, damit man sie nach der Abbildung wiedererkennt */
-const TRIANGLE_COLOR = '#ffb454';
-const CIRCLE_COLOR = '#5fd4e6';
 
 type Values = Record<string, number>;
 
@@ -196,7 +194,8 @@ export function buildConformal(
   };
   const rows = makeLines(LINES * SAMPLES, 0.62);
   const columns = makeLines(LINES * SAMPLES, 0.62);
-  const ghost = makeLines(BORDER * 2, 0.4);
+  const ghost = makeLines(BORDER * 2, 0.85);
+  ghost.material.color.set(ROLE_IN_COLOR);
   const rim = makeLines(128, 0.22);
   {
     const pos = rim.geometry.attributes.position as THREE.BufferAttribute;
@@ -208,8 +207,8 @@ export function buildConformal(
     }
   }
 
-  const triangle = makeShape(TRIANGLE_COLOR);
-  const circle = makeShape(CIRCLE_COLOR);
+  const triangle = makeShape(ROLE_OUT_COLOR);
+  const circle = makeShape(ROLE_OUT_COLOR);
   group.add(triangle.fill, triangle.edge, triangle.bead, circle.fill, circle.edge, circle.bead);
 
   const labels = new LabelPool(4);
@@ -266,7 +265,6 @@ export function buildConformal(
     current = { ...values };
     rows.material.color.set(palette.core);
     columns.material.color.set(palette.mid);
-    ghost.material.color.set(palette.wire);
     rim.material.color.set(palette.wire);
 
     fillGrid(rows, true);
@@ -315,7 +313,7 @@ export function buildConformal(
       );
     }
     if (ghost.visible) {
-      labels.place('vorher', circCenter[0] * SCALE, (circCenter[1] - SHAPE_RADIUS) * SCALE - 0.22, 0.08, 0.34, 0.75);
+      labels.place('vorher', circCenter[0] * SCALE, (circCenter[1] - SHAPE_RADIUS) * SCALE - 0.22, 0.08, 0.34, 0.9, ROLE_IN_COLOR);
     }
     labels.place(
       (current.morph ?? 1) > 0.02 ? `z → ${mapName(current)}` : 'Ausgangsgitter',

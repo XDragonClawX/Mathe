@@ -48,3 +48,5 @@ input, output, .font-mono-math { font-variant-numeric: tabular-nums; }
 /* Formeln erben nie Großschreibung oder Sperrung von Beschriftungen */
 .math-formula, .math-formula * { text-transform: none; letter-spacing: normal; font-weight: inherit; }
 .live-formula > .math-formula { font-weight: 400; }
+/* Lange Formeln scrollen für sich, nicht die ganze Wertespalte */
+.live-formula > .math-formula { overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }

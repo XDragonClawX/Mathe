@@ -389,7 +389,9 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
   .journey-overlay aside {padding:8px 12px}
   .journey-overlay [role=tablist] {gap:5px}
   .journey-overlay button:not([role=tab]) {padding-inline:6px}
-  .parameter-panel .live-formula {flex-direction:row;align-items:baseline;gap:12px}
+  .parameter-panel .live-formula {flex-flow:row wrap;align-items:baseline;gap:4px 12px}
+  .parameter-panel .live-formula > .math-formula {flex:1;min-width:0}
+  .parameter-panel .live-formula > .role-legend {flex-basis:100%;margin:0}
   .parameter-panel .live-formula code {font-size:12px}
 }
 @media(max-width:899px) and (min-height:540px) {

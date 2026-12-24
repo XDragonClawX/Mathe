@@ -23,6 +23,8 @@ export interface NumericParamControlProps {
   layout?: 'stacked' | 'inline';
   labelClassName?: string;
   disabled?: boolean;
+  /** Stellt die Eingabe der Funktion ein: Beschriftung in der Eingabefarbe */
+  isInput?: boolean;
   /** Regler pendelt gerade automatisch */
   animating?: boolean;
   /** Schaltet das automatische Pendeln; ohne Angabe kein Knopf */
@@ -82,6 +84,7 @@ export const NumericParamControl: React.FC<NumericParamControlProps> = ({
   layout = 'stacked',
   labelClassName,
   disabled = false,
+  isInput = false,
   animating = false,
   onToggleAnimate,
 }) => {
@@ -319,7 +322,7 @@ export const NumericParamControl: React.FC<NumericParamControlProps> = ({
               : 'text-[12px] font-medium text-neutral-300 truncate')
           }
         >
-          {label}
+          {isInput && <span className="role-dot" title="Eingabe" aria-hidden="true"/>}{label}
         </label>
         <span className="flex items-center gap-1 shrink-0">
           {onToggleAnimate && !disabled && (

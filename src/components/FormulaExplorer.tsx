@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Vector3 } from 'three';
 import { formulaLinks, type Term } from '../patterns/formulaLinks';
 import type { PatternId } from '../patterns/types';
+import { roleOfSymbol } from '../patterns/formulaRoles';
 import type { LessonScene } from './LessonMarkers';
 import './formulaExplorer.css';
 
@@ -104,7 +105,7 @@ export default function FormulaExplorer({id,values,viewport,scene,children,onExp
       <div className="equation-title">Am Modell zeigen</div>
       <div role="group" aria-label="Formelzeichen auswählen" className="equation-terms">
         {equation.map((t,i)=>typeof t==='string'?<span key={i} className={t==='Integral'?'equation-break':undefined}>{t}</span>:
-          <button key={i} type="button" aria-pressed={t===chosen} title={t.name}
+          <button key={i} type="button" aria-pressed={t===chosen} title={t.name} data-role={roleOfSymbol(id, t.symbol)}
             aria-label={t.symbol+' · '+t.name} onClick={()=>{
               setPicked(t===chosen?undefined:t.name);
               onExplore?.();

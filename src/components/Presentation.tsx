@@ -98,10 +98,10 @@ export const Presentation: React.FC<PresentationProps> = ({
           {pattern.title}
         </h1>
         <p
-          className="mt-1 text-sm sm:text-xl"
+          className="math-on-stage mt-1 text-sm sm:text-xl"
           style={{ color: palette.accentHex }}
         >
-          <MathFormula formula={formula}/>
+          <MathFormula formula={formula} model={pattern.id}/>
         </p>
       </div>
 

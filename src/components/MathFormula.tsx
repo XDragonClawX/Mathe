@@ -1,7 +1,10 @@
 import { lazy, memo, Suspense } from 'react';
+import type { PatternId } from '../patterns/types';
 
 interface Props {
   formula: string;
+  /** Modell, dessen Eingabe und Ausgabe farbig gesetzt werden */
+  model?: PatternId;
   className?: string;
   style?: React.CSSProperties;
 }

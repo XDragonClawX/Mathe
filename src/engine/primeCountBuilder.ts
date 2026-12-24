@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PaletteConfig } from '../patterns/types';
+import { ROLE_IN_COLOR, ROLE_OUT_COLOR } from '../patterns/formulaRoles';
 import {
   ActivePatternObject,
   disposeObjectTree,
@@ -27,6 +28,8 @@ import { buildPrimePickItem } from './pickInspector';
 
 const MAX_N = 180;
 const SPAN_X = 9.8;
+/** Näherung x/ln(x): weder die Farbe der Eingabe noch die der Ausgabe */
+const X_LN_COLOR = '#c9b0ff';
 const FRONT_Z = 1.05;
 const BACK_Z = -0.8;
 const MAX_STAIR_H = 4.15;
@@ -271,7 +274,7 @@ export function buildPrimeCount(
   xLnGeo.setAttribute('position', new THREE.BufferAttribute(xLnPos, 3));
   xLnGeo.setDrawRange(0, 0);
   const xLnMat = new THREE.LineBasicMaterial({
-    color: '#ffe082',
+    color: X_LN_COLOR,
     transparent: true,
     opacity: 0.94,
     toneMapped: false,
@@ -337,8 +340,15 @@ export function buildPrimeCount(
   const cursorGeo = new THREE.BufferGeometry();
   const cursorPos = new Float32Array(6 * 3);
   cursorGeo.setAttribute('position', new THREE.BufferAttribute(cursorPos, 3));
+  // Am Boden die Zahl n (Eingabe), an der Treppe die Höhe π(n) (Ausgabe)
+  const cursorColors = new THREE.BufferAttribute(new Float32Array(6 * 3), 3);
+  for (let i = 0; i < 6; i++) {
+    const c = new THREE.Color(i === 2 || i === 3 ? ROLE_OUT_COLOR : ROLE_IN_COLOR);
+    cursorColors.setXYZ(i, c.r, c.g, c.b);
+  }
+  cursorGeo.setAttribute('color', cursorColors);
   const cursorMat = new THREE.LineBasicMaterial({
-    color: '#ffffff',
+    vertexColors: true,
     transparent: true,
     opacity: 0.88,
     toneMapped: false,
@@ -350,7 +360,7 @@ export function buildPrimeCount(
 
   const probeRingGeo = new THREE.RingGeometry(0.11, 0.165, 28);
   const probeRingMat = new THREE.MeshBasicMaterial({
-    color: '#ffffff',
+    color: ROLE_IN_COLOR,
     transparent: true,
     opacity: 0.95,
     side: THREE.DoubleSide,
@@ -676,7 +686,7 @@ export function buildPrimeCount(
     botColor.set(curPalette.outer).multiplyScalar(0.55);
     topColor.copy(accentCol);
 
-    xLnMat.color.set(error ? '#8b98ad' : '#ffe082');
+    xLnMat.color.set(error ? '#8b98ad' : X_LN_COLOR);
     liMat.color.set(error ? '#ff9f7a' : '#67e8f9');
     if (error) {
       buildErrorCurve(view, error === 2);
@@ -764,7 +774,7 @@ export function buildPrimeCount(
         (isFar ? view / Math.log(view) : data.xLn[limit]) * yScale,
         BACK_Z + 0.05
       );
-      lblXLn.setLines('x / ln(x)', '#ffe082');
+      lblXLn.setLines('x / ln(x)', X_LN_COLOR);
     }
 
     if (!error && curvesMode >= 2) {
@@ -879,7 +889,6 @@ export function buildPrimeCount(
     cursorGeo.attributes.position.needsUpdate = true;
 
     probeRing.position.set(px, probePillarTop + 0.14, FRONT_Z);
-    probeRingMat.color.set(isProbePrime ? curPalette.core : '#ffd166');
     lastProbeAnchor = [px, probePillarTop + 0.14, FRONT_Z];
 
     let line1 = '';

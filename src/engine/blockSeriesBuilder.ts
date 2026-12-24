@@ -8,6 +8,7 @@ import {
   viewHeight,
   type TowerPart,
 } from '../patterns/blockSeries';
+import { ROLE_OUT_COLOR } from '../patterns/formulaRoles';
 import type { PaletteConfig } from '../patterns/types';
 import { ActivePatternObject, disposeObjectTree, sampleGradient } from './builderShared';
 import { LabelPool } from './labelSprites';
@@ -16,7 +17,8 @@ const TOWER_HEIGHT = 5.4;
 const BASE_Y = -2.6;
 const BLOCK_WIDTH = 2;
 const STAIR_WIDTH = 9;
-const LIMIT_COLOR = '#ffb454';
+/** Höhe und Grenze sind das Ergebnis der Summe */
+const LIMIT_COLOR = ROLE_OUT_COLOR;
 const MAX_TICKS = 10;
 
 const german = (n: number, digits = 2) => n.toFixed(digits).replace('.', ',');
@@ -105,15 +107,15 @@ export function buildBlockSeries(
 
     labels.begin();
     for (let h = 0; h <= Math.floor(viewHeight(s) + 1e-9); h++) {
-      labels.place(String(h), leftEdge - 0.35, yOf(h), front, 0.36, 0.8);
+      labels.place(String(h), leftEdge - 0.35, yOf(h), front, 0.36, 0.8, ROLE_OUT_COLOR);
     }
     if (limit === null) {
-      labels.place('keine Grenze', limitX, above, 0, 0.46);
+      labels.place('keine Grenze', limitX, above, 0, 0.46, 1, ROLE_OUT_COLOR);
     } else {
       const inside = limit <= viewHeight(s) + 1e-9;
       labels.place(
         inside ? `Grenze ${german(limit)}` : `Grenze erst bei ${german(limit, 1)}`,
-        limitX, above, 0, 0.46
+        limitX, above, 0, 0.46, 1, ROLE_OUT_COLOR
       );
     }
 
@@ -188,7 +190,7 @@ export function buildBlockSeries(
     }
     pos.needsUpdate = true;
     rulerGeo.setDrawRange(0, n);
-    ruler.material.color.set(palette.wire);
+    ruler.material.color.set(ROLE_OUT_COLOR);
 
     const last = parts[parts.length - 1];
     const [, right] = edges(last.from, last.to);

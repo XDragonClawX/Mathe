@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ZETA_ZEROS, onCriticalLine, probeOf, spanOf, zeta, zetaSize } from '../patterns/zeta';
+import { ROLE_IN_COLOR, ROLE_OUT_COLOR } from '../patterns/formulaRoles';
 import type { PaletteConfig } from '../patterns/types';
 import { ActivePatternObject, disposeObjectTree, sampleGradient } from './builderShared';
 import { LabelPool } from './labelSprites';
@@ -11,7 +12,8 @@ const SCALE = 0.95;
 const STEPS = 1400;
 const SIDES = 5;
 const TUBE = 0.035;
-const HIT_COLOR = '#ffb454';
+/** Treffer liegen auf der Achse und zeigen die Stelle t, also die Eingabe */
+const HIT_COLOR = ROLE_IN_COLOR;
 
 export function buildZeta(
   initialValues: Record<string, number>,
@@ -104,7 +106,7 @@ export function buildZeta(
     const size = zetaSize(current.sigma ?? 0.5, t);
     labels.place(
       `Abstand ${size.toFixed(size < 0.1 ? 2 : 1).replace('.', ',')}`,
-      runner.position.x, runner.position.y + 0.42, runner.position.z, 0.42
+      runner.position.x, runner.position.y + 0.42, runner.position.z, 0.42, 1, ROLE_OUT_COLOR
     );
     // Zusammengeschoben lägen alle Nullstellen-Schilder übereinander
     if (onCriticalLine(current) && depth() > 3) {
@@ -113,7 +115,7 @@ export function buildZeta(
         const z = zOf(zero);
         if (zero > spanOf(current) || z - last < 1.1) continue;
         last = z;
-        labels.place(zero.toFixed(2).replace('.', ','), 0, -0.36, z, 0.34, 0.85);
+        labels.place(zero.toFixed(2).replace('.', ','), 0, -0.36, z, 0.34, 0.85, ROLE_IN_COLOR);
       }
     }
     labels.end();
@@ -171,8 +173,8 @@ export function buildZeta(
     axisPos.setXYZ(0, 0, 0, -half);
     axisPos.setXYZ(1, 0, 0, half);
     axisPos.needsUpdate = true;
-    axis.material.color.set(palette.wire);
-    pointer.material.color.set(palette.core);
+    axis.material.color.set(ROLE_IN_COLOR);
+    pointer.material.color.set(ROLE_OUT_COLOR);
     veilMat.color.set(palette.mid);
 
     hits.forEach((mesh, i) => {

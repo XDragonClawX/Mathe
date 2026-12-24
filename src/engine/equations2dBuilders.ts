@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ROLE_IN_COLOR, ROLE_OUT_COLOR } from '../patterns/formulaRoles';
 import { PaletteConfig } from '../patterns/types';
 import {
   EULER_CENTER_X,
@@ -156,6 +157,17 @@ function writeArrowTri(
   arr[o + 6] = bx - px; arr[o + 7] = by - py; arr[o + 8] = z;
 }
 
+/** x-Achse in der Farbe der Eingabe, y-Achse in der Farbe der Ausgabe (Reihenfolge wie in writeAxisQuad/writeArrowTri) */
+function axisRoleColors(): THREE.BufferAttribute {
+  const colors = new Float32Array(18 * 3);
+  const c = new THREE.Color();
+  for (let i = 0; i < 18; i++) {
+    const isX = i < 6 || (i >= 12 && i < 15);
+    c.set(isX ? ROLE_IN_COLOR : ROLE_OUT_COLOR).toArray(colors, i * 3);
+  }
+  return new THREE.BufferAttribute(colors, 3);
+}
+
 function formatTickValue(v: number): string {
   if (Math.abs(v) < 1e-9) return '0';
   const abs = Math.abs(v);
@@ -268,8 +280,9 @@ function buildGrowth2D(
   const axisBarPos = new Float32Array((2 * 6 + 2 * 3) * 3);
   const axisBarGeo = new THREE.BufferGeometry();
   axisBarGeo.setAttribute('position', new THREE.BufferAttribute(axisBarPos, 3));
+  axisBarGeo.setAttribute('color', axisRoleColors());
   const axisBarMat = new THREE.MeshBasicMaterial({
-    color: 0xf1f5f9,
+    vertexColors: true,
     transparent: true,
     opacity: 0.94,
     side: THREE.DoubleSide,
@@ -301,8 +314,8 @@ function buildGrowth2D(
   disposables.push(tickGeo, tickMat);
 
   // Fixed bold axis end labels ('x', 'y') & numeric tick sprite pool
-  const lblAxisX = createAxisLabelSprite('x', '#f8fafc', true);
-  const lblAxisY = createAxisLabelSprite('y', '#f8fafc', true);
+  const lblAxisX = createAxisLabelSprite('x', ROLE_IN_COLOR, true);
+  const lblAxisY = createAxisLabelSprite('y', ROLE_OUT_COLOR, true);
   const lblOrigin = createAxisLabelSprite('0', '#cbd5e1', false);
   group.add(lblAxisX.sprite, lblAxisY.sprite, lblOrigin.sprite);
   disposables.push(lblAxisX, lblAxisY, lblOrigin);
@@ -377,8 +390,19 @@ function buildGrowth2D(
   const projPos = new Float32Array(8 * 3);
   const projGeo = new THREE.BufferGeometry();
   projGeo.setAttribute('position', new THREE.BufferAttribute(projPos, 3));
+  const projColors = new THREE.BufferAttribute(new Float32Array(8 * 3), 3);
+  projGeo.setAttribute('color', projColors);
+  const paintProjections = (accent: string) => {
+    const c = new THREE.Color();
+    for (let i = 0; i < 8; i++) {
+      c.set(i < 2 ? ROLE_IN_COLOR : i < 4 ? ROLE_OUT_COLOR : accent);
+      projColors.setXYZ(i, c.r, c.g, c.b);
+    }
+    projColors.needsUpdate = true;
+  };
+  paintProjections(initialPalette.accentHex);
   const projMat = new THREE.LineBasicMaterial({
-    color: initialPalette.accentHex,
+    vertexColors: true,
     transparent: true,
     opacity: 0.62,
     depthWrite: false,
@@ -407,11 +431,13 @@ function buildGrowth2D(
 
   const interceptMat = new THREE.MeshBasicMaterial({ color: initialPalette.outer });
   const interceptDot = new THREE.Mesh(sphereGeo, interceptMat);
-  const projXDot = new THREE.Mesh(sphereGeo, interceptMat);
-  const projYDot = new THREE.Mesh(sphereGeo, interceptMat);
+  const inMat = new THREE.MeshBasicMaterial({ color: ROLE_IN_COLOR, toneMapped: false });
+  const outMat = new THREE.MeshBasicMaterial({ color: ROLE_OUT_COLOR, toneMapped: false });
+  const projXDot = new THREE.Mesh(sphereGeo, inMat);
+  const projYDot = new THREE.Mesh(sphereGeo, outMat);
 
   group.add(frontBeacon, frontHalo, interceptDot, projXDot, projYDot);
-  disposables.push(sphereGeo, frontMat, haloGeo, haloMat, interceptMat);
+  disposables.push(sphereGeo, frontMat, haloGeo, haloMat, interceptMat, inMat, outMat);
 
   // Crisp axis & beacon labels
   const lblX = createLabelSprite('x', '#cbd5e1', 0.62);
@@ -689,7 +715,7 @@ function buildGrowth2D(
       yFront >= 0 ? markerR * 2.8 : -markerR * 2.8,
       0.03
     );
-    lblX.setText(`x=${formatCompactNumber(xFront)}`, curPalette.accentHex);
+    lblX.setText(`x=${formatCompactNumber(xFront)}`, ROLE_IN_COLOR);
 
     lblY.sprite.scale.set(lblScale * 2.2, lblScale * 0.82, 1);
     lblY.sprite.position.set(
@@ -697,7 +723,7 @@ function buildGrowth2D(
       yFront,
       0.03
     );
-    lblY.setText(`y=${formatCompactNumber(yFront)}`, curPalette.accentHex);
+    lblY.setText(`y=${formatCompactNumber(yFront)}`, ROLE_OUT_COLOR);
 
     lblFront.sprite.scale.set(lblScale * 2.5, lblScale * 0.9, 1);
     lblFront.sprite.position.set(
@@ -761,7 +787,7 @@ function buildGrowth2D(
       curveMat.color.set(palette.core);
       glowMat.color.set(palette.mid);
       previewMat.color.set(palette.outer);
-      projMat.color.set(palette.accentHex);
+      paintProjections(palette.accentHex);
       frontMat.color.set(palette.core);
       haloMat.color.set(palette.accentHex);
       interceptMat.color.set(palette.outer);
@@ -925,8 +951,9 @@ function createCartesianFrame(rangeX: number, rangeY: number) {
   const axisBarPos = new Float32Array((2 * 6 + 2 * 3) * 3);
   const axisBarGeo = new THREE.BufferGeometry();
   axisBarGeo.setAttribute('position', new THREE.BufferAttribute(axisBarPos, 3));
+  axisBarGeo.setAttribute('color', axisRoleColors());
   const axisBarMat = new THREE.MeshBasicMaterial({
-    color: 0xf1f5f9,
+    vertexColors: true,
     transparent: true,
     opacity: 0.94,
     side: THREE.DoubleSide,
@@ -952,8 +979,8 @@ function createCartesianFrame(rangeX: number, rangeY: number) {
   tickLines.position.z = -0.007;
   group.add(tickLines);
 
-  const lblX = createAxisLabelSprite('x', '#f8fafc', true);
-  const lblY = createAxisLabelSprite('y', '#f8fafc', true);
+  const lblX = createAxisLabelSprite('x', ROLE_IN_COLOR, true);
+  const lblY = createAxisLabelSprite('y', ROLE_OUT_COLOR, true);
   const lblOrigin = createAxisLabelSprite('0', '#cbd5e1', false);
   group.add(lblX.sprite, lblY.sprite, lblOrigin.sprite);
 
@@ -1462,6 +1489,20 @@ export function buildPlotter2D(
   group.add(probeDot);
   disposables.push(sphereGeo, probeMat);
 
+  // Vom Punkt senkrecht zur Eingabe x und waagerecht zur Ausgabe f(x)
+  const makeProbeLine = (color: string) => {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+    const mat = createDashedLineMaterial(color, 0.75);
+    const line = new THREE.Line(geo, mat);
+    line.frustumCulled = false;
+    group.add(line);
+    disposables.push(geo, mat);
+    return line;
+  };
+  const probeX0 = makeProbeLine(ROLE_IN_COLOR);
+  const probeY0 = makeProbeLine(ROLE_OUT_COLOR);
+
   const lblProbe = createLabelSprite('', initialPalette.accentHex, 0.5);
   group.add(lblProbe.sprite);
   disposables.push(lblProbe);
@@ -1551,11 +1592,17 @@ export function buildPlotter2D(
       ? Math.max(-ry, Math.min(ry, probeYRaw))
       : 0;
     const showProbe = !secant.visible && !analysis.getState().showTangent && Number.isFinite(probeYRaw) && Math.abs(probeYRaw) <= ry * 1.1;
-    probeDot.visible = showProbe;
+    probeDot.visible = probeX0.visible = probeY0.visible = showProbe;
     lblProbe.sprite.visible = secant.visible || showProbe;
     if (showProbe) {
       probeDot.position.set(probeX, probeY, 0.025);
       probeDot.scale.setScalar(markerR);
+      for (const [line, ex, ey] of [[probeX0, probeX, 0], [probeY0, 0, probeY]] as const) {
+        const p = line.geometry.attributes.position as THREE.BufferAttribute;
+        p.setXYZ(0, probeX, probeY, 0.01);
+        p.setXYZ(1, ex, ey, 0.01);
+        p.needsUpdate = true;
+      }
       lblProbe.sprite.scale.set(lblScale * 2.4, lblScale * 0.82, 1);
       lblProbe.sprite.position.set(probeX, probeY + markerR * 3.1, 0.04);
       lblProbe.setText(
@@ -1782,7 +1829,7 @@ export function buildEuler2D(
   const wedgeGeo = new THREE.BufferGeometry();
   wedgeGeo.setAttribute('position', new THREE.BufferAttribute(wedgePos, 3));
   const wedgeMat = new THREE.MeshBasicMaterial({
-    color: initialPalette.accentHex,
+    color: ROLE_IN_COLOR,
     transparent: true,
     opacity: 0.16,
     side: THREE.DoubleSide,
@@ -1796,7 +1843,7 @@ export function buildEuler2D(
   const arcPos = new Float32Array((WEDGE_SEGS + 1) * 3);
   const arcGeo = new THREE.BufferGeometry();
   arcGeo.setAttribute('position', new THREE.BufferAttribute(arcPos, 3));
-  const arcMat = createDashedLineMaterial(initialPalette.accentHex, 0.96);
+  const arcMat = createDashedLineMaterial(ROLE_IN_COLOR, 0.96);
   const arcLine = new THREE.Line(arcGeo, arcMat);
   arcLine.frustumCulled = false;
   group.add(arcLine);
@@ -1806,14 +1853,14 @@ export function buildEuler2D(
   const vecPos = new Float32Array(2 * 3);
   const vecGeo = new THREE.BufferGeometry();
   vecGeo.setAttribute('position', new THREE.BufferAttribute(vecPos, 3));
-  const vecMat = new THREE.LineBasicMaterial({ color: initialPalette.core });
+  const vecMat = new THREE.LineBasicMaterial({ color: ROLE_OUT_COLOR });
   const vecLine = new THREE.Line(vecGeo, vecMat);
   vecLine.position.z = 0.02;
   group.add(vecLine);
   disposables.push(vecGeo, vecMat);
 
   const coneGeo = new THREE.ConeGeometry(0.11, 0.34, 14);
-  const coneMat = new THREE.MeshBasicMaterial({ color: initialPalette.core });
+  const coneMat = new THREE.MeshBasicMaterial({ color: ROLE_OUT_COLOR });
   const arrowHead = new THREE.Mesh(coneGeo, coneMat);
   arrowHead.position.z = 0.02;
   group.add(arrowHead);
@@ -1867,7 +1914,7 @@ export function buildEuler2D(
 
   // Marker spheres
   const dotGeo = new THREE.SphereGeometry(0.11, 18, 14);
-  const tipMat = new THREE.MeshBasicMaterial({ color: initialPalette.core });
+  const tipMat = new THREE.MeshBasicMaterial({ color: ROLE_OUT_COLOR });
   const tipDot = new THREE.Mesh(dotGeo, tipMat);
   tipDot.position.z = 0.025;
 
@@ -1899,7 +1946,7 @@ export function buildEuler2D(
   lblPi.sprite.position.set(cx - U, -0.44, 0.03);
   const lblSin = createLabelSprite('sin θ', initialPalette.outer, 0.54);
   lblSin.sprite.position.set(waveX1 - 0.55, U + 0.34, 0.03);
-  const lblTheta = createLabelSprite('θ', initialPalette.accentHex, 0.56);
+  const lblTheta = createLabelSprite('θ', ROLE_IN_COLOR, 0.56);
   group.add(lblRe.sprite, lblIm.sprite, lblPi.sprite, lblSin.sprite, lblTheta.sprite);
   disposables.push(lblRe, lblIm, lblPi, lblSin, lblTheta);
 
@@ -2001,7 +2048,7 @@ export function buildEuler2D(
       (arcR + 0.32) * Math.sin(midA),
       0.03
     );
-    lblTheta.setText(`${(modTheta / Math.PI).toFixed(2).replace('.', ',')}π`, curPalette.accentHex);
+    lblTheta.setText(`${(modTheta / Math.PI).toFixed(2).replace('.', ',')}π`, ROLE_IN_COLOR);
 
     lastStats = {
       x: cosT,
@@ -2030,15 +2077,10 @@ export function buildEuler2D(
       curPalette = palette;
       circleMat.color.set(palette.mid);
       piRingMat.color.set(palette.accentHex);
-      wedgeMat.color.set(palette.accentHex);
-      arcMat.color.set(palette.accentHex);
-      vecMat.color.set(palette.core);
-      coneMat.color.set(palette.core);
       reLegMat.color.set(palette.core);
       imLegMat.color.set(palette.outer);
       sinWaveMat.color.set(palette.outer);
       cosWaveMat.color.set(palette.core);
-      tipMat.color.set(palette.core);
       reMat.color.set(palette.core);
       imMat.color.set(palette.outer);
       lblPi.setText('-1 = e^(iπ)', palette.accentHex);

@@ -1,5 +1,6 @@
 import { trackLandmarks } from './lessonAnchors';
 import * as THREE from 'three';
+import { ROLE_IN_COLOR } from '../patterns/formulaRoles';
 import { PaletteConfig } from '../patterns/types';
 import type { ActivePatternObject } from './patternBuilders';
 import { disposeObjectTree } from './builderShared';
@@ -238,8 +239,9 @@ export function buildGrowth(
   const dropLineAttr = new THREE.BufferAttribute(dropLinePositions, 3);
   const dropLineGeo = new THREE.BufferGeometry();
   dropLineGeo.setAttribute('position', dropLineAttr);
+  // Lot auf die Zeitachse: dort liest man die Eingabe t ab
   const dropLineMat = new THREE.LineBasicMaterial({
-    color: new THREE.Color(initialPalette.core),
+    color: ROLE_IN_COLOR,
     transparent: true,
     opacity: 0.55,
   });
@@ -471,7 +473,6 @@ export function buildGrowth(
     limitMat.color.set(palette.core);
     limitPlaneMat.color.set(palette.core);
     startBarMat.color.set(palette.core);
-    dropLineMat.color.set(palette.core);
     infMat.color.set(palette.core);
     infMat.emissive.set(palette.core);
   }

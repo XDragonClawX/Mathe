@@ -14,6 +14,7 @@ import type { LessonScene } from './LessonMarkers';
 import FormulaExplorer from './FormulaExplorer';
 import { formulaControl, proofSymbols, substitution } from '../patterns/formulaControls';
 import { MathFormula } from './MathFormula';
+import { RoleLegend } from './RoleLegend';
 
 export type KnowledgeTab = Level;
 export interface KnowledgeProps extends LessonScene {
@@ -79,7 +80,7 @@ function Proof({ id, step, onStep, explorer }: Pick<KnowledgeProps, 'id' | 'step
   return (
     <section className="proof">
       <h3>{principle}</h3>
-      <div className="lesson-formula"><MathFormula formula={keyEquation}/></div>
+      <div className="lesson-formula"><MathFormula formula={keyEquation} model={id}/><RoleLegend id={id}/></div>
       {explorer(show => <details className="symbol-key">
         <summary>Größen und Symbole <ChevronDown size={16}/></summary>
         <dl>{symbols.map(({sym, meaning}, i) => <div key={i}><dt>{proofSymbols[id]?.includes(sym) ? show(sym) : sym}</dt><dd>{meaning}</dd></div>)}</dl>
@@ -211,7 +212,7 @@ export default function Knowledge({ scene, viewport, analysisLinks, onTangent, o
       <Proof id={id} step={step} onStep={onStep} explorer={explorer}/>
       <details className="symbol-key">
         <summary>Aktuelle Modellformel <ChevronDown size={16}/></summary>
-        <div className="lesson-formula"><MathFormula formula={formula}/></div>
+        <div className="lesson-formula"><MathFormula formula={formula} model={id}/></div>
         {custom && <p>Die Herleitung gilt für die Grundform. Ein eigener Ausdruck kann davon abweichen.</p>}
       </details>
     </>
@@ -226,7 +227,7 @@ export default function Knowledge({ scene, viewport, analysisLinks, onTangent, o
         <summary>Am Modell prüfen <ChevronDown size={16}/></summary>
         <p>{cue}</p>
       </details>
-      <div className="lesson-formula"><MathFormula formula={formula}/></div>
+      <div className="lesson-formula"><MathFormula formula={formula} model={id}/></div>
       {explorer()}
       {custom && <p className="learn-hint">Die Erklärung bezieht sich auf die Grundform. Ein eigener Ausdruck kann davon abweichen.</p>}
       <div className="lesson-reading">

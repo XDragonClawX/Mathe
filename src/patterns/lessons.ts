@@ -53,7 +53,7 @@ export const LESSONS = {
   ],
   blockSeries: [
     'Du stapelst Blöcke. Der erste ist 1 hoch, der zweite nur noch ein Viertel, der dritte ein Neuntel. Obwohl du nie aufhörst, wird der Turm nie höher als etwa 1,64.',
-    'Beobachte den Spalt zwischen dem Turm und der orangefarbenen Decke. Er wird mit jedem Block kleiner. Stelle danach s auf 1 und erhöhe die Zahl der Blöcke. Jetzt gibt es keine Decke mehr.',
+    'Beobachte den Spalt zwischen dem Turm und der türkisfarbenen Decke. Er wird mit jedem Block kleiner. Stelle danach s auf 1 und erhöhe die Zahl der Blöcke. Jetzt gibt es keine Decke mehr.',
   ],
   zeta: [
     'Stell dir einen Zeiger vor, der sich dreht und dabei länger und kürzer wird. Während t wächst, wandert er nach vorn und seine Spitze zeichnet eine Bahn. Manchmal schrumpft er genau auf null.',

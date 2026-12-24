@@ -220,7 +220,7 @@ export const FormulaBar: React.FC<FormulaBarProps> = ({
       )}
 
       <div
-        className={`flex flex-col rounded-xl px-2.5 py-2 sm:px-3.5 sm:py-2.5 border transition-shadow bg-[#0b111d]/88 backdrop-blur-md ${
+        className={`flex flex-col rounded-xl px-2.5 py-2 sm:px-3.5 sm:py-2.5 border formula-editor-box transition-shadow bg-[#0b111d]/88 backdrop-blur-md ${
           formulaError
             ? 'border-red-400/80 shadow-[0_0_0_2px_rgba(248,113,113,0.18)]'
             : dragging
@@ -255,7 +255,7 @@ export const FormulaBar: React.FC<FormulaBarProps> = ({
 
           <PencilLine
             className="w-4 h-4 shrink-0 hidden sm:block"
-            style={{ color: formulaError ? '#fca5a5' : palette.accentHex }}
+            style={{ color: formulaError ? 'var(--formula-error)' : 'var(--accent)' }}
             aria-hidden="true"
           />
 
@@ -263,7 +263,7 @@ export const FormulaBar: React.FC<FormulaBarProps> = ({
             htmlFor="phi-floating-formula"
             className="font-mono-math text-sm sm:text-[15px] font-semibold text-neutral-100 whitespace-nowrap shrink-0 select-none"
           >
-            f(x) =
+            <span className="role-out">f</span>(<span className="role-in">x</span>) =
           </label>
 
           <input
@@ -279,7 +279,7 @@ export const FormulaBar: React.FC<FormulaBarProps> = ({
             placeholder={placeholder}
             className="font-mono-math w-36 sm:w-68 md:w-80 py-0.5 bg-transparent text-sm sm:text-[15px] font-semibold tracking-tight focus:outline-none placeholder:text-neutral-500 select-text"
             style={{
-              color: formulaError ? '#fca5a5' : palette.accentHex,
+              color: formulaError ? 'var(--formula-error)' : 'var(--accent)',
             }}
           />
 
@@ -317,7 +317,7 @@ export const FormulaBar: React.FC<FormulaBarProps> = ({
                     <span className="font-medium">{p.label.split(' (')[0]}</span>
                     <span
                       className="font-mono-math text-[12px]"
-                      style={{ color: palette.accentHex }}
+                      style={{ color: 'var(--accent)' }}
                     >
                       f(x) = {p.expr}
                     </span>

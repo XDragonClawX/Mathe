@@ -49,15 +49,17 @@ export class LabelPool {
     y: number,
     z: number,
     height: number,
-    opacity = 1
+    opacity = 1,
+    color = this.color
   ): void {
     if (this.used >= this.sprites.length || opacity <= 0.01) return;
     const i = this.used++;
     const sprite = this.sprites[i];
     const mat = sprite.material;
-    if (this.texts[i] !== text) {
-      this.texts[i] = text;
-      mat.map = this.texture(text);
+    const key = `${color}|${text}`;
+    if (this.texts[i] !== key) {
+      this.texts[i] = key;
+      mat.map = this.texture(text, color);
       mat.needsUpdate = true;
     }
     const img = mat.map!.image as HTMLCanvasElement;
@@ -80,8 +82,9 @@ export class LabelPool {
     this.sprites.forEach((s) => s.material.dispose());
   }
 
-  private texture(text: string): THREE.CanvasTexture {
-    const cached = this.textures.get(text);
+  private texture(text: string, color: string): THREE.CanvasTexture {
+    const key = `${color}|${text}`;
+    const cached = this.textures.get(key);
     if (cached) return cached;
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d')!;
@@ -97,11 +100,11 @@ export class LabelPool {
     ctx.lineWidth = 9;
     ctx.strokeStyle = 'rgba(7, 9, 14, 0.85)';
     ctx.strokeText(text, canvas.width / 2, 34);
-    ctx.fillStyle = this.color;
+    ctx.fillStyle = color;
     ctx.fillText(text, canvas.width / 2, 34);
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
-    this.textures.set(text, tex);
+    this.textures.set(key, tex);
     return tex;
   }
 }

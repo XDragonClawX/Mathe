@@ -145,3 +145,36 @@ console.log('Primzahlzählung und Rechteck-Reihe geprüft.');
   assert.ok(most <= b.MAX_PARTS, String(most));
   console.log(`Reihe als Blöcke: Grenzwerte und Zerlegung geprüft, höchstens ${most} Teile.`);
 }
+
+// Feste Farben: Eingabe und Ausgabe werden in jeder Formel eines Funktionsmodells gefunden
+{
+  const { default: katex } = await import('katex');
+  const { FORMULA_ROLES, markRoles, ROLE_MARKS: M, roleOfSymbol } = await import('../src/patterns/formulaRoles.ts');
+  const { PATTERN_MAP } = await import('../src/patterns/types.ts');
+  const { PATTERN_DERIVATIONS } = await import('../src/patterns/derivations.ts');
+  const { formulaParts } = await import('../src/utils/mathTex.ts');
+  const show = (text, model) => markRoles(text, model).replaceAll(M.in, '[').replaceAll(M.out, '{').replaceAll(M.end, '|');
+  assert.equal(show('f(x) = 0.6*exp(0.32*x)', 'exponential2d'), '{f|([x|) = 0.6*exp(0.32*[x|)');
+  assert.equal(show('π(100) = 25   ·   N/ln(N) ≈ 21.7', 'primeCount'), '{π|([100|) = {25|   ·   [N|/ln([N|) ≈ 21.7');
+  assert.equal(show('S = 1 + 1/2^(1,5) + …   S ≈ 1,612', 'blockSeries'), '{S| = 1 + 1/2^([1,5|) + …   {S| ≈ {1,612|');
+  assert.equal(show('U = π · D   ·   3.142 / 1.00 = 3,1416', 'piRoll'), '{U| = π · [D|   ·   {3.142| / [1.00| = 3,1416');
+  assert.equal(show('f(z + h) ≈ f(z) + f′(z) · h', 'conformal'), '{f|([z| + h) ≈ {f|([z|) + f′([z|) · h');
+  assert.equal(show('dR/dt = ωΔR·cos(ωt)', 'pulsation'), 'dR/dt = ωΔR·cos(ω[t|)');
+  assert.equal(markRoles('σ=10.0', 'lorenz'), 'σ=10.0');
+  assert.equal(roleOfSymbol('zeta', 't'), 'in');
+  let shown = 0;
+  for (const [id, roles] of Object.entries(FORMULA_ROLES)) {
+    const p = PATTERN_MAP[id];
+    const values = Object.fromEntries(p.params.map(q => [q.key, q.defaultValue]));
+    for (const key of roles.params ?? []) assert.ok(p.params.some(q => q.key === key), `${id}: ${key}`);
+    const texts = [p.formatFormula(values), PATTERN_DERIVATIONS[id].keyEquation];
+    const marked = texts.map(text => markRoles(text, id));
+    assert.ok(marked.some(text => text.includes(M.in)) && marked.some(text => text.includes(M.out)), `${id}: Rolle fehlt`);
+    for (const text of marked) for (const part of formulaParts(text)) {
+      assert.ok(part.tex !== null, `${id}: ${part.text}`);
+      katex.renderToString(part.tex, { throwOnError: true, strict: 'ignore', trust: c => c.command === '\\htmlClass' });
+      shown++;
+    }
+  }
+  console.log(`Eingabe und Ausgabe: ${Object.keys(FORMULA_ROLES).length} Modelle, ${shown} Formeln gesetzt.`);
+}

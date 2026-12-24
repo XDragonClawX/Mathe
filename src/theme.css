@@ -2,6 +2,7 @@
  *  --fg / --bg   Kanäle (r g b) für Vorder- und Hintergrund, mit Deckkraft: rgb(var(--fg) / 8%)
  *  --ink         Haupttext        --muted   Nebentext
  *  --edge        Ränder           --surface Panelfläche
+ *  --role-in / --role-out  Eingabe und Ausgabe, fest (3D: patterns/formulaRoles.ts)
  *  --gold        Grund-Akzent     --accent  Akzent der Farbstimmung (in museum.css)
  */
 :root {
@@ -12,6 +13,9 @@
   --edge: rgb(var(--fg) / 13%);
   --surface: linear-gradient(125deg, rgb(22 26 35 / 95%), rgb(11 14 21 / 95%));
   --gold: #d9a760;
+  --role-in: #ffb454;
+  --role-out: #5fd4e6;
+  --formula-error: #fca5a5;
 }
 
 /* Helle Oberfläche für Beamer und helle Räume.
@@ -24,6 +28,9 @@
   --muted: #4a5160;
   --surface: linear-gradient(125deg, rgb(250 248 243 / 97%), rgb(240 236 228 / 97%));
   --gold: #8a5a17;
+  --role-in: #914700;
+  --role-out: #00647a;
+  --formula-error: #a01818;
   color-scheme: light;
 
   /* Tailwind-Farben zentral umdrehen: text-white wird dunkel, bg-white/5 wird eine dunkle Tönung */
@@ -60,3 +67,18 @@
 :root[data-theme='light'] #root > div .exhibit-heading {
   --accent: color-mix(in srgb, var(--panel-glow) 80%, white);
 }
+
+/* Eingabe und Ausgabe: überall dieselben zwei Farben, dazu immer ein Wort */
+.math-in, .role-in { color: var(--role-in); }
+.math-out, .role-out { color: var(--role-out); }
+.role-legend { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 4px 0 0; font-size: 12px; font-weight: 500; }
+.role-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.role-legend span::before, .role-dot { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.role-legend .role-out::before { border-radius: 2px; }
+.role-dot { display: inline-block; margin-right: 6px; background: var(--role-in); }
+.equation-link .equation-terms button[data-role='in'][aria-pressed='false'] { color: var(--role-in); }
+.equation-link .equation-terms button[data-role='out'][aria-pressed='false'] { color: var(--role-out); }
+/* Die Formelleiste ist ein Bedienelement und wird im hellen Design ebenfalls hell */
+:root[data-theme='light'] .formula-editor-box { background: var(--surface); }
+/* Im Vortrag steht die Formel auf der dunklen Bühne */
+.math-on-stage { --role-in: #ffb454; --role-out: #5fd4e6; }

@@ -141,7 +141,7 @@ export default function Walkthrough({ id, scene, viewport, analysisLinks, sound,
         </button>
       )}
       {result && <output className="walk-result">{result}</output>}
-      <MathFormula formula={formula} className="walk-formula"/>
+      <MathFormula formula={formula} model={id} className="walk-formula"/>
       <FormulaExplorer key={index} analysisLinks={analysisLinks} scene={scene} viewport={viewport} id={id} values={example}
         onExplore={()=>setAutomatic(false)}>
         <LessonMarkers scene={scene} viewport={viewport} id={id} index={index} values={example}/>
