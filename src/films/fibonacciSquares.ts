@@ -38,3 +38,36 @@ export function layoutSquares(sides = SQUARE_SIDES) {
   });
   return { squares, boxes };
 }
+
+/** Innerste Stelle der Spirale. Hier sitzt später die Mitte der Blüte. */
+export function spiralCenter(): readonly [number, number] {
+  const { x0, y0, x1, y1 } = layoutSquares().boxes[1];
+  return [(x0 + x1) / 2, (y0 + y1) / 2];
+}
+
+/**
+ * `count` Punkte in gleichen Abständen auf den Viertelkreisen, von innen nach außen,
+ * als Abstand und fortlaufender Winkel um die Mitte. Der äußerste hat Abstand 1.
+ */
+export function spiralBeads(count: number) {
+  const { squares } = layoutSquares();
+  const [cx, cy] = spiralCenter();
+  const lengths = squares.map(sq => (sq.side * Math.PI) / 2);
+  const whole = lengths.reduce((a, b) => a + b, 0);
+  const beads: { r: number; a: number }[] = [];
+  let k = 0, before = 0, last = 0;
+  for (let i = 0; i < count; i++) {
+    const at = (whole * i) / (count - 1);
+    while (k < squares.length - 1 && at > before + lengths[k]) before += lengths[k++];
+    const sq = squares[k];
+    const turn = sq.start + (at - before) / sq.side;
+    const x = sq.cx + sq.side * Math.cos(turn) - cx, y = sq.cy + sq.side * Math.sin(turn) - cy;
+    let a = Math.atan2(y, x);
+    a += Math.round((last - a) / (2 * Math.PI)) * 2 * Math.PI;
+    last = a;
+    beads.push({ r: Math.hypot(x, y), a });
+  }
+  /** Längen in der Einheit der Quadrate */
+  const reach = beads[count - 1].r;
+  return { beads: beads.map(({ r, a }) => ({ r: r / reach, a })), reach };
+}

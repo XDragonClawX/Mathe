@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
-import { GOLDEN_GROWTH, layoutSquares, PHI, SQUARE_SIDES } from '../src/films/fibonacciSquares.ts';
+import { GOLDEN_GROWTH, layoutSquares, PHI, spiralBeads, SQUARE_SIDES } from '../src/films/fibonacciSquares.ts';
 import { armsAt, CUE, POINT_TO_GALAXY as film, squaresAt } from '../src/films/pointToGalaxy.ts';
 import { fitOf, GALAXY_GROWTH, perTurn, SHELL_GROWTH, STORM_GROWTH } from '../src/films/growth.ts';
 import { TRIES, tryAt } from '../src/films/tries.ts';
+import { filmHash, filmTime, isFilmHash } from '../src/films/address.ts';
+import { PATTERN_MAP } from '../src/patterns/types.ts';
 import { entryAt } from '../src/films/types.ts';
 import { createNautilus } from '../src/films/scenes/nautilus.ts';
 import { createGalaxy } from '../src/films/scenes/galaxy.ts';
@@ -25,6 +27,13 @@ squares.forEach((sq, k) => {
 });
 const last = boxes.at(-1);
 assert.deepEqual([last.x1 - last.x0, last.y1 - last.y0], [55, 34]);
+
+// Kerne auf der Spirale: gleiche Abstände, ohne Sprung im Winkel, außen bei 1
+const { beads } = spiralBeads(520);
+const gaps = beads.slice(1).map((b, i) => Math.hypot(b.r * Math.cos(b.a) - beads[i].r * Math.cos(beads[i].a), b.r * Math.sin(b.a) - beads[i].r * Math.sin(beads[i].a)));
+assert.ok(Math.max(...gaps) / Math.min(...gaps) < 1.05, 'Abstände der Kerne');
+assert.ok(beads.slice(1).every((b, i) => Math.abs(b.a - beads[i].a) < 1.2), 'Winkel springt');
+assert.equal(beads.at(-1).r, 1);
 
 // Die Zahlen in den Texten
 assert.ok(Math.abs(perTurn(GOLDEN_GROWTH) - PHI ** 4) < 1e-9);
@@ -49,6 +58,15 @@ for (let t = 0; t <= film.duration; t += 0.25) {
   const { title, text } = entryAt(film.captions, t);
   assert.ok(title && !/NaN|undefined|Infinity/.test(typeof text === 'string' ? text : text(t)), `Text bei ${t} s`);
 }
+
+// Adressen und Links zu den Modellen
+assert.ok(isFilmHash(filmHash()) && filmTime(filmHash()) === undefined);
+assert.equal(filmTime(filmHash(46.126)), 46.13);
+assert.ok(isFilmHash(filmHash(46)) && !isFilmHash('#/nautilus?t=4'));
+assert.equal(filmTime('#/film/punkt-zur-galaxie?t=abc'), undefined);
+const linked = film.chapters.filter(c => c.model);
+assert.deepEqual(linked.map(c => c.model.id), ['fibonacci', 'nautilus', 'galaxy']);
+linked.forEach(({ model }) => assert.equal(PATTERN_MAP[model.id].shortLabel, model.name));
 
 // Eingreifen: jeder Reglerwert führt an eine Stelle derselben Szene, mit gültigem Text
 for (const item of TRIES) {

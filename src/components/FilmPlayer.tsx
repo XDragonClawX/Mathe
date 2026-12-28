@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
-import { Pause, Play, RotateCcw, SlidersHorizontal, X } from 'lucide-react';
+import { ArrowUpRight, Pause, Play, RotateCcw, SlidersHorizontal, X } from 'lucide-react';
 import type { FilmStage } from '../engine/filmStage';
 import type { MathSceneController } from '../engine/MathSceneController';
 import { POINT_TO_GALAXY as FILM } from '../films/pointToGalaxy';
 import { tryAt, type FilmTry } from '../films/tries';
+import { filmTime } from '../films/address';
+import type { PatternId } from '../patterns/types';
 import { entryAt, ramp } from '../films/types';
 import './film.css';
 
 interface FilmPlayerProps {
   controller: RefObject<MathSceneController | null>;
   onEnd: () => void;
+  onOpenModel: (id: PatternId, time: number) => void;
 }
 
 const clock = (seconds: number) =>
@@ -18,7 +21,7 @@ const clock = (seconds: number) =>
 interface Trying { item: FilmTry; mode: number; value: number }
 
 /** Bild, Text und Zeitleiste eines Films. Ziehen im Bild hält an und dreht. */
-export function FilmPlayer({ controller, onEnd }: FilmPlayerProps) {
+export function FilmPlayer({ controller, onEnd, onOpenModel }: FilmPlayerProps) {
   const film = useRef<FilmStage | null>(null);
   const slider = useRef<HTMLInputElement | null>(null);
   const time = useRef(0);
@@ -59,6 +62,13 @@ export function FilmPlayer({ controller, onEnd }: FilmPlayerProps) {
       stage => {
         if (!live) return;
         film.current = stage;
+        // Zurück vom Modell oder über einen Link mitten hinein: dort angehalten beginnen
+        const at = filmTime(window.location.hash);
+        if (stage && at !== undefined) {
+          stage.play(false);
+          stage.seek(at);
+          scene.requestRender();
+        }
         setState(stage ? 'ready' : 'failed');
       },
       error => {
@@ -173,6 +183,7 @@ export function FilmPlayer({ controller, onEnd }: FilmPlayerProps) {
   }, []);
 
   const range = trying ? trying.item.range(trying.mode) : [0, 1];
+  const { model } = FILM.chapters[chapter];
   const ended = !playing && time.current >= FILM.duration;
   const playLabel = playing ? 'Anhalten' : ended ? 'Von vorn' : 'Abspielen';
 
@@ -194,11 +205,17 @@ export function FilmPlayer({ controller, onEnd }: FilmPlayerProps) {
       <button type="button" className="film-close" onClick={onEnd} aria-label="Film beenden" title="Film beenden (Esc)">
         <X size={20} aria-hidden="true" />
       </button>
-      {state === 'ready' && !trying && (offer || (turned && !playing)) && (
+      {state === 'ready' && !trying && (offer || model || (turned && !playing)) && (
         <div className="film-offer">
           {offer && (
             <button type="button" className="film-pill" onClick={() => openTry(offer)}>
               <SlidersHorizontal size={18} aria-hidden="true" /> {offer.button}
+            </button>
+          )}
+          {model && (
+            <button type="button" className="film-pill" aria-label={`Modell öffnen: ${model.name}`} title={model.name}
+              onClick={() => onOpenModel(model.id, time.current)}>
+              Modell öffnen <ArrowUpRight size={18} aria-hidden="true" />
             </button>
           )}
           {turned && !playing && (

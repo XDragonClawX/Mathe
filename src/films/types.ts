@@ -1,8 +1,12 @@
+import type { PatternId } from '../patterns/types';
+
 /** Ein Film ist eine Fahrt, deren Bild nur von der Filmzeit abhängt. So lässt er sich in beide Richtungen spulen. */
 export interface FilmChapter {
   label: string;
   /** Beginn in Sekunden */
   from: number;
+  /** Modell der App, das dieselbe Form zeigt */
+  model?: { id: PatternId; name: string };
 }
 
 export interface FilmCaption {

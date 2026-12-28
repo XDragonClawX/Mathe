@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { layoutSquares, SQUARE_SIDES } from '../fibonacciSquares';
+import { layoutSquares, spiralBeads, spiralCenter, SQUARE_SIDES } from '../fibonacciSquares';
 import { CUE, squaresAt } from '../pointToGalaxy';
 import { linear, mix, ramp } from '../types';
-import { discRadius } from './sunflower';
+import { spiralRadius } from './sunflower';
 import { disposeGroup, FilmLine, type FilmPart } from './shared';
 
 const GOLD = new THREE.Color('#d9a953');
@@ -36,6 +36,8 @@ export function createSquares(): FilmPart {
   const board = new THREE.Group();
   group.add(board);
   const { squares, boxes } = layoutSquares();
+  const [cx, cy] = spiralCenter();
+  const { reach } = spiralBeads(2);
 
   const tiles = squares.map(sq => {
     const { x0, y0, x1, y1, side } = sq;
@@ -90,7 +92,9 @@ export function createSquares(): FilmPart {
     group,
     update(t, view) {
       const n = squaresAt(t);
-      const fade = 1 - ramp(t, CUE.seeds + 2.5, CUE.seedsEnd - 0.5);
+      // Erst treten die Quadrate ab, dann löst sich die Linie in Kerne auf
+      const fade = 1 - ramp(t, CUE.seeds, CUE.seeds + 1);
+      const frames = 1 - ramp(t, CUE.toSpiral + 0.3, CUE.seeds - 0.1);
       group.visible = n > 0 && fade > 0.001;
       if (!group.visible) return;
 
@@ -99,15 +103,15 @@ export function createSquares(): FilmPart {
         const settled = linear(own, 0.4, 1.2);
         // Ältere Quadrate treten zurück, damit das neue auffällt
         const near = mix(1, 0.8, linear(own, 1.5, 4));
-        frame.show(ramp(own, 0, 0.75), 0.9 * near * fade);
+        frame.show(ramp(own, 0, 0.75), 0.9 * near * frames);
         curve.show(linear(own, 0.15, 1.1), fade);
-        fill.material.opacity = 0.6 * settled * fade;
-        grid.material.opacity = 0.42 * settled * near * fade;
-        label.material.opacity = settled * near * (1 - ramp(t, CUE.intoSquare + 0.6, CUE.seeds));
-        fill.visible = grid.visible = label.visible = settled > 0.001;
+        fill.material.opacity = 0.6 * settled * frames;
+        grid.material.opacity = 0.42 * settled * near * frames;
+        label.material.opacity = settled * near * frames;
+        fill.visible = grid.visible = label.visible = settled * frames > 0.001;
       });
 
-      // Ausschnitt: das bisherige Rechteck, zum Schluss nur das letzte Quadrat
+      // Ausschnitt: das bisherige Rechteck, zum Schluss die Mitte der Spirale
       const at = Math.max(0, Math.min(boxes.length - 1, n - 0.45));
       const k = ramp(at % 1, 0, 1);
       const from = boxes[Math.floor(at)];
@@ -120,12 +124,11 @@ export function createSquares(): FilmPart {
       // Gleich zu Beginn nicht bildfüllend
       scale *= mix(0.45, 1, ramp(n, 0, 3));
 
-      const last = squares[squares.length - 1];
-      const into = ramp(t, CUE.intoSquare, CUE.seeds + 0.4);
-      const inner = (discRadius(view) * 2.04) / last.side;
-      scale = scale * (inner / scale) ** into;
-      x = mix(x, (last.x0 + last.x1) / 2, into);
-      y = mix(y, (last.y0 + last.y1) / 2, into);
+      // Ab hier liegt die Linie genau unter den Kernen aus sunflower.ts
+      const into = ramp(t, CUE.toSpiral, CUE.seeds);
+      scale = scale * (spiralRadius(view) / reach / scale) ** into;
+      x = mix(x, cx, into);
+      y = mix(y, cy, into);
 
       const roll = 0.5 * (1 - ramp(n, 0, SQUARE_SIDES.length));
       board.scale.setScalar(scale);

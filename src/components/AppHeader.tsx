@@ -41,6 +41,8 @@ interface AppHeaderProps {
   onOpenSection: (tab: LibrarySection) => void;
   onOpenMap: () => void;
   onOpenFilm: () => void;
+  /** Gesetzt, solange das Modell aus dem Film heraus geöffnet ist */
+  onReturnToFilm?: () => void;
   onOpenLearn: () => void;
   onCloseMenu: () => void;
   onToggleMenu: (id: HeaderMenuId) => void;
@@ -60,6 +62,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   onOpenSection,
   onOpenMap,
   onOpenFilm,
+  onReturnToFilm,
   onOpenLearn,
   onToggleMenu,
   onCloseMenu,
@@ -150,10 +153,14 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             <button type="button" onClick={() => onSelectPattern(adjacentPattern(patternId, 1))}
               aria-label="Nächstes Modell" title="Nächstes Modell"><ChevronRight size={19} /></button>
           </div>
-          <button type="button" className="exhibit-question" onClick={() => onToggleMenu('info')}
+          {onReturnToFilm ? (
+            <button type="button" id="phi-film-return" className="film-return" onClick={onReturnToFilm}>
+              <Clapperboard size={18} aria-hidden="true" />Zurück zum Film
+            </button>
+          ) : <button type="button" className="exhibit-question" onClick={() => onToggleMenu('info')}
             aria-expanded={openMenu === 'info'}>
             <span>{MODEL_CATALOG[patternId].question}</span><ArrowUpRight size={16} aria-hidden="true" />
-          </button>
+          </button>}
         </section>
       )}
     </>

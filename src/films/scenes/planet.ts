@@ -72,15 +72,26 @@ export function createPlanet(): FilmPart {
   sphere.setAttribute('grid', new THREE.Float32BufferAttribute(
     Array.from({ length: uv.count }, (_, i) => [uv.getX(i) * 36, uv.getY(i) * 18]).flat(), 2
   ));
-  const sea = new WireMaterial({ width: 1.1, fill: 0.2, color: '#3f7fd0' });
-  const body = new THREE.Mesh(sphere, sea);
-  body.frustumCulled = false;
-  body.renderOrder = 1;
+  // Durchsichtige Kugel: erst das Gitter der Rückseite, dann nur ihre Tiefe,
+  // damit die Küsten hinten verdeckt bleiben, dann das vordere Gitter
+  const far = new WireMaterial({ width: 1, fill: 0.03, color: '#2c5f9e', glass: true, side: THREE.BackSide });
+  far.light = 0.75;
+  far.depthWrite = false;
+  const depth = new THREE.MeshBasicMaterial({ colorWrite: false });
+  const sea = new WireMaterial({ width: 1.1, fill: 0.03, color: '#3a78bd', glass: true, side: THREE.FrontSide });
+  const body = [far, depth, sea].map((material, i) => {
+    const mesh = new THREE.Mesh(sphere, material);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 1 + i * 0.1;
+    // Undurchsichtiges käme sonst vor allem Durchsichtigen an die Reihe
+    material.transparent = true;
+    return mesh;
+  });
 
   const dotMaterial = new THREE.MeshBasicMaterial({ color: '#a9d66f', transparent: true, depthWrite: false });
   const dots = landDots(dotMaterial);
   dots.renderOrder = 2;
-  globe.add(body, dots);
+  globe.add(...body, dots);
   const coasts = coastLines(1.003).map(points => new FilmLine(points, '#f2dfa8', 1.5));
   coasts.forEach(line => { line.mesh.renderOrder = 2; globe.add(line.mesh); });
 
@@ -107,9 +118,9 @@ export function createPlanet(): FilmPart {
       const fade = 1 - linear(away, 0.9, 0.99);
       group.visible = show > 0.001 && fade > 0.001;
       if (!group.visible) return;
-      sea.show = clouds.show = show * fade;
-      dotMaterial.opacity = 0.85 * show * fade;
-      coasts.forEach(line => line.show(1, 0.8 * show * fade));
+      sea.show = far.show = clouds.show = show * fade;
+      dotMaterial.opacity = 0.42 * show * fade;
+      coasts.forEach(line => line.show(1, 0.7 * show * fade));
 
       const close = Math.min(view.w * 0.42, view.h * 0.29) / STORM_SIZE;
       const whole = Math.min(view.w * 0.38, view.h * 0.265);

@@ -141,6 +141,12 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
   text-wrap:balance;
   text-shadow:inherit;
 }
+.film-return {
+  display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 18px; margin-top:6px;
+  border:1px solid var(--accent); border-radius:22px; background:rgb(10 13 20 / 82%); color:var(--accent);
+  font-size:15px; text-shadow:none;
+}
+.film-return:hover {background-color:color-mix(in srgb,var(--panel-glow) 18%,rgb(10 13 20 / 90%))}
 .exhibit-question svg {color:var(--accent);flex-shrink:0}
 .exhibit-question:hover span {text-decoration:underline;text-underline-offset:4px}
 .formula-editor {text-shadow:none}

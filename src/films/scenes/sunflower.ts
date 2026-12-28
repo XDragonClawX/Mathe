@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { spiralBeads } from '../fibonacciSquares';
 import { armsAt, CUE } from '../pointToGalaxy';
 import { linear, mix, pulse, ramp } from '../types';
 import { disposeGroup, type FilmPart, type FilmView } from './shared';
@@ -11,6 +12,10 @@ const ANGLE = Math.PI * (3 - Math.sqrt(5));
 
 /** Radius der Scheibe mit den Kernen */
 export const discRadius = (view: FilmView) => Math.min(view.w * 0.25, view.h * 0.178);
+
+/** So weit reicht die goldene Spirale, aus der die Kerne kommen, gemessen an der Scheibe */
+const SPIRAL = 1.7;
+export const spiralRadius = (view: FilmView) => discRadius(view) * SPIRAL;
 
 /** Reihenfolge der Arme rund um den Rand: rank[Kern modulo Anzahl] */
 function armRanks(arms: number): number[] {
@@ -91,8 +96,20 @@ export function createSunflower(): FilmPart {
   const put = (mesh: THREE.InstancedMesh, i: number, scale: number) =>
     mesh.setMatrixAt(i, matrix.compose(at, turn.setFromEuler(euler), size.setScalar(Math.max(1e-5, scale))));
 
+  // Jeder Kern bekommt einen Platz auf der Spirale: innen bleibt innen. Von dort
+  // nimmt er den kürzeren Weg herum zu seinem Platz in der Blüte.
+  const { beads } = spiralBeads(SEEDS);
+  const cream = new THREE.Color('#ffe9bf');
+  const TAU = Math.PI * 2;
+  const places = Array.from({ length: SEEDS }, (_, i) => {
+    const age = SEEDS - i;
+    const u = (age - 1) / (SEEDS - 1);
+    const bead = beads[age - 1];
+    const way = i * ANGLE - bead.a;
+    return { age, u, from: bead, r: Math.sqrt(age / SEEDS), way: way - Math.round(way / TAU) * TAU };
+  });
+
   function placeSeeds(t: number): void {
-    const born = ramp(t, CUE.seeds, CUE.seedsEnd) * SEEDS;
     const arms: 21 | 34 = t < CUE.arms34 - 0.3 ? 21 : 34;
     const from = arms === 21 ? CUE.arms21 : CUE.arms34;
     const strength = arms === 21
@@ -100,15 +117,18 @@ export function createSunflower(): FilmPart {
       : pulse(t, from - 0.3, from + 0.2, CUE.armsEnd - 0.7, CUE.armsEnd);
     const lit = armsAt(t, from, arms);
     for (let i = 0; i < SEEDS; i++) {
-      // Neue Kerne entstehen in der Mitte und schieben die alten nach außen
-      const age = born - i;
-      const r = Math.sqrt(Math.max(0, age) / SEEDS);
-      const a = i * ANGLE;
-      at.set(r * Math.cos(a), r * Math.sin(a), 0.13 * (1 - r * r) - 0.1 * Math.exp(-r * r * 22));
+      const { age, u, from: bead, r: home, way } = places[i];
+      // Die Spirale zerfällt in Kerne, von innen her suchen sie ihren Platz
+      const born = ramp(t, CUE.seeds + 0.5 * u, CUE.seeds + 0.6 + 0.5 * u);
+      const go = ramp(t, CUE.seeds + 0.9 + 1.4 * u, CUE.seeds + 3.9 + 1.4 * u);
+      const r = mix(bead.r * SPIRAL, home, go);
+      const a = bead.a + way * go;
+      at.set(r * Math.cos(a), r * Math.sin(a), go * (0.13 * (1 - home * home) - 0.1 * Math.exp(-home * home * 22)));
       euler.set(0, 0, a);
-      put(seeds, i, 0.082 * linear(age, 0, 9) * (0.72 + 0.28 * r));
-      if (r < 0.55) color.lerpColors(young, middle, r / 0.55);
-      else color.lerpColors(middle, old, (r - 0.55) / 0.45);
+      put(seeds, i, born * mix(0.03, 0.082 * linear(age, 0, 9) * (0.72 + 0.28 * home), go));
+      if (home < 0.55) color.lerpColors(young, middle, home / 0.55);
+      else color.lerpColors(middle, old, (home - 0.55) / 0.45);
+      color.lerp(cream, 1 - go);
       if (strength > 0) {
         const rank = ranks[arms][i % arms];
         const own = rank < lit ? armColors[arms][rank % armColors[arms].length] : dark;
@@ -145,9 +165,10 @@ export function createSunflower(): FilmPart {
       placeLeaves(petals, t, PETALS, 0.8, -0.02, 0);
       placeLeaves(sepals, t, SEPALS, 0.88, -0.1, 0.2);
       const counting = pulse(t, CUE.arms21 - 0.8, CUE.arms21, CUE.armsEnd - 0.6, CUE.armsEnd + 0.4);
-      base.scale.setScalar(Math.max(1e-4, 0.97 * Math.sqrt(ramp(t, CUE.seeds, CUE.seedsEnd))));
-      // Beim Zählen füllen sich die Kerne, die Blätter treten etwas zurück
-      seedMaterial.fill = mix(0.16, 0.75, counting);
+      base.scale.setScalar(Math.max(1e-4, 0.97 * Math.sqrt(ramp(t, CUE.seeds + 3, CUE.seedsEnd - 0.4))));
+      // Als Perlen auf der Spirale und beim Zählen füllen sich die Kerne, die Blätter treten etwas zurück
+      const string = 1 - ramp(t, CUE.seeds + 1.5, CUE.seeds + 4);
+      seedMaterial.fill = Math.max(mix(0.16, 0.75, counting), string);
       petalMaterial.light = mix(1, 0.75, counting);
       // Mit der Schale schrumpfen, bis nur ein heller Punkt bleibt
       flower.scale.setScalar(discRadius(view) * Math.exp(-3.6 * away));

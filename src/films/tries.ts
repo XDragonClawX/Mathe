@@ -34,7 +34,7 @@ const COUNT = SQUARE_SIDES.length;
 const squares: FilmTry = {
   id: 'quadrate',
   from: CUE.squares + 1,
-  to: CUE.intoSquare,
+  to: CUE.toSpiral,
   button: 'Selbst wachsen lassen',
   label: 'Zahl der Quadrate',
   ends: ['weniger', 'mehr'],

@@ -45,6 +45,7 @@ const FRAG = /* glsl */ `
   uniform float uLight;
   uniform float uFill;
   uniform float uWidth;
+  uniform float uGlass;
 
   // Weiche Linien an den ganzen Zahlen, überall gleich viele Pixel breit.
   // Wo sie enger als ihre Breite liegen, bleibt ihre mittlere Helligkeit.
@@ -70,7 +71,7 @@ const FRAG = /* glsl */ `
     float mesh = max(lines(vGrid.x), lines(vGrid.y));
     vec3 col = vTint * light * mix(uFill, 1.0, mesh);
     col += vec3(0.32, 0.5, 0.72) * edge * mix(0.12, 0.4, mesh);
-    gl_FragColor = vec4(col * uLight, vAlpha * uShow);
+    gl_FragColor = vec4(col * uLight, vAlpha * uShow * mix(1.0, max(mesh, 0.07 + 0.4 * edge), uGlass));
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -78,19 +79,20 @@ const FRAG = /* glsl */ `
 
 /**
  * Drahtgitter mit Licht: helle Linien auf einer dunklen Fläche, die Verdecktes
- * verdeckt. Die Geometrie bringt im Attribut `grid` mit, wo die Linien laufen.
+ * verdeckt. Mit `glass` bleibt zwischen den Linien nur ein Hauch davon. Die Geometrie bringt im Attribut `grid` mit, wo die Linien laufen.
  */
 export class WireMaterial extends THREE.ShaderMaterial {
-  constructor(options: { width: number; fill: number; vertexColors?: boolean; color?: string }) {
+  constructor(options: { width: number; fill: number; vertexColors?: boolean; color?: string; glass?: boolean; side?: THREE.Side }) {
     super({
       vertexShader: VERT,
       fragmentShader: FRAG,
       uniforms: {
         uColor: { value: new THREE.Color(options.color ?? '#ffffff') },
         uShow: { value: 1 }, uLight: { value: 1 }, uFill: { value: options.fill }, uWidth: { value: options.width },
+        uGlass: { value: options.glass ? 1 : 0 },
       },
       vertexColors: options.vertexColors ?? false,
-      side: THREE.DoubleSide,
+      side: options.side ?? THREE.DoubleSide,
       transparent: true,
     });
   }
