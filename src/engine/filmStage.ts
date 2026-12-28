@@ -20,6 +20,8 @@ export class FilmStage {
   private readonly view: FilmView = { w: 1, h: 1 };
   private time = 0;
   private playing = false;
+  /** Von Hand eingestelltes Wachstum. Der Film rückt es bis `until` selbst zurecht. */
+  private hand: { growth: number; until: number } | null = null;
   private yaw = 0;
   private pitch = 0;
 
@@ -56,6 +58,8 @@ export class FilmStage {
     this.time = THREE.MathUtils.clamp(time, 0, this.film.duration);
   }
 
+  hold(hand: FilmStage['hand']): void { this.hand = hand; }
+
   turn(dx: number, dy: number): void {
     this.yaw = THREE.MathUtils.clamp(this.yaw + dx, -MAX_TURN, MAX_TURN);
     this.pitch = THREE.MathUtils.clamp(this.pitch + dy, -MAX_TURN, MAX_TURN);
@@ -69,11 +73,12 @@ export class FilmStage {
       this.pitch = THREE.MathUtils.damp(this.pitch, 0, 2.5, delta);
       if (this.time >= this.film.duration) this.playing = false;
     }
+    if (this.playing && this.hand && this.time >= this.hand.until) this.hand = null;
     this.world.rotation.set(this.pitch, this.yaw, 0);
     const tone = this.backdrop.material.uniforms.uTone.value as THREE.Color;
     tone.copy(this.tones[0].color);
     for (const mood of this.tones) tone.lerp(mood.color, ramp(this.time, mood.from, mood.from + 3));
-    this.parts.forEach(part => part.update(this.time, this.view));
+    this.parts.forEach(part => part.update(this.time, this.view, this.hand?.growth));
     this.onTime?.(this.time, this.playing);
     return this.playing;
   }

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GOLDEN_GROWTH } from '../fibonacciSquares';
+import { STORM_GROWTH } from '../growth';
 import { CUE } from '../pointToGalaxy';
 import { linear, mix, ramp } from '../types';
 import { coastLines, isLand, onGlobe } from './coast';
@@ -7,8 +8,6 @@ import { disposeGroup, FilmLine, SpiralOverlay, type FilmPart } from './shared';
 import { armAngle, swirlGeometry } from './swirl';
 import { WireMaterial } from './wire';
 
-/** Je Umdrehung knapp fünfmal so weit. Echte Stürme sind von Fall zu Fall verschieden. */
-export const STORM_GROWTH = 0.25;
 /** Radius des Sturms im Verhältnis zur Erde, größer als in echt, damit man ihn wiederfindet */
 const STORM_SIZE = 0.19;
 /** Südlicher Indischer Ozean: Dort drehen sich Stürme im Uhrzeigersinn */
@@ -100,7 +99,7 @@ export function createPlanet(): FilmPart {
 
   return {
     group,
-    update(t, view) {
+    update(t, view, hand) {
       const near = ramp(t, CUE.toStorm, CUE.storm);
       const show = ramp(t, CUE.toStorm + 0.3, CUE.storm - 1.4);
       const out = ramp(t, CUE.toEarth, CUE.earth);
@@ -123,8 +122,8 @@ export function createPlanet(): FilmPart {
       globe.rotation.set(lat * RAD, -lon * RAD, 0);
 
       spin.rotation.z = -0.22 * (t - CUE.toStorm);
-      const growth = mix(GOLDEN_GROWTH, STORM_GROWTH, ramp(t, CUE.stormRefit, CUE.stormRefitEnd));
-      spiral.bend(growth, armAngle(EDGE, STORM_GROWTH), EDGE, 0.08);
+      const growth = mix(hand ?? GOLDEN_GROWTH, STORM_GROWTH, ramp(t, CUE.stormRefit, CUE.stormRefitEnd));
+      spiral.bend(growth, STORM_GROWTH, armAngle(EDGE, STORM_GROWTH), EDGE, 0.08);
       spiral.show(
         ramp(t, CUE.stormSpiral, CUE.stormDrawn),
         linear(t, CUE.stormSpiral, CUE.stormSpiral + 0.3) * (1 - ramp(t, CUE.toEarth - 0.6, CUE.toEarth + 0.6))

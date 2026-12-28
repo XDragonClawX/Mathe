@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { GOLDEN_GROWTH, layoutSquares, PHI, SQUARE_SIDES } from '../src/films/fibonacciSquares.ts';
 import { armsAt, CUE, POINT_TO_GALAXY as film, squaresAt } from '../src/films/pointToGalaxy.ts';
+import { fitOf, GALAXY_GROWTH, perTurn, SHELL_GROWTH, STORM_GROWTH } from '../src/films/growth.ts';
+import { TRIES, tryAt } from '../src/films/tries.ts';
 import { entryAt } from '../src/films/types.ts';
-import { createNautilus, SHELL_GROWTH } from '../src/films/scenes/nautilus.ts';
-import { createGalaxy, GALAXY_GROWTH } from '../src/films/scenes/galaxy.ts';
-import { createPlanet, STORM_GROWTH } from '../src/films/scenes/planet.ts';
+import { createNautilus } from '../src/films/scenes/nautilus.ts';
+import { createGalaxy } from '../src/films/scenes/galaxy.ts';
+import { createPlanet } from '../src/films/scenes/planet.ts';
 import { isLand } from '../src/films/scenes/coast.ts';
 import { createSunflower } from '../src/films/scenes/sunflower.ts';
 
@@ -25,7 +27,6 @@ const last = boxes.at(-1);
 assert.deepEqual([last.x1 - last.x0, last.y1 - last.y0], [55, 34]);
 
 // Die Zahlen in den Texten
-const perTurn = growth => Math.exp(growth * 2 * Math.PI);
 assert.ok(Math.abs(perTurn(GOLDEN_GROWTH) - PHI ** 4) < 1e-9);
 assert.ok(perTurn(GOLDEN_GROWTH) > 6.8 && perTurn(GOLDEN_GROWTH) < 7, 'fast siebenmal');
 assert.ok(Math.abs(perTurn(SHELL_GROWTH) - 3) < 0.05, 'rund dreimal');
@@ -48,6 +49,38 @@ for (let t = 0; t <= film.duration; t += 0.25) {
   const { title, text } = entryAt(film.captions, t);
   assert.ok(title && !/NaN|undefined|Infinity/.test(typeof text === 'string' ? text : text(t)), `Text bei ${t} s`);
 }
+
+// Eingreifen: jeder Reglerwert führt an eine Stelle derselben Szene, mit gültigem Text
+for (const item of TRIES) {
+  assert.equal(tryAt((item.from + item.to) / 2), item, item.id);
+  (item.modes.length ? item.modes : ['']).forEach((_, mode) => {
+    const [min, max] = item.range(mode);
+    const start = item.start(item.from);
+    assert.ok(start >= min && start <= max, `${item.id}: Startwert ${start}`);
+    for (let v = min; v <= max + 1e-9; v += item.step) {
+      const t = item.time(v, mode);
+      assert.ok(t >= item.from - 1 && t <= item.to, `${item.id}: ${v} führt zu ${t} s`);
+      assert.ok(!/NaN|undefined|Infinity/.test(item.title(v, mode) + item.text(v, mode)), `${item.id}: Text bei ${v}`);
+    }
+  });
+}
+const [byHand, counting, ...fits] = TRIES;
+assert.ok(Math.abs(squaresAt(byHand.time(5, 0)) - 5) < 1e-4);
+assert.match(byHand.text(5, 0), /8 : 5/);
+assert.match(byHand.text(9, 0), /55 : 34 ≈ 1,618/);
+for (const [mode, n] of [[0, 21], [1, 34]]) {
+  const from = mode ? CUE.arms34 : CUE.arms21;
+  for (let v = 1; v <= n; v++) assert.equal(armsAt(counting.time(v, mode), from, n), v, `${v} von ${n} Armen`);
+}
+assert.equal(fits.length, 3);
+fits.forEach((item, i) => {
+  const target = [SHELL_GROWTH, STORM_GROWTH, GALAXY_GROWTH][i];
+  // Die goldene Spirale passt nirgends, die Auflösung überall
+  assert.equal(fitOf(item.growth(item.start(0)), target), 0, item.id);
+  assert.match(item.text(item.start(0), 0), /zu weit/);
+  assert.match(item.text(2, 0), /zu eng/);
+  assert.equal(item.title(item.answer, 0), 'Jetzt passt sie');
+});
 
 // Spulen ergibt dasselbe Bild wie Abspielen, und alle Werte sind gültig
 const view = { w: 10, h: 6 };

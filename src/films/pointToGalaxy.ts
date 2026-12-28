@@ -46,7 +46,7 @@ export const ARM_SECONDS = 3;
 export const armsAt = (t: number, from: number, arms: number) =>
   Math.floor(linear(t, from, from + ARM_SECONDS) * arms + 1e-6);
 
-const ratioText = (t: number) => {
+export const ratioText = (t: number) => {
   const k = Math.max(1, Math.min(SQUARE_SIDES.length - 1, Math.ceil(squaresAt(t)) - 1));
   const short = SQUARE_SIDES[k];
   const long = short + SQUARE_SIDES[k - 1];

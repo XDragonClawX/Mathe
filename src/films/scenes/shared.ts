@@ -2,13 +2,15 @@ import * as THREE from 'three';
 import { Line2 } from 'three/addons/lines/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+import { fitOf } from '../growth';
 
 /** Sichtbare Fläche in der Bildebene */
 export interface FilmView { w: number; h: number }
 
 export interface FilmPart {
   group: THREE.Group;
-  update(time: number, view: FilmView): void;
+  /** `hand`: Wachstum der Spirale, das jemand am Regler eingestellt hat */
+  update(time: number, view: FilmView, hand?: number): void;
   dispose(): void;
 }
 
@@ -47,11 +49,14 @@ export class FilmLine {
   }
 }
 
-/** Die goldene Spirale zum Anlegen: hell, immer obenauf, mit veränderlichem Wachstum */
+const LOOSE = new THREE.Color('#ff9a1a').multiplyScalar(1.9);
+const FITTING = new THREE.Color('#1fe07c').multiplyScalar(1.8);
+
+/** Die Spirale zum Anlegen: hell, immer obenauf, mit veränderlichem Wachstum. Wo sie passt, wird sie grün. */
 export class SpiralOverlay {
   private static readonly SPAN = 2.6 * Math.PI * 2;
   private readonly line = new FilmLine(
-    new Array(261 * 3).fill(0), new THREE.Color('#ff9a1a').multiplyScalar(1.9), 5
+    new Array(261 * 3).fill(0), LOOSE, 5
   );
   readonly mesh = this.line.mesh;
 
@@ -61,7 +66,8 @@ export class SpiralOverlay {
   }
 
   /** Vom Ende außen (Winkel und Radius) nach innen */
-  bend(growth: number, endAngle: number, endRadius: number, z: number): void {
+  bend(growth: number, target: number, endAngle: number, endRadius: number, z: number): void {
+    this.mesh.material.color.lerpColors(LOOSE, FITTING, fitOf(growth, target));
     this.line.move((i, count) => {
       const back = SpiralOverlay.SPAN * (i / count);
       const r = endRadius * Math.exp(-growth * back);

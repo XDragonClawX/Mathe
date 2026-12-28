@@ -1,13 +1,12 @@
 import * as THREE from 'three';
 import { GOLDEN_GROWTH } from '../fibonacciSquares';
+import { GALAXY_GROWTH } from '../growth';
 import { CUE } from '../pointToGalaxy';
 import { linear, mix, pulse, ramp } from '../types';
 import { disposeGroup, FilmLine, SpiralOverlay, type FilmPart } from './shared';
 import { armAngle, swirlGeometry } from './swirl';
 import { WireMaterial } from './wire';
 
-/** Wie im Galaxie-Modell der App: je Umdrehung rund viermal so weit */
-export const GALAXY_GROWTH = 0.23;
 const ARMS = 2;
 const STARS = 7000;
 const EDGE = 0.94;
@@ -111,7 +110,7 @@ export function createGalaxy(): FilmPart {
 
   return {
     group,
-    update(t, view) {
+    update(t, view, hand) {
       const near = ramp(t, CUE.toGalaxy, CUE.galaxy);
       const show = ramp(t, CUE.toGalaxy + 0.5, CUE.galaxy - 1.2);
       const away = ramp(t, CUE.toPoint, CUE.point);
@@ -138,8 +137,8 @@ export function createGalaxy(): FilmPart {
       group.position.z = -2.4 * (1 - near);
       home.show(1, pulse(t, CUE.galaxy - 2.2, CUE.galaxy - 1.2, CUE.galaxyDrawn - 0.8, CUE.galaxyDrawn));
 
-      const growth = mix(GOLDEN_GROWTH, GALAXY_GROWTH, ramp(t, CUE.galaxyRefit, CUE.galaxyRefitEnd));
-      spiral.bend(growth, armAngle(EDGE, GALAXY_GROWTH), EDGE, 0.03);
+      const growth = mix(hand ?? GOLDEN_GROWTH, GALAXY_GROWTH, ramp(t, CUE.galaxyRefit, CUE.galaxyRefitEnd));
+      spiral.bend(growth, GALAXY_GROWTH, armAngle(EDGE, GALAXY_GROWTH), EDGE, 0.03);
       spiral.show(
         ramp(t, CUE.galaxySpiral, CUE.galaxyDrawn),
         linear(t, CUE.galaxySpiral, CUE.galaxySpiral + 0.3) * (1 - ramp(t, CUE.toPoint - 0.8, CUE.toPoint + 0.4))

@@ -43,6 +43,28 @@
 }
 .film-chapters button:hover, .film-chapters button[aria-current] { color: #ffe9bf; }
 .film :focus-visible { outline: 2px solid #ffe9bf; outline-offset: 3px; }
+/* Beim Regler zeigt der Knopf den Fokus, ein Rahmen läge über der Beschriftung */
+.film-track input:focus-visible { outline: none; }
+.film-track input:focus-visible::-webkit-slider-thumb { outline: 2px solid #ffe9bf; outline-offset: 3px; }
+.film-track input:focus-visible::-moz-range-thumb { outline: 2px solid #ffe9bf; outline-offset: 3px; }
+
+/* Eingreifen: Knopf oben im Bild, darunter Regler statt Zeitleiste */
+.film-offer {
+  position: absolute; top: max(16px, env(safe-area-inset-top)); inset-inline: 72px;
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
+}
+.film-pill {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 16px;
+  border-radius: 22px; border: 1px solid rgb(255 233 191 / .42); background: rgb(12 15 22 / .72);
+  color: #ffe9bf; font-size: .95rem; white-space: nowrap; pointer-events: auto; cursor: pointer; transition: background-color .15s;
+}
+.film-pill:hover { background: rgb(40 46 60 / .9); }
+.film-pill[aria-pressed='true'] { background: rgb(226 181 102 / .28); border-color: #e2b566; }
+.film-go { background: #ffe9bf; border-color: #ffe9bf; color: #14171f; font-weight: 500; }
+.film-go:hover { background: #fff6e2; }
+.film-try { display: flex; align-items: flex-start; gap: 24px; width: min(920px, 100%); justify-self: center; }
+.film-actions { display: flex; gap: 8px; }
+.film-ends { display: flex; justify-content: space-between; height: 32px; margin-top: -4px; font-size: .82rem; color: #a9a294; }
 
 /* Der erste Name hätte neben „Quadrate“ keinen Platz, der Regler reicht dort bis zum Anfang */
 .film-chapters button:first-child { visibility: hidden; }
@@ -50,6 +72,9 @@
 @media (max-width: 639px) {
   .film-panel { padding-inline: 16px; gap: 10px; }
   .film-controls { gap: 10px; }
+  .film-try { flex-direction: column; align-items: stretch; gap: 4px; }
+  .film-try { min-width: 0; }
+  .film-actions > * { flex: 1 1 auto; padding-inline: 6px; font-size: .875rem; }
   /* Für alle Namen fehlt der Platz, nur die laufende Szene steht da */
   .film-chapters button { padding-inline: 5px 2px; }
   .film-chapters button:not([aria-current]) { color: transparent; }
@@ -59,6 +84,7 @@
 /* Handy quer: Text links, Bild rechts (Gegenstück in filmStage.ts) */
 @media (max-height: 480px) and (orientation: landscape) {
   .film-panel { gap: 12px; padding-top: 24px; padding-bottom: max(8px, env(safe-area-inset-bottom)); background: none; }
+  .film-offer { inset-inline: 16px auto; }
   .film-caption { justify-self: start; text-align: left; max-width: 38vw; min-height: 0; }
   .film-caption h1 { font-size: 1.25rem; }
   .film-caption p { font-size: .9rem; }

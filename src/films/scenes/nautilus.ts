@@ -1,12 +1,11 @@
 import * as THREE from 'three';
 import { GOLDEN_GROWTH } from '../fibonacciSquares';
+import { SHELL_GROWTH } from '../growth';
 import { CUE } from '../pointToGalaxy';
 import { linear, mix, ramp } from '../types';
 import { disposeGroup, FilmLine, SpiralOverlay, type FilmPart } from './shared';
 import { WireMaterial } from './wire';
 
-/** Wachstum wie im Nautilus-Modell der App: je Umdrehung rund dreimal so weit */
-export const SHELL_GROWTH = 0.176;
 const TAU = Math.PI * 2;
 const TURNS = 4.2;
 const END = 0.95;
@@ -114,7 +113,7 @@ export function createNautilus(): FilmPart {
 
   return {
     group,
-    update(t, view) {
+    update(t, view, hand) {
       const near = ramp(t, CUE.toShell, CUE.shell);
       const light = ramp(t, CUE.toShell + 0.4, CUE.shell - 1.2);
       const away = ramp(t, CUE.toStorm, CUE.storm);
@@ -124,9 +123,9 @@ export function createNautilus(): FilmPart {
       material.show = light * fade;
       rim.show(1, 0.55 * light * (1 - linear(away, 0.2, 0.7)));
 
-      const growth = mix(GOLDEN_GROWTH, SHELL_GROWTH, ramp(t, CUE.refit, CUE.refitEnd));
+      const growth = mix(hand ?? GOLDEN_GROWTH, SHELL_GROWTH, ramp(t, CUE.refit, CUE.refitEnd));
       // Beide Spiralen treffen sich am Rand der Öffnung
-      spiral.bend(growth, END, 1, 0.02);
+      spiral.bend(growth, SHELL_GROWTH, END, 1, 0.02);
       spiral.show(
         ramp(t, CUE.spiral, CUE.spiralDrawn),
         linear(t, CUE.spiral, CUE.spiral + 0.3) * (1 - ramp(t, CUE.toStorm - 0.6, CUE.toStorm + 0.6))
