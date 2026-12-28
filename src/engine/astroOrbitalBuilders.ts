@@ -1561,7 +1561,7 @@ export function buildGravWaves(
         const phi = Math.atan2(z, x);
         const dip = -0.75 * Math.exp(-r * r * 1.1);
         const ripple =
-          (amp * Math.cos(2 * phi - r * 2.6 + tPhase * freq) * Math.min(1, r * 1.4)) /
+          (amp * Math.cos(2 * phi + r * 2.6 - tPhase * freq) * Math.min(1, r * 1.4)) /
           (1 + r * damp * 1.5);
         const y = dip + ripple * 0.72;
         sampleGrad(0.5 - Math.max(-0.5, Math.min(0.5, ripple)), pal, _colOut);
@@ -1854,7 +1854,7 @@ export function buildBhMerger(
       const z = gPos.getZ(i);
       const r = Math.hypot(x, z);
       const phi = Math.atan2(z, x);
-      const quad = Math.cos(2 * phi - r * waveFreq + tPhase * 4.2 * chirp) / (1 + r * 0.65);
+      const quad = Math.cos(2 * phi + r * waveFreq - tPhase * 4.2 * chirp) / (1 + r * 0.65);
       const well = -0.95 / (0.65 + r * r);
       const y = well + quad * 0.28 * (0.6 + 0.4 * q);
       gPos.setY(i, y);

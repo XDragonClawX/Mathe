@@ -4,9 +4,24 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig, type UserConfig} from 'vite';
 
-export default defineConfig((): UserConfig => {
+// Öffentliche Adresse, nur für `npm run build:web`. Bei einem Umzug hier ändern.
+const SITE_URL = 'https://xdragonclawx.github.io/PhiRaum/';
+
+export default defineConfig(({mode}): UserConfig => {
+  const web = mode === 'web';
   return {
+    base: web ? new URL(SITE_URL).pathname : '/',
     plugins: [
+      // Vorschaubilder in WhatsApp, Slack usw. brauchen eine absolute Adresse.
+      {
+        name: 'absolute-share-image',
+        transformIndexHtml: {
+          order: 'post',
+          handler: (html: string) => web
+            ? html.replace(/content="[^"]*\/og-image\.jpg"/g, `content="${SITE_URL}og-image.jpg"`)
+            : html,
+        },
+      },
       react(),
       tailwindcss(),
       // Copies src/assets into dist/ so root-relative URLs like

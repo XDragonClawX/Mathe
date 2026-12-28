@@ -521,7 +521,7 @@ export const WAVES_CHAOS_TOPO_CALLOUTS = {
       },
       detail: (v) => onCriticalLine(v) ? `die erste bei t ≈ ${fmt(ZETA_ZEROS[0], 2)}` : `σ = ${fmt(v.sigma, 2)} statt ½`,
       subFormula: 'ζ(½ + it) = 0',
-      note: 'Die Riemannsche Vermutung sagt, dass alle Nullstellen mit 0 < σ < 1 bei σ = ½ liegen. Sie ist nicht bewiesen.',
+      note: 'Die Riemannsche Vermutung sagt, dass alle Nullstellen mit 0 < σ < 1 bei σ = ½ liegen. Seit November 2026 gibt es dafür einen Beweis, den Computer geprüft haben. Fachleute arbeiten ihn noch auf.',
     },
     {
       id: 'ze-value',

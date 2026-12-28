@@ -51,7 +51,7 @@ export const EXPERIMENTS = {
   blockSeries: experiment('s', 1, 'Du senkst den Exponenten von 2 auf 1. Was passiert mit der Grenze des Turms?', 'Sie verschwindet', 'Sie liegt genau bei 2',
     'Für s = 1 werden die Blöcke zwar auch immer dünner, aber nicht schnell genug. Mit genügend Blöcken übertrifft der Turm jede Höhe.'),
   zeta: experiment('sigma', 0.7, 'Du verschiebst σ von ½ auf 0,7. Was macht die Bahn an den alten Trefferstellen?', 'Sie verfehlt die Achse', 'Sie trifft die Achse öfter',
-    'Im gezeigten Bereich trifft die Bahn die Achse nur bei σ = ½. Die Riemannsche Vermutung sagt, dass das für jedes noch so große t gilt. Bewiesen ist sie nicht.'),
+    'Im gezeigten Bereich trifft die Bahn die Achse nur bei σ = ½. Die Riemannsche Vermutung sagt, dass das für jedes noch so große t gilt. Einen von Computern geprüften Beweis gibt es seit November 2026, Fachleute arbeiten ihn noch auf.'),
   conformal: experiment('circX', 0.7, 'Der Kreis rückt näher an den Nullpunkt. Was macht sein Bild unter 1/z?', 'Es wird größer', 'Es wird kleiner',
     'Nahe am Nullpunkt streckt 1/z sehr stark, nämlich um den Faktor 1/|z|². Halbierst du den Abstand, wird ein kleines Stück viermal so groß abgebildet.'),
   primeCount: experiment('probe', 60, 'Wie viele positive Teiler hat die Zahl 60 im Vergleich zu einer Primzahl?', '12 Teiler', '2 Teiler',

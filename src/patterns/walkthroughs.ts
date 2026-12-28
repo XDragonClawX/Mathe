@@ -130,8 +130,8 @@ export const WALKS: Record<WalkId, WalkStep[]> = {
       'Jetzt liegen alle Windungen in einer Ebene. Die Schleifen sind verschieden groß und laufen durch denselben Punkt in der Mitte.'),
     step({height: 40, sigma: 0.7, probe: 0, flat: 1}, 'Knapp daneben',
       'Für σ = 0,7 öffnet sich in der Mitte eine Lücke. Keine Schleife trifft den Punkt noch. Der Wert ½ ist hier etwas Besonderes.'),
-    step({height: 60, sigma: 0.5, probe: 0, flat: 0}, 'Die offene Frage',
-      'Riemann vermutete 1859, dass alle Treffer in diesem Streifen zu σ = ½ gehören. Bis heute gibt es dafür keinen anerkannten Beweis.'),
+    step({height: 60, sigma: 0.5, probe: 0, flat: 0}, 'Die große Vermutung',
+      'Riemann vermutete 1859, dass alle Treffer in diesem Streifen zu σ = ½ gehören. Im November 2026 erschien ein Beweis, den Computer geprüft haben. Fachleute arbeiten ihn noch auf.'),
   ],
   conformal: [
     step({func: 0, morph: 0, triX: -0.9, triY: 0.6, circX: 1.2}, 'Eine Ebene voller Punkte',

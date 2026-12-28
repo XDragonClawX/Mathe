@@ -245,5 +245,34 @@ for (const { id, params } of PATTERNS) {
     model.dispose();
   }
 }
+// Gravitationswellen laufen nach außen und drehen sich mit den Schwarzen Löchern (deren Winkel wächst).
+for (const id of ['gravwaves', 'bhmerger']) {
+  const values = defaults[id];
+  const model = createPatternObjectSyncIfReady(id, values, palette);
+  let sheet;
+  model.group.traverse(obj => {
+    const pos = obj.isMesh && !obj.isInstancedMesh && obj.geometry.attributes.color && obj.geometry.attributes.position;
+    if (pos && pos.count > (sheet?.count ?? 0)) sheet = pos;
+  });
+  // Phase θ des Musters cos(2φ − θ) auf einem schmalen Ring
+  const phase = r => {
+    let re = 0, im = 0;
+    for (let i = 0; i < sheet.count; i++) {
+      const x = sheet.getX(i), z = sheet.getZ(i);
+      if (Math.abs(Math.hypot(x, z) - r) > 0.12) continue;
+      const a = 2 * Math.atan2(z, x);
+      re += sheet.getY(i) * Math.cos(a);
+      im += sheet.getY(i) * Math.sin(a);
+    }
+    return Math.atan2(im, re);
+  };
+  const turn = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+  model.updateFrame(0, 0.02, values, palette, true);
+  const before = phase(2.5);
+  assert.ok(turn(phase(2.5), phase(2.8)) < 0, id + ': Welle läuft nach innen');
+  model.updateFrame(0.02, 0.02, values, palette, true);
+  assert.ok(turn(before, phase(2.5)) > 0, id + ': Welle dreht sich gegen den Umlauf');
+  model.dispose();
+}
 console.log(`${walkCount} Schritte für ${Object.keys(WALKS).length} Modelle geprüft.`);
 console.log(`${PATTERNS.length} Modelle bestanden, einschließlich Materialwechsel und Fehlerbehandlung.`);

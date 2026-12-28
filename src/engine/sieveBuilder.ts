@@ -51,6 +51,18 @@ function createNumberAtlas(): THREE.CanvasTexture {
   return tex;
 }
 
+/** Teilt am Trennpunkt, sonst am Leerzeichen, das der Mitte am nächsten liegt. */
+function splitInTwo(text: string): string[] {
+  const parts = text.split(' · ');
+  if (parts.length === 2) return parts;
+  const middle = text.length / 2;
+  let cut = -1;
+  for (let i = text.indexOf(' '); i >= 0; i = text.indexOf(' ', i + 1)) {
+    if (cut < 0 || Math.abs(i - middle) < Math.abs(cut - middle)) cut = i;
+  }
+  return cut < 0 ? [text] : [text.slice(0, cut), text.slice(cut + 1)];
+}
+
 function makeBannerSprite() {
   const canvas = document.createElement('canvas');
   canvas.width = 560;
@@ -81,9 +93,11 @@ function makeBannerSprite() {
     ctx.textBaseline = 'middle';
     ctx.lineWidth = 7;
     ctx.strokeStyle = 'rgba(7, 9, 14, 0.92)';
-    ctx.strokeText(text, canvas.width * 0.5, canvas.height * 0.5);
     ctx.fillStyle = color;
-    ctx.fillText(text, canvas.width * 0.5, canvas.height * 0.5);
+    const lines = ctx.measureText(text).width > canvas.width - 16 ? splitInTwo(text) : [text];
+    const lineY = (i: number) => canvas.height * 0.5 + (i - (lines.length - 1) / 2) * 34;
+    lines.forEach((line, i) => ctx.strokeText(line, canvas.width * 0.5, lineY(i)));
+    lines.forEach((line, i) => ctx.fillText(line, canvas.width * 0.5, lineY(i)));
     tex.needsUpdate = true;
   };
   return {
