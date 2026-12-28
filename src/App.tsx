@@ -36,6 +36,7 @@ import {
   SpiralSettings,
 } from './components/SpiralControls';
 import type { TechCalloutsHandle } from './components/TechCallouts';
+import { hasLiveMath } from './patterns/liveIds';
 import { TourOverlay } from './components/TourOverlay';
 import { ValuesPanel } from './components/ValuesPanel';
 import { ViewBar } from './components/ViewBar';
@@ -164,6 +165,7 @@ const DEFAULT_PATTERN: PatternId = 'linear2d';
 
 const ShareMenu = lazy(() => import('./components/ShareMenu').then(m => ({ default: m.ShareMenu })));
 const FormulaBar = lazy(() => import('./components/FormulaBar').then(m => ({ default: m.FormulaBar })));
+const LiveMath = lazy(() => import('./components/LiveMath').then(m => ({ default: m.LiveMath })));
 const FilmPlayer = lazy(() => import('./components/FilmPlayer').then(m => ({ default: m.FilmPlayer })));
 const Presentation = lazy(() => import('./components/Presentation').then(m => ({ default: m.Presentation })));
 const CommandPalette = lazy(() => import('./components/CommandPalette').then(m => ({ default: m.CommandPalette })));
@@ -382,6 +384,9 @@ export default function App() {
   // Keep manually pinned hints after hiding them, but load nothing before the first use.
   const [calloutState, setCalloutsVisible] = useState<boolean | undefined>(undefined);
   const [curveOpen, setCurveOpen] = useState(false);
+  const [liveOn, setLiveOn] = useState(false);
+  const toggleLive = useCallback(() => setLiveOn(on => !on), []);
+  const closeLive = useCallback(() => setLiveOn(false), []);
   const defaultCallouts = supports2DAnalysis(patternId) && showIntegral;
   const calloutsVisible = calloutState ?? defaultCallouts;
   const [spiralGuideVisible, setSpiralGuideVisible] = useState<boolean>(false);
@@ -540,6 +545,8 @@ export default function App() {
   const presenting = showRunning || filmOpen;
   const leftColumnOpen = desktop && !walk && !presenting && (valuesOpen || modelMenuOpen || labOpen);
   const reading = openMenu === 'info' && !presenting;
+  const live = liveOn && hasLiveMath(patternId) && !walk && !activeTour && !stepExplain && !presenting && !mapOpen
+    && !webglError && !contextLost && !patternError;
   const { enabled: tasksEnabled } = useTasksEnabled();
   useEffect(() => { if (!tasksEnabled) setLabOpen(false); }, [tasksEnabled]);
   // Unterrichtslink (#/pi?start=unterricht): Erklärung offen, Aufgaben eingeschaltet
@@ -722,20 +729,22 @@ export default function App() {
         leftColumnOpen && !reading && width >= COLUMN_MIN
           ? Math.round(Math.min(modelMenuOpen || labOpen ? 184 : 158, width * 0.17))
           : 0;
-      setViewShift(shift);
-      controllerRef.current?.setViewShift(shift);
+      const beside = live && !reading && (width >= COLUMN_MIN || window.innerHeight <= 480) ? 164 : 0;
+      setViewShift(shift - beside);
+      controllerRef.current?.setViewShift(shift - beside);
     };
     update();
     window.addEventListener('resize', update);
     return () => window.removeEventListener('resize', update);
-  }, [leftColumnOpen, modelMenuOpen, labOpen, reading]);
+  }, [leftColumnOpen, modelMenuOpen, labOpen, reading, live]);
 
   // Die Karte der Reise liegt oben: Das Modell rückt darunter
   const tourActive = Boolean(activeTour);
   useEffect(() => {
-    controllerRef.current?.setTopInset(tourActive);
+    const panelBelow = live && window.innerWidth < 768 && window.innerHeight > 480;
+    controllerRef.current?.setInset(tourActive ? 1 : panelBelow ? -1 : 0);
     if (!tourActive) controllerRef.current?.setJourney(null);
-  }, [tourActive]);
+  }, [tourActive, live]);
 
   const handleToggleSound = useCallback(() => {
     const target = !soundEnabled;
@@ -1784,6 +1793,7 @@ export default function App() {
       style={
         {
           '--stage-shift': `${viewShift}px`,
+          '--stage-side': live && desktop ? '328px' : '0px',
           '--dock-h': `${dockHeight}px`,
           '--panel-glow': activePalette.accentHex,
         } as CSSProperties
@@ -1816,6 +1826,12 @@ export default function App() {
           </Suspense>
         </ErrorBoundary>
       )}
+      {live && (
+        <OptionalPanel label="Live-Rechnung" onClose={closeLive}>
+          <LiveMath key={patternId} controller={controllerRef} id={patternId} values={shownValues} onClose={closeLive}
+            hidden={reading || (!desktop && (openMenu !== null || modelMenuOpen || valuesOpen || labOpen))} />
+        </OptionalPanel>
+      )}
       {/* Dynamic 3D-Tracked Callout Boxes */}
       {calloutsVisible && (
         <OptionalPanel label="Hinweisansicht" onClose={() => setCalloutsVisible(false)}>
@@ -1838,7 +1854,7 @@ export default function App() {
               _eqRadius: eqStats.radius,
             }}
             palette={activePalette}
-            visible={calloutsVisible && !walk && !reading && !activeTour && !stepExplain && !webglError && !contextLost}
+            visible={calloutsVisible && !live && !walk && !reading && !activeTour && !stepExplain && !webglError && !contextLost}
             sidebarOpen={leftColumnOpen}
             dockHeight={dockHeight}
             hasRightChart={
@@ -1936,6 +1952,7 @@ export default function App() {
       {/* Real-Time Recharts Topic Live Charts (Fourier, Chaos, Quantum, Optics, Kepler, Planck, Wave) */}
       {showChart &&
         !reading &&
+        !live &&
         hasTopicLiveChart(patternId) &&
         !presenting &&
         !webglError &&
@@ -2131,6 +2148,8 @@ export default function App() {
                 onToggleGrid={handleToggleGrid}
                 onToggleAxes={handleToggleAxes}
                 onToggleCallouts={handleToggleCallouts}
+                liveOn={liveOn}
+                onToggleLive={hasLiveMath(patternId) ? toggleLive : undefined}
                 onToggleAutoOrbit={handleToggleAutoOrbit}
                 onChangeBloomConfig={handleChangeBloomConfig}
                 onToggleGodRays={handleToggleGodRays}
@@ -2430,7 +2449,7 @@ export default function App() {
               patternId === 'sieve' ||
               patternId === 'ulam' ||
               patternId === 'fibSphere' ||
-              hasTopicLiveChart(patternId)
+              (hasTopicLiveChart(patternId) && !live)
             }
             showChart={showChart}
             onToggleChart={() => setShowChart((prev) => !prev)}
@@ -2453,6 +2472,8 @@ export default function App() {
             onToggleWireframe={handleToggleWireframe}
             onToggleAxes={handleToggleAxes}
             onToggleCallouts={handleToggleCallouts}
+            liveOn={liveOn}
+            onToggleLive={hasLiveMath(patternId) ? toggleLive : undefined}
             onToggleAutoOrbit={handleToggleAutoOrbit}
             onToggleCameraMenu={() => toggleMenu('camera')}
             onResetCamera={handleResetCamera}

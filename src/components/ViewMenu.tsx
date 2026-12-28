@@ -68,6 +68,8 @@ interface ViewMenuProps {
   gridVisible: boolean;
   axesVisible: boolean;
   calloutsVisible: boolean;
+  liveOn?: boolean;
+  onToggleLive?: () => void;
   autoOrbit: boolean;
   bloomConfig: BloomConfig;
   godRaysEnabled: boolean;
@@ -604,6 +606,8 @@ export const ViewMenu: React.FC<ViewMenuProps> = ({
   gridVisible,
   axesVisible,
   calloutsVisible,
+  liveOn = false,
+  onToggleLive,
   autoOrbit,
   bloomConfig,
   godRaysEnabled,
@@ -742,6 +746,7 @@ export const ViewMenu: React.FC<ViewMenuProps> = ({
             )}
           </>
         )}
+        {onToggleLive && <SwitchRow label="Live-Rechnung" checked={liveOn} palette={palette} onToggle={onToggleLive} />}
         {/* Callout boxes are only drawn from the md breakpoint up */}
         <SwitchRow label="Hinweise am Modell" shortcut="C" checked={calloutsVisible} palette={palette} onToggle={onToggleCallouts} className="hidden md:flex" />
       </ViewGroup>

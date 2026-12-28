@@ -120,6 +120,9 @@ interface ViewBarProps {
   onToggleWireframe: () => void;
   onToggleAxes: () => void;
   onToggleCallouts: () => void;
+  liveOn: boolean;
+  /** Fehlt bei Modellen ohne Live-Rechnung */
+  onToggleLive?: () => void;
   onToggleAutoOrbit: () => void;
   onToggleCameraMenu: () => void;
   onResetCamera: () => void;
@@ -202,6 +205,7 @@ export const ViewBar: React.FC<ViewBarProps> = (props) => {
         {!props.is2D && <ToolButton label="Achsen" icon={Axis3d} hint="3D-Achsenkreuz (X, Y, Z)" shortcut="A" palette={palette} pressed={props.axesVisible} onClick={props.onToggleAxes} className="extra-tool" />}
         {!props.is2D && <ToolButton label="Schnitt" icon={Scissors} id={CLIP_MENU_TRIGGER_ID} palette={palette} pressed={props.clipEnabled} expanded={props.clipMenuOpen} onClick={props.onToggleClipMenu} className="extra-tool" />}
         <ToolButton label="Hinweise" icon={Tag} shortcut="C" palette={palette} pressed={props.calloutsVisible} onClick={props.onToggleCallouts} className="wide-tool" />
+        {props.onToggleLive && <ToolButton label="Rechnung" icon={Sigma} hint="Live-Rechnung: Formel mit laufenden Werten" palette={palette} pressed={props.liveOn} onClick={props.onToggleLive} className="wide-tool" />}
         {props.hasChart && <ToolButton label="Diagramm" icon={ChartSpline} palette={palette} pressed={props.showChart} onClick={props.onToggleChart} className="chart-tool" />}
         <Divider />
         <ToolButton label="Ansicht" icon={SlidersVertical} id={VIEW_MENU_TRIGGER_ID} palette={palette} expanded={props.viewMenuOpen}

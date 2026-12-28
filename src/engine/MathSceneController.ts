@@ -1,4 +1,6 @@
 import type { FilmStage } from './filmStage';
+import type { LiveListener, LiveStrands } from './liveStrands';
+import { hasLiveMath } from '../patterns/liveIds';
 import { createWorldBackdrop } from './worldBackdrop';
 import { mixPoses, poseOf, type CameraMove, type CameraPose } from './cameraPath';
 import { worldFor } from '../patterns/worlds';
@@ -219,6 +221,9 @@ export class MathSceneController {
   private film: FilmStage | null = null;
   private filmToken = 0;
   private renderPass: RenderPass | null = null;
+  private live: LiveStrands | null = null;
+  private liveListener: LiveListener | null = null;
+  private createLive: typeof import('./liveStrands').createLiveStrands | null = null;
   private worldBloom = 1;
   private userOverrode2DZoom = false;
   private defaultFog = new THREE.FogExp2(0x07090e, 0.022);
@@ -825,7 +830,7 @@ export class MathSceneController {
           this.callbacks.onMeasurementChange?.(this.measureTool.getResult());
           this.requestRender();
         }
-      } else if (moved < 5 && !this.measureTool.isEnabled() && this.activePattern?.group) {
+      } else if (moved < 5 && !this.live && !this.measureTool.isEnabled() && this.activePattern?.group) {
         const ndc = toNdc(e);
         if (ndc) {
           this.pickNdc.set(ndc[0], ndc[1]);
@@ -1797,8 +1802,9 @@ export class MathSceneController {
   }
 
   /** Macht oben Platz für die Karte einer geführten Reise. */
-  public setTopInset(active: boolean): void {
-    this.topInsetGoal = active ? 1 : 0;
+  /** 1: Karte liegt oben, das Modell rückt nach unten. −1: Karte liegt unten. */
+  public setInset(side: -1 | 0 | 1): void {
+    this.topInsetGoal = side;
     this.requestRender();
   }
 
@@ -1812,7 +1818,7 @@ export class MathSceneController {
     // Also updates the aspect ratio and the projection matrix
     // Ein größerer Ausschnitt wirkt wie Herauszoomen, ohne die Kamera zu bewegen
     const wide = width >= height;
-    const zoomOut = 1 + (wide ? 0.32 : 0.08) * this.topInset;
+    const zoomOut = 1 + (wide ? 0.32 : 0.08) * Math.abs(this.topInset);
     const down = (wide ? 0.09 : 0.13) * height * this.topInset;
     this.camera.setViewOffset(
       width,
@@ -2184,6 +2190,48 @@ export class MathSceneController {
     return film;
   }
 
+  /** Zeigt das Modell als Fadenbündel mit verfolgtem Punkt. null schaltet zurück. */
+  public setLive(listener: LiveListener | null, onError?: () => void): void {
+    this.liveListener = listener;
+    if (!listener) this.removeLive();
+    else if (!this.createLive) {
+      import('./liveStrands').then(module => {
+        this.createLive = module.createLiveStrands;
+        this.requestRender();
+      }, error => {
+        console.error('[PhiRaum] Live-Rechnung:', error);
+        if (this.liveListener === listener) onError?.();
+      });
+    }
+    this.requestRender();
+  }
+
+  public holdLive(at: number | null): void {
+    this.live?.hold(at);
+    this.requestRender();
+  }
+
+  private removeLive(): void {
+    if (!this.live) return;
+    this.scene.remove(this.live.group);
+    this.live.dispose();
+    this.live = null;
+    if (this.activePattern) this.activePattern.group.visible = true;
+  }
+
+  private updateLive(delta: number, playing: boolean): void {
+    const pattern = this.activePattern;
+    if (this.live && (!pattern || this.live.id !== this.currentPatternId)) this.removeLive();
+    if (!pattern || !this.liveListener || !this.createLive || !hasLiveMath(this.currentPatternId)) return;
+    if (!this.live) {
+      this.live = this.createLive(this.currentPatternId, this.container.clientWidth >= 768);
+      this.scene.add(this.live.group);
+    }
+    pattern.group.visible = false;
+    pattern.group.updateMatrixWorld();
+    this.live.update(delta, playing, this.currentValues, this.currentPalette, pattern.group.matrixWorld);
+  }
+
   public closeFilm(): void {
     this.filmToken++;
     if (!this.film) return;
@@ -2468,6 +2516,8 @@ export class MathSceneController {
         )
       );
 
+      this.updateLive(delta, activePlay);
+
       // Continuous smooth zoom-out for endless 2D growth models
       // Formeln wie exp(100*x) liefern sonst Entfernungen um 1e26 oder NaN:
       // Kamerawunsch begrenzen, damit die Ansicht bedienbar bleibt.
@@ -2590,6 +2640,9 @@ export class MathSceneController {
         }
       }
       this.projectCalloutAnchors();
+      if (this.live && this.liveListener) {
+        this.liveListener(this.live.frame(this.camera, this.container.clientWidth, this.container.clientHeight));
+      }
       this.callbacks.onAudioFrame?.();
       if (activePlay && this.callbacks.onOrbitPhase) {
         this.activePattern?.reportOrbits?.(this.callbacks.onOrbitPhase);
@@ -2708,6 +2761,7 @@ export class MathSceneController {
     this.disposed = true;
     this.film?.dispose();
     this.film = null;
+    this.setLive(null);
     this.lessonFrame = undefined;
     this.stopLoop();
     this.resizeObserver.disconnect();

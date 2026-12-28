@@ -90,7 +90,7 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
   left:calc(50% + var(--stage-shift));
   transform:translateX(-50%);
   transition:left .32s ease;
-  width:min(660px, calc(100% - var(--stage-shift) * 2 - 60px));
+  width:min(660px, calc(100% - max(var(--stage-shift), var(--stage-side, 0px)) * 2 - 60px));
   z-index:15;
   pointer-events:none;
   text-align:center;
