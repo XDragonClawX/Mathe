@@ -1,3 +1,4 @@
+import type { FilmStage } from './filmStage';
 import { createWorldBackdrop } from './worldBackdrop';
 import { mixPoses, poseOf, type CameraMove, type CameraPose } from './cameraPath';
 import { worldFor } from '../patterns/worlds';
@@ -215,6 +216,9 @@ export class MathSceneController {
   private examplePlaying: boolean | null = null;
   private backdrop: ReturnType<typeof createWorldBackdrop>;
   private backdropVisible = true;
+  private film: FilmStage | null = null;
+  private filmToken = 0;
+  private renderPass: RenderPass | null = null;
   private worldBloom = 1;
   private userOverrode2DZoom = false;
   private defaultFog = new THREE.FogExp2(0x07090e, 0.022);
@@ -369,7 +373,8 @@ export class MathSceneController {
       this.composer = new EffectComposer(this.renderer, rt);
       this.composer.setPixelRatio(pixelRatio);
       this.composer.setSize(width, height);
-      this.composer.addPass(new RenderPass(this.scene, this.camera));
+      this.renderPass = new RenderPass(this.scene, this.camera);
+      this.composer.addPass(this.renderPass);
 
       this.bloomPass = new UnrealBloomPass(
         new THREE.Vector2(width, height),
@@ -1836,6 +1841,7 @@ export class MathSceneController {
       this.bloomPass.radius = this.effectiveBloomRadius(width, height);
     }
     this.updateFraming(width, height);
+    this.film?.resize(width, height);
     this.requestRender();
   }
 
@@ -2161,6 +2167,48 @@ export class MathSceneController {
     }
   };
 
+  /** Zeigt statt des Modells einen Film. Das Modell bleibt im Hintergrund bereit. */
+  public async openFilm(onTime: NonNullable<FilmStage['onTime']>): Promise<FilmStage | null> {
+    const token = ++this.filmToken;
+    const { createFilm } = await import('../films/createFilm');
+    const film = await createFilm();
+    if (this.disposed || token !== this.filmToken) {
+      film.dispose();
+      return null;
+    }
+    this.film = film;
+    film.onTime = onTime;
+    film.resize(Math.max(1, this.container.clientWidth), Math.max(1, this.container.clientHeight));
+    film.play(!this.prefersReducedMotion);
+    this.requestRender();
+    return film;
+  }
+
+  public closeFilm(): void {
+    this.filmToken++;
+    if (!this.film) return;
+    this.film.dispose();
+    this.film = null;
+    if (this.renderPass) {
+      this.renderPass.scene = this.scene;
+      this.renderPass.camera = this.camera;
+    }
+    if (this.bloomPass) this.bloomPass.threshold = this.bloomConfig.threshold;
+    this.handleResize();
+  }
+
+  private drawFilm(film: FilmStage): void {
+    if (this.composer && this.renderPass && this.bloomPass?.enabled) {
+      this.renderPass.scene = film.scene;
+      this.renderPass.camera = film.camera;
+      this.bloomPass.strength = film.glow * this.bloomScreenFactor();
+      this.bloomPass.threshold = 0.6;
+      this.composer.render();
+    } else {
+      this.renderer.render(film.scene, film.camera);
+    }
+  }
+
   private setRenderScale(pixelRatio: number): void {
     this.renderer.setPixelRatio(pixelRatio);
     this.composer?.setPixelRatio(pixelRatio);
@@ -2281,6 +2329,27 @@ export class MathSceneController {
     ctx.putImageData(pixels, 0, 0);
   }
 
+  /** Lightweight adaptive quality downscale if sustained frame rate drops below 24 fps */
+  private watchFrameRate(frameSeconds: number): void {
+    if (this.adaptiveDowngraded || this.isSoftwareGl) return;
+    // Lange Frames mitzählen, einzelne Unterbrechungen begrenzen.
+    this.fpsAccumTime += Math.min(frameSeconds, 0.25);
+    this.fpsFrameCount++;
+    if (this.fpsAccumTime >= 1.8 && this.fpsFrameCount >= 18) {
+      const fps = this.fpsFrameCount / this.fpsAccumTime;
+      if (fps < 24 && this.renderer.getPixelRatio() > 1) {
+        this.adaptiveDowngraded = true;
+        this.setRenderScale(1);
+        const w = Math.max(1, this.container.clientWidth);
+        const h = Math.max(1, this.container.clientHeight);
+        this.bloomPass?.setSize(w, h);
+      } else {
+        this.fpsAccumTime = 0;
+        this.fpsFrameCount = 0;
+      }
+    }
+  }
+
   private tick = (): void => {
     if (this.disposed) return;
     this.frameScheduled = false;
@@ -2295,29 +2364,20 @@ export class MathSceneController {
       const delta = Math.min(0.05, frameSeconds);
       this.lastTime = now;
 
+      if (this.film) {
+        const running = this.film.update(delta);
+        if (running) this.watchFrameRate(frameSeconds);
+        this.drawFilm(this.film);
+        if (running || this.renderRequested) this.scheduleNextFrame();
+        this.tickErrorStreak = 0;
+        return;
+      }
+
       const activePlay = (this.examplePlaying ?? this.playing) && !this.prefersReducedMotion;
       if (activePlay) {
         this.elapsed += delta;
 
-        // Lightweight adaptive quality downscale if sustained frame rate drops below 24 fps
-        if (!this.adaptiveDowngraded && !this.isSoftwareGl) {
-          // Lange Frames mitzählen, einzelne Unterbrechungen begrenzen.
-          this.fpsAccumTime += Math.min(frameSeconds, 0.25);
-          this.fpsFrameCount++;
-          if (this.fpsAccumTime >= 1.8 && this.fpsFrameCount >= 18) {
-            const fps = this.fpsFrameCount / this.fpsAccumTime;
-            if (fps < 24 && this.renderer.getPixelRatio() > 1) {
-              this.adaptiveDowngraded = true;
-              this.setRenderScale(1);
-              const w = Math.max(1, this.container.clientWidth);
-              const h = Math.max(1, this.container.clientHeight);
-              this.bloomPass?.setSize(w, h);
-            } else {
-              this.fpsAccumTime = 0;
-              this.fpsFrameCount = 0;
-            }
-          }
-        }
+        this.watchFrameRate(frameSeconds);
       }
 
       // Second-order spherical spring transitions when switching patterns / resetting
@@ -2601,7 +2661,7 @@ export class MathSceneController {
       // wird das aktive Modell entfernt; nach 5 Fehlern in Folge wird pausiert.
       this.tickErrorStreak++;
       console.error('[PhiRaum] Fehler im Bildaufbau:', err);
-      if (this.activePattern && this.tickErrorStreak >= 2) {
+      if (this.activePattern && !this.film && this.tickErrorStreak >= 2) {
         this.failActivePattern(err, 'render');
       }
       if (this.tickErrorStreak <= 5) {
@@ -2646,6 +2706,8 @@ export class MathSceneController {
   public dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.film?.dispose();
+    this.film = null;
     this.lessonFrame = undefined;
     this.stopLoop();
     this.resizeObserver.disconnect();

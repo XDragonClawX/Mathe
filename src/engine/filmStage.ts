@@ -1,0 +1,92 @@
+import * as THREE from 'three';
+import { mix, ramp, type FilmDef } from '../films/types';
+import type { FilmPart, FilmView } from '../films/scenes/shared';
+import { createBackdrop } from '../films/scenes/wire';
+
+const DISTANCE = 12;
+const MAX_TURN = 1.1;
+
+/**
+ * Spielt einen Film in der vorhandenen 3D-Ansicht. Das Bild folgt allein aus
+ * `time`, nur die Drehung mit der Hand kommt dazu und klingt beim Weiterspielen ab.
+ */
+export class FilmStage {
+  readonly scene = new THREE.Scene();
+  readonly camera = new THREE.PerspectiveCamera(30, 1, 0.1, 80);
+  onTime?: (time: number, playing: boolean) => void;
+  private readonly world = new THREE.Group();
+  private readonly tones: { from: number; color: THREE.Color }[];
+  private readonly backdrop = createBackdrop();
+  private readonly view: FilmView = { w: 1, h: 1 };
+  private time = 0;
+  private playing = false;
+  private yaw = 0;
+  private pitch = 0;
+
+  constructor(readonly film: FilmDef, private readonly parts: FilmPart[]) {
+    this.scene.background = new THREE.Color(0x05070c);
+    this.tones = film.moods.map(m => ({ from: m.from, color: new THREE.Color(m.color) }));
+    this.scene.add(this.backdrop, this.world);
+    parts.forEach(part => this.world.add(part.group));
+    this.camera.position.z = DISTANCE;
+  }
+
+  get isPlaying(): boolean { return this.playing; }
+
+  resize(width: number, height: number): void {
+    this.camera.aspect = width / height;
+    this.backdrop.material.uniforms.uAspect.value = this.camera.aspect;
+    this.view.h = 2 * DISTANCE * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+    this.view.w = this.view.h * this.camera.aspect;
+    this.camera.updateProjectionMatrix();
+    // Unten steht der Text, das Bild rückt etwas nach oben. Im niedrigen
+    // Querformat steht er links (siehe film.css), das Bild rückt nach rechts.
+    const beside = height <= 480 && width > height;
+    this.world.position.set(beside ? this.view.w * 0.2 : 0, this.view.h * (beside ? 0.12 : 0.09), 0);
+    this.backdrop.material.uniforms.uCenter.value.set(beside ? 0.4 : 0, 0.18);
+    if (beside) this.view.w *= 0.6;
+  }
+
+  play(playing: boolean): void {
+    if (playing && this.time >= this.film.duration) this.time = 0;
+    this.playing = playing;
+  }
+
+  seek(time: number): void {
+    this.time = THREE.MathUtils.clamp(time, 0, this.film.duration);
+  }
+
+  turn(dx: number, dy: number): void {
+    this.yaw = THREE.MathUtils.clamp(this.yaw + dx, -MAX_TURN, MAX_TURN);
+    this.pitch = THREE.MathUtils.clamp(this.pitch + dy, -MAX_TURN, MAX_TURN);
+  }
+
+  /** Bild für den nächsten Moment vorbereiten. Meldet, ob es weitergeht. */
+  update(delta: number): boolean {
+    if (this.playing) {
+      this.time = Math.min(this.film.duration, this.time + delta);
+      this.yaw = THREE.MathUtils.damp(this.yaw, 0, 2.5, delta);
+      this.pitch = THREE.MathUtils.damp(this.pitch, 0, 2.5, delta);
+      if (this.time >= this.film.duration) this.playing = false;
+    }
+    this.world.rotation.set(this.pitch, this.yaw, 0);
+    const tone = this.backdrop.material.uniforms.uTone.value as THREE.Color;
+    tone.copy(this.tones[0].color);
+    for (const mood of this.tones) tone.lerp(mood.color, ramp(this.time, mood.from, mood.from + 3));
+    this.parts.forEach(part => part.update(this.time, this.view));
+    this.onTime?.(this.time, this.playing);
+    return this.playing;
+  }
+
+  /** Leuchten der Linien, bei den Naturformen zurückgenommen */
+  get glow(): number {
+    return mix(0.34, 0.24, ramp(this.time, 19, 24));
+  }
+
+  dispose(): void {
+    this.parts.forEach(part => part.dispose());
+    this.backdrop.geometry.dispose();
+    this.backdrop.material.dispose();
+    this.scene.clear();
+  }
+}

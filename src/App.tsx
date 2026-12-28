@@ -164,6 +164,7 @@ const DEFAULT_PATTERN: PatternId = 'linear2d';
 
 const ShareMenu = lazy(() => import('./components/ShareMenu').then(m => ({ default: m.ShareMenu })));
 const FormulaBar = lazy(() => import('./components/FormulaBar').then(m => ({ default: m.FormulaBar })));
+const FilmPlayer = lazy(() => import('./components/FilmPlayer').then(m => ({ default: m.FilmPlayer })));
 const Presentation = lazy(() => import('./components/Presentation').then(m => ({ default: m.Presentation })));
 const CommandPalette = lazy(() => import('./components/CommandPalette').then(m => ({ default: m.CommandPalette })));
 const KnowledgeMap = lazy(() => import('./components/KnowledgeMap'));
@@ -225,6 +226,9 @@ function ChartSlot({ children }: { children: ReactNode }) {
 }
 
 type MenuId = HeaderMenuId;
+
+/** Filme haben eine eigene Adresse, zum Beispiel #/film/punkt-zur-galaxie */
+const isFilmHash = () => window.location.hash.startsWith('#/film/');
 
 /** Model, slider values and color from the URL, or the start model. */
 function readSharedView(): SharedView {
@@ -368,6 +372,7 @@ export default function App() {
   const [tangentSpeed, setTangentSpeed] = useState<number>(DEFAULT_ANALYSIS_2D.tangentSpeed);
   const [showIntegral, setShowIntegral] = useState<boolean>(DEFAULT_ANALYSIS_2D.showIntegral);
   const [mapOpen, setMapOpen] = useState(false);
+  const [filmOpen, setFilmOpen] = useState(isFilmHash);
   const [learnOpen, setLearnOpen] = useState(false);
   const [walk, setWalk] = useState<WalkId | null>(null);
   const walkOrigin = useRef<HTMLElement | null>(null);
@@ -427,7 +432,7 @@ export default function App() {
   } = sceneStatus;
   const {
     fullscreen,
-    presenting,
+    presenting: showRunning,
     presentation,
     setPresentation,
     toggleFullscreen,
@@ -531,6 +536,8 @@ export default function App() {
   const activePalette = PALETTES[paletteId];
   const is2D = is2DPattern(patternId);
   const has2DAnalysis = supports2DAnalysis(patternId);
+  /** Vorführung und Film blenden alle Menüs aus */
+  const presenting = showRunning || filmOpen;
   const leftColumnOpen = desktop && !walk && !presenting && (valuesOpen || modelMenuOpen || labOpen);
   const reading = openMenu === 'info' && !presenting;
   const { enabled: tasksEnabled } = useTasksEnabled();
@@ -692,8 +699,8 @@ export default function App() {
   }, [initialView]);
 
   useEffect(() => {
-    synthRef.current?.setScenePaused(mapOpen || learnOpen || contextLost || webglError || Boolean(patternError));
-  }, [mapOpen, learnOpen, contextLost, webglError, patternError]);
+    synthRef.current?.setScenePaused(mapOpen || learnOpen || filmOpen || contextLost || webglError || Boolean(patternError));
+  }, [mapOpen, learnOpen, filmOpen, contextLost, webglError, patternError]);
 
   // Mount layers after the controller effect has populated controllerRef.
   const [particlesVisible, handleToggleParticles] = useSceneLayer(controllerRef, 'particles', setLayerError);
@@ -1220,6 +1227,8 @@ export default function App() {
   useEffect(() => {
     const onPopState = () => {
       setMapOpen(false);
+      setFilmOpen(isFilmHash());
+      if (isFilmHash()) return;
       const view = readSharedView();
       worldColorsRef.current = view.worldColors === true;
       setWorldColors(worldColorsRef.current);
@@ -1268,6 +1277,7 @@ export default function App() {
 
   // Keep the address bar current without filling the browser history
   useEffect(() => {
+    if (filmOpen) return;
     if (!window.location.hash && hash === `#/${DEFAULT_PATTERN}`) return;
     const timer = window.setTimeout(() => {
       if (window.location.hash !== hash) {
@@ -1275,7 +1285,7 @@ export default function App() {
       }
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [hash]);
+  }, [hash, filmOpen]);
 
   const handleSaveImage = async () => {
     const controller = controllerRef.current;
@@ -1967,7 +1977,11 @@ export default function App() {
         onRetry={() => controllerRef.current?.retryPattern()}
       />
 
-      {presenting ? (
+      {filmOpen ? (
+        <OptionalPanel label="Film" onClose={() => setFilmOpen(false)}>
+          <FilmPlayer controller={controllerRef} onEnd={() => setFilmOpen(false)} />
+        </OptionalPanel>
+      ) : presenting ? (
         <OptionalPanel label="Präsentation" onClose={endPresentation}>
         <Presentation
           pattern={activePattern}

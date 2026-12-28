@@ -1,0 +1,67 @@
+.film { position: fixed; inset: 0; z-index: 40; color: #f6efe2; pointer-events: none; }
+.film-stage { position: absolute; inset: 0; pointer-events: auto; touch-action: none; cursor: grab; }
+.film-stage:active { cursor: grabbing; }
+
+.film-close, .film-play {
+  display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
+  color: inherit; background: rgb(12 15 22 / .62); border: 1px solid rgb(255 255 255 / .16);
+  pointer-events: auto; cursor: pointer; transition: background-color .15s;
+}
+.film-close:hover, .film-play:hover { background: rgb(40 46 60 / .85); }
+.film-close { position: absolute; top: max(16px, env(safe-area-inset-top)); right: 16px; }
+
+.film-panel {
+  position: absolute; inset: auto 0 0; display: grid; gap: 18px;
+  padding: 72px max(24px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+  background: linear-gradient(transparent, rgb(5 7 12 / .82) 58%);
+}
+.film-caption { justify-self: center; text-align: center; max-width: 48rem; min-height: 4.4rem; }
+.film-caption h1 {
+  font-family: var(--font-serif); font-weight: 400; font-size: clamp(1.35rem, 2.6vw, 2rem);
+  line-height: 1.2; text-wrap: balance;
+}
+.film-caption p { margin-top: 6px; font-size: 1rem; line-height: 1.45; color: #cfc6b5; font-variant-numeric: tabular-nums; }
+
+.film-controls { display: flex; align-items: flex-start; gap: 16px; width: min(920px, 100%); justify-self: center; }
+.film-controls[hidden] { display: none; }
+.film-play { flex: none; }
+.film-track { position: relative; flex: 1; pointer-events: auto; }
+.film-track input { appearance: none; display: block; width: 100%; height: 44px; margin: 0; background: none; cursor: pointer; touch-action: none; }
+.film-track input::-webkit-slider-runnable-track {
+  height: 4px; border-radius: 2px;
+  background: linear-gradient(90deg, #e2b566 var(--done, 0%), rgb(255 255 255 / .2) var(--done, 0%));
+}
+.film-track input::-moz-range-track { height: 4px; border-radius: 2px; background: rgb(255 255 255 / .2); }
+.film-track input::-moz-range-progress { height: 4px; border-radius: 2px; background: #e2b566; }
+.film-track input::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; margin-top: -7px; border-radius: 50%; background: #ffe9bf; }
+.film-track input::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: #ffe9bf; }
+
+.film-chapters { position: relative; height: 32px; margin-top: -8px; }
+.film-chapters button {
+  position: absolute; top: 0; min-height: 32px; padding: 0 6px 0 8px; border-left: 1px solid rgb(255 255 255 / .28);
+  font-size: .82rem; color: #a9a294; white-space: nowrap; cursor: pointer;
+}
+.film-chapters button:hover, .film-chapters button[aria-current] { color: #ffe9bf; }
+.film :focus-visible { outline: 2px solid #ffe9bf; outline-offset: 3px; }
+
+/* Der erste Name hätte neben „Quadrate“ keinen Platz */
+@media (max-width: 959px) {
+  .film-chapters button:first-child { visibility: hidden; }
+}
+
+@media (max-width: 639px) {
+  .film-panel { padding-inline: 16px; gap: 10px; }
+  .film-controls { gap: 10px; }
+  /* Für alle Namen fehlt der Platz, nur die laufende Szene steht da */
+  .film-chapters button { padding-inline: 5px 2px; }
+  .film-chapters button:not([aria-current]) { color: transparent; }
+  .film-chapters button:first-child { visibility: visible; }
+}
+
+/* Handy quer: Text links, Bild rechts (Gegenstück in filmStage.ts) */
+@media (max-height: 480px) and (orientation: landscape) {
+  .film-panel { gap: 12px; padding-top: 24px; padding-bottom: max(8px, env(safe-area-inset-bottom)); background: none; }
+  .film-caption { justify-self: start; text-align: left; max-width: 38vw; min-height: 0; }
+  .film-caption h1 { font-size: 1.25rem; }
+  .film-caption p { font-size: .9rem; }
+}
