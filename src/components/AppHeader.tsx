@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Clapperboard,
   BookMarked,
   BookOpen,
   ArrowUpRight,
@@ -39,6 +40,7 @@ interface AppHeaderProps {
   onSelectPattern: (id: PatternId) => void;
   onOpenSection: (tab: LibrarySection) => void;
   onOpenMap: () => void;
+  onOpenFilm: () => void;
   onOpenLearn: () => void;
   onCloseMenu: () => void;
   onToggleMenu: (id: HeaderMenuId) => void;
@@ -57,6 +59,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   onSelectPattern,
   onOpenSection,
   onOpenMap,
+  onOpenFilm,
   onOpenLearn,
   onToggleMenu,
   onCloseMenu,
@@ -93,6 +96,8 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               {id === 'models' && <ChevronDown size={14} aria-hidden="true" />}
             </button>
           ))}
+          {desktop && <button type="button" id="phi-film" aria-label="Film: Vom Punkt zur Galaxie"
+            onClick={onOpenFilm} title="Film: Vom Punkt zur Galaxie"><Clapperboard size={18} aria-hidden="true"/><span>Film</span></button>}
           {desktop ? <button type="button" id="phi-map" aria-label="Wissenskarte" aria-haspopup="dialog"
             onClick={onOpenMap} title="Wissenskarte"><Orbit size={19} aria-hidden="true"/><span>Wissenskarte</span></button> :
             <button type="button" id="phi-learning-trigger" aria-expanded={openMenu === 'learning'}
@@ -127,6 +132,9 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           </button>
           <button type="button" onClick={() => { onCloseMenu(); onOpenMap(); }}>
             <Orbit aria-hidden="true" size={19}/><span>Wissenskarte<small>Verbindungen zwischen Modellen erkunden</small></span>
+          </button>
+          <button type="button" onClick={onOpenFilm}>
+            <Clapperboard aria-hidden="true" size={19}/><span>Film<small>Vom Punkt zur Galaxie · 1½ Minuten</small></span>
           </button>
         </MenuPanel>
       )}

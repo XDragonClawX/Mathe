@@ -230,6 +230,7 @@ function ChartSlot({ children }: { children: ReactNode }) {
 type MenuId = HeaderMenuId;
 
 /** Filme haben eine eigene Adresse, zum Beispiel #/film/punkt-zur-galaxie */
+const FILM_HASH = '#/film/punkt-zur-galaxie';
 const isFilmHash = () => window.location.hash.startsWith('#/film/');
 
 /** Model, slider values and color from the URL, or the start model. */
@@ -375,6 +376,8 @@ export default function App() {
   const [showIntegral, setShowIntegral] = useState<boolean>(DEFAULT_ANALYSIS_2D.showIntegral);
   const [mapOpen, setMapOpen] = useState(false);
   const [filmOpen, setFilmOpen] = useState(isFilmHash);
+  /** Adresse des Modells, von dem aus der Film gestartet wurde */
+  const filmReturn = useRef<string | null>(null);
   const [learnOpen, setLearnOpen] = useState(false);
   const [walk, setWalk] = useState<WalkId | null>(null);
   const walkOrigin = useRef<HTMLElement | null>(null);
@@ -1238,6 +1241,10 @@ export default function App() {
       setMapOpen(false);
       setFilmOpen(isFilmHash());
       if (isFilmHash()) return;
+      // Zurück aus dem Film: Modell, Werte und Reise sind noch da
+      const back = filmReturn.current;
+      filmReturn.current = null;
+      if (back === window.location.hash) return;
       const view = readSharedView();
       worldColorsRef.current = view.worldColors === true;
       setWorldColors(worldColorsRef.current);
@@ -1295,6 +1302,29 @@ export default function App() {
     }, 300);
     return () => window.clearTimeout(timer);
   }, [hash, filmOpen]);
+
+  const openFilm = useCallback(() => {
+    setOpenMenu(null);
+    setModelMenuOpen(false);
+    setPaletteOpen(false);
+    window.history.replaceState(null, '', hash);
+    window.history.pushState(null, '', FILM_HASH);
+    filmReturn.current = hash;
+    setFilmOpen(true);
+  }, [hash]);
+  const closeFilm = useCallback(() => {
+    // Über einen Link geöffnet gibt es kein Modell, zu dem „Zurück“ führen könnte
+    if (filmReturn.current) window.history.back();
+    else setFilmOpen(false);
+  }, []);
+  const filmWasOpen = useRef(filmOpen);
+  useEffect(() => {
+    if (filmWasOpen.current && !filmOpen) {
+      (document.getElementById('phi-film') ?? document.getElementById('phi-learning-trigger'))
+        ?.focus({ preventScroll: true });
+    }
+    filmWasOpen.current = filmOpen;
+  }, [filmOpen]);
 
   const handleSaveImage = async () => {
     const controller = controllerRef.current;
@@ -1518,10 +1548,12 @@ export default function App() {
           toggleValues,
           toggleModelMenu,
           openLearn,
+          openFilm,
           showShortcuts,
         }
       ),
     [
+      openFilm,
       autoOrbit,
       axesVisible,
       bloomConfig.enabled,
@@ -1995,8 +2027,8 @@ export default function App() {
       />
 
       {filmOpen ? (
-        <OptionalPanel label="Film" onClose={() => setFilmOpen(false)}>
-          <FilmPlayer controller={controllerRef} onEnd={() => setFilmOpen(false)} />
+        <OptionalPanel label="Film" onClose={closeFilm}>
+          <FilmPlayer controller={controllerRef} onEnd={closeFilm} />
         </OptionalPanel>
       ) : presenting ? (
         <OptionalPanel label="Präsentation" onClose={endPresentation}>
@@ -2092,6 +2124,7 @@ export default function App() {
             onSelectPattern={handleSelectPattern}
             onOpenSection={openSection}
             onOpenMap={openMap}
+            onOpenFilm={openFilm}
             onOpenLearn={openLearn}
             onToggleMenu={toggleMenu}
             onCloseMenu={closeMenu}

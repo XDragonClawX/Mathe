@@ -35,6 +35,7 @@ export interface CommandHandlers {
   toggleValues: () => void;
   toggleModelMenu: () => void;
   openLearn: () => void;
+  openFilm: () => void;
   showShortcuts: () => void;
 }
 
@@ -179,6 +180,13 @@ export function buildCommandActions(
       shortcut: 'E',
       keywords: 'einstieg lernen alltag anwendung relevanz pfad start',
       run: a.openLearn,
+    },
+    {
+      id: 'open-film',
+      label: 'Film ansehen: Vom Punkt zur Galaxie',
+      detail: 'Eine Fahrt durch die Spiralen in Mathematik und Natur',
+      keywords: 'film filme video fibonacci sonnenblume nautilus sturm galaxie',
+      run: a.openFilm,
     },
     {
       id: 'toggle-models',

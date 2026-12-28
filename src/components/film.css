@@ -44,10 +44,8 @@
 .film-chapters button:hover, .film-chapters button[aria-current] { color: #ffe9bf; }
 .film :focus-visible { outline: 2px solid #ffe9bf; outline-offset: 3px; }
 
-/* Der erste Name hätte neben „Quadrate“ keinen Platz */
-@media (max-width: 959px) {
-  .film-chapters button:first-child { visibility: hidden; }
-}
+/* Der erste Name hätte neben „Quadrate“ keinen Platz, der Regler reicht dort bis zum Anfang */
+.film-chapters button:first-child { visibility: hidden; }
 
 @media (max-width: 639px) {
   .film-panel { padding-inline: 16px; gap: 10px; }

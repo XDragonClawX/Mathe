@@ -451,9 +451,9 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
 .atlas-message {padding:24px}
 .atlas-message button {color:var(--accent);cursor:pointer}
 #phi-learn svg {color:var(--accent)}
-#phi-map svg {color:var(--accent)}
+#phi-map svg,#phi-film svg {color:var(--accent)}
 @media(max-width:1180px) {
-  #phi-map span,#phi-learn span {display:none}
+  #phi-map span,#phi-film span,#phi-learn span {display:none}
 }
 @media(min-width:900px) and (max-width:1040px) {
   .museum-tools button:not(#phi-info-button) span {display:none}
