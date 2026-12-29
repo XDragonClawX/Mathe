@@ -376,6 +376,7 @@ export default function App() {
   const [tangentSpeed, setTangentSpeed] = useState<number>(DEFAULT_ANALYSIS_2D.tangentSpeed);
   const [showIntegral, setShowIntegral] = useState<boolean>(DEFAULT_ANALYSIS_2D.showIntegral);
   const [mapOpen, setMapOpen] = useState(false);
+  const [sceneReady,setSceneReady] = useState(false);
   const [filmOpen, setFilmOpen] = useState(() => isFilmHash(window.location.hash));
   /** Adresse des Modells, von dem aus der Film gestartet wurde */
   const filmReturn = useRef<string | null>(null);
@@ -696,6 +697,7 @@ export default function App() {
         );
         setBloomConfig(ctrl.getBloomConfig());
         controllerRef.current = ctrl;
+        setSceneReady(true);
       } catch {
         setWebglError(true);
       }
@@ -1248,7 +1250,7 @@ export default function App() {
       setFilmModel(null);
       const toFilm = isFilmHash(window.location.hash);
       setFilmOpen(toFilm);
-      if (toFilm) return;
+      if (toFilm) {setLabOpen(false);setOpenMenu(null);setModelMenuOpen(false);return;}
       // Zurück aus dem Film: Modell, Werte und Reise sind noch da,
       // außer wenn unterwegs ein anderes Modell offen war
       const back = filmReturn.current;
@@ -1315,6 +1317,7 @@ export default function App() {
   }, [hash, filmOpen]);
 
   const openFilm = useCallback(() => {
+    setLabOpen(false);
     setOpenMenu(null);
     setModelMenuOpen(false);
     setPaletteOpen(false);
@@ -1328,9 +1331,9 @@ export default function App() {
     if (filmReturn.current) window.history.back();
     else setFilmOpen(false);
   }, []);
-  const openFilmModel = useCallback((id: PatternId, time: number) => {
+  const openFilmModel = useCallback((id: PatternId, time: number, lesson=false, study=false) => {
     // Der Eintrag des Films merkt sich die Stelle, „Zurück“ führt genau dorthin
-    window.history.replaceState(null, '', filmHash(time));
+    window.history.replaceState(null, '', filmHash(time,study));
     handleSelectPattern(id, false);
     window.history.pushState(null, '', buildHash({
       patternId: id,
@@ -1339,6 +1342,7 @@ export default function App() {
       worldColors: worldColorsRef.current,
     }));
     setFilmModel(id);
+    if(lesson){setGuided(true);setLabOpen(true);}
     setFilmOpen(false);
   }, [handleSelectPattern]);
   useEffect(() => {
@@ -2073,7 +2077,8 @@ export default function App() {
 
       {filmOpen ? (
         <OptionalPanel label="Film" onClose={closeFilm}>
-          <FilmPlayer controller={controllerRef} onEnd={closeFilm} onOpenModel={openFilmModel} />
+          {sceneReady || webglError ? <FilmPlayer controller={controllerRef} onEnd={closeFilm} onOpenModel={openFilmModel} onFullscreen={toggleFullscreen} />
+            : <button className="fixed inset-0 z-50 bg-black text-white" onClick={closeFilm}>3D-Ansicht wird vorbereitet … Abbrechen</button>}
         </OptionalPanel>
       ) : presenting ? (
         <OptionalPanel label="Präsentation" onClose={endPresentation}>

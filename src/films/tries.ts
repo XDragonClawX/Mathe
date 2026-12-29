@@ -34,7 +34,7 @@ const COUNT = SQUARE_SIDES.length;
 const squares: FilmTry = {
   id: 'quadrate',
   from: CUE.squares + 1,
-  to: CUE.toSpiral,
+  to: CUE.squaresEnd,
   button: 'Selbst wachsen lassen',
   label: 'Zahl der Quadrate',
   ends: ['weniger', 'mehr'],
@@ -76,7 +76,7 @@ function fitTry(
   return {
     id, from, to, settled,
     button: 'Passt sie? Selbst anlegen',
-    label: 'Wachstum je Umdrehung',
+    label: 'Radiusfaktor je Runde',
     ends: ['enger', 'weiter'],
     step: 0.05,
     modes: [],
@@ -85,7 +85,7 @@ function fitTry(
     time: () => at,
     title: v => isFit(v, target) ? 'Jetzt passt sie' : `Leg die Spirale auf ${whole}`,
     text: v => isFit(v, target)
-      ? `Je Umdrehung ${number(v, 2)}-mal so weit. Die goldene Spirale wächst ${number(GOLDEN_FACTOR, 2)}-mal.`
+      ? `Je Umdrehung ${number(v, 2)}-mal so weit. Der Radiusfaktor der goldenen Spirale beträgt ${number(GOLDEN_FACTOR, 2)}.`
       : `Je Umdrehung ${number(v, 2)}-mal so weit: ${growthOf(v) > target ? 'zu weit' : 'zu eng'}`,
     growth: growthOf,
     answer: Math.round(perTurn(target) * 20) / 20,
@@ -97,7 +97,7 @@ export const TRIES: FilmTry[] = [
   arms,
   fitTry('schale', CUE.spiral, CUE.toStorm - 0.6, CUE.refit, CUE.refitEnd, SHELL_GROWTH, 'die Schale'),
   fitTry('sturm', CUE.stormSpiral, CUE.toEarth - 0.6, CUE.stormRefit, CUE.stormRefitEnd, STORM_GROWTH, 'den Sturm'),
-  fitTry('galaxie', CUE.galaxySpiral, CUE.toPoint - 0.8, CUE.galaxyRefit, CUE.galaxyRefitEnd, GALAXY_GROWTH, 'die Galaxie'),
+  fitTry('galaxie', CUE.galaxySpiral, CUE.comparison - 0.8, CUE.galaxyRefit, CUE.galaxyRefitEnd, GALAXY_GROWTH, 'die Galaxie'),
 ];
 
 export const tryAt = (time: number) => TRIES.find(t => time >= t.from && time < t.to);

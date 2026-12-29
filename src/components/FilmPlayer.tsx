@@ -1,5 +1,23 @@
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
-import { ArrowUpRight, Pause, Play, RotateCcw, SlidersHorizontal, X } from 'lucide-react';
+import { FilmFigures, ChapterArt } from './FilmFigures';
+import { stops, transcript } from '../films/study';
+import { filmHash, filmStudy } from '../films/address';
+import { TRIES } from '../films/tries';
+import {
+  Maximize,
+  SkipBack,
+  SkipForward,
+  List,
+  Settings,
+  GraduationCap,
+  Link,
+  ArrowUpRight,
+  Pause,
+  Play,
+  RotateCcw,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react';
 import type { FilmStage } from '../engine/filmStage';
 import type { MathSceneController } from '../engine/MathSceneController';
 import { POINT_TO_GALAXY as FILM } from '../films/pointToGalaxy';
@@ -12,16 +30,21 @@ import './film.css';
 interface FilmPlayerProps {
   controller: RefObject<MathSceneController | null>;
   onEnd: () => void;
-  onOpenModel: (id: PatternId, time: number) => void;
+  onOpenModel: (id: PatternId, time: number, lesson?: boolean, study?: boolean) => void;
+  onFullscreen: () => void;
 }
 
 const clock = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
-interface Trying { item: FilmTry; mode: number; value: number }
+interface Trying {
+  item: FilmTry;
+  mode: number;
+  value: number;
+}
 
 /** Bild, Text und Zeitleiste eines Films. Ziehen im Bild hält an und dreht. */
-export function FilmPlayer({ controller, onEnd, onOpenModel }: FilmPlayerProps) {
+export function FilmPlayer({ controller, onEnd, onOpenModel, onFullscreen }: FilmPlayerProps) {
   const film = useRef<FilmStage | null>(null);
   const slider = useRef<HTMLInputElement | null>(null);
   const time = useRef(0);
@@ -36,12 +59,65 @@ export function FilmPlayer({ controller, onEnd, onOpenModel }: FilmPlayerProps) 
   const trySlider = useRef<HTMLInputElement | null>(null);
   const playButton = useRef<HTMLButtonElement | null>(null);
   const motion = useRef(0);
+  const [stamp, setStamp] = useState(0);
+  const [attempt, retry] = useState(0);
+  const [menu, setMenu] = useState<'chapters' | 'text' | 'settings'>();
+  const [study, setStudy] = useState(() => filmStudy(location.hash));
+  const [speed, setSpeed] = useState(study ? 0.6 : 1);
+  const [reduced, setReduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [captions, setCaptions] = useState(true);
+  const [copied, copy] = useState('');
+  const [idle, setIdle] = useState(false);
+  const idleTimer = useRef(0);
+  const [quiz, setQuiz] = useState<(typeof stops)[number]>();
+  const [answer, setAnswer] = useState<number>();
+  const progress = useRef(new Set<number>());
+  const mode = useRef(study);
+  const settings = useRef({ speed, reduced });
+  settings.current = { speed, reduced };
+  const drawer = useRef<HTMLDialogElement>(null);
+  const wake = () => {
+    setIdle(false);
+    clearTimeout(idleTimer.current);
+    idleTimer.current = window.setTimeout(() => setIdle(true), 3400);
+  };
+  useEffect(() => {
+    wake();
+    return () => clearTimeout(idleTimer.current);
+  }, [playing, menu, trying, quiz]);
+  useEffect(() => {
+    const dialog = drawer.current;
+    if (menu && dialog && !dialog.open) dialog.showModal();
+    return () => dialog?.close();
+  }, [menu]);
+  useEffect(() => {
+    if (film.current) {
+      film.current.rate = speed;
+      film.current.reduced = reduced;
+      controller.current?.requestRender();
+    }
+  }, [speed, reduced, controller]);
+  const schedule = (t: number) => {
+    if (film.current)
+      film.current.pauseAt = mode.current
+        ? (stops.find((q) => q.at > t + 0.001 && !progress.current.has(q.at))?.at ?? Infinity)
+        : Infinity;
+  };
 
   useEffect(() => {
     const scene = controller.current;
     let live = true;
     const onTime = (t: number, running: boolean) => {
       time.current = t;
+      setStamp(Math.floor(t * 20) / 20);
+      if (!running && mode.current && film.current?.pauseAt === t) {
+        const q = stops.find((x) => x.at === t);
+        if (q && !progress.current.has(t)) {
+          film.current.pauseAt = Infinity;
+          setQuiz(q);
+          setAnswer(undefined);
+        }
+      }
       if (slider.current) {
         slider.current.value = String(t);
         slider.current.style.setProperty('--done', `${(t / FILM.duration) * 100}%`);
@@ -58,8 +134,9 @@ export function FilmPlayer({ controller, onEnd, onOpenModel }: FilmPlayerProps) 
       setState('failed');
       return;
     }
+    setState('loading');
     scene.openFilm(onTime).then(
-      stage => {
+      (stage) => {
         if (!live) return;
         film.current = stage;
         // Zurück vom Modell oder über einen Link mitten hinein: dort angehalten beginnen
@@ -69,12 +146,18 @@ export function FilmPlayer({ controller, onEnd, onOpenModel }: FilmPlayerProps) 
           stage.seek(at);
           scene.requestRender();
         }
+        if (stage) {
+          stage.rate = settings.current.speed;
+          stage.reduced = settings.current.reduced;
+          schedule(at ?? 0);
+          scene.requestRender();
+        }
         setState(stage ? 'ready' : 'failed');
       },
-      error => {
+      (error) => {
         console.error('[PhiRaum] Film konnte nicht geladen werden:', error);
         if (live) setState('failed');
-      }
+      },
     );
     return () => {
       live = false;
@@ -82,11 +165,17 @@ export function FilmPlayer({ controller, onEnd, onOpenModel }: FilmPlayerProps) 
       film.current = null;
       scene.closeFilm();
     };
-  }, [controller]);
+  }, [controller, attempt]);
 
   const play = (running: boolean) => {
     cancelAnimationFrame(motion.current);
-    if (running) setTurned(false);
+    if (running) {
+      setTurned(false);
+      if (time.current >= FILM.duration) {
+        progress.current.clear();
+        schedule(0);
+      } else schedule(time.current);
+    }
     film.current?.play(running);
     controller.current?.requestRender();
   };
@@ -101,12 +190,16 @@ export function FilmPlayer({ controller, onEnd, onOpenModel }: FilmPlayerProps) 
     cancelAnimationFrame(motion.current);
     film.current?.hold(null);
     setTrying(null);
-    show(t);
+    setQuiz(undefined);
+    setAnswer(undefined);
+    const at = Math.min(FILM.duration, Math.max(0, t));
+    schedule(at);
+    show(at);
   };
 
   const glide = (from: number, to: number, apply: (x: number) => void) => {
     cancelAnimationFrame(motion.current);
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return apply(to);
+    if (reduced) return apply(to);
     const begin = performance.now();
     const step = (now: number) => {
       const k = ramp(now - begin, 0, 700);
@@ -123,9 +216,11 @@ export function FilmPlayer({ controller, onEnd, onOpenModel }: FilmPlayerProps) 
   };
   const openTry = (item: FilmTry) => {
     play(false);
+    if (film.current) film.current.pauseAt = Infinity;
+    if (time.current < item.from || time.current >= item.to) show(item.from);
     const value = item.start(time.current);
     setTrying({ item, mode: 0, value });
-    glide(time.current, item.time(value, 0), t => {
+    glide(time.current, item.time(value, 0), (t) => {
       // Erst an der richtigen Stelle gilt der eigene Wert
       if (t === item.time(value, 0)) applyTry({ item, mode: 0, value });
       else show(t);
@@ -143,21 +238,68 @@ export function FilmPlayer({ controller, onEnd, onOpenModel }: FilmPlayerProps) 
   useEffect(() => {
     if (trying && !wasTrying.current) trySlider.current?.focus();
     // Nur, wenn der Fokus mit dem Regler verschwunden ist
-    else if (!trying && wasTrying.current && document.activeElement === document.body) playButton.current?.focus();
+    else if (!trying && wasTrying.current && document.activeElement === document.body)
+      playButton.current?.focus();
     wasTrying.current = Boolean(trying);
   }, [trying]);
 
   const jump = (step: 1 | -1) => {
     const now = time.current;
-    const target = step > 0
-      ? FILM.chapters.find(c => c.from > now + 0.05)?.from ?? FILM.duration
-      // Kurz nach einem Szenenanfang geht es zur Szene davor
-      : [...FILM.chapters].reverse().find(c => c.from < now - 1)?.from ?? 0;
+    const target =
+      step > 0
+        ? (FILM.chapters.find((c) => c.from > now + 0.05)?.from ?? FILM.duration)
+        : // Kurz nach einem Szenenanfang geht es zur Szene davor
+          ([...FILM.chapters].reverse().find((c) => c.from < now - 1)?.from ?? 0);
     seek(target);
   };
 
+  const pauseSeek = (t: number) => {
+    play(false);
+    seek(t);
+    setMenu(undefined);
+  };
+  const openMenu = (tab: typeof menu) => {
+    play(false);
+    copy('');
+    setMenu(tab);
+  };
+  const switchMode = () => {
+    const enabled = !study;
+    mode.current = enabled;
+    setStudy(enabled);
+    setSpeed(enabled ? 0.6 : 1);
+    setQuiz(undefined);
+    schedule(time.current);
+  };
+  const share = async () => {
+    const url = new URL(location.href);
+    url.hash = filmHash(time.current, study);
+    try {
+      await navigator.clipboard.writeText(url.href);
+      copy('Link kopiert');
+    } catch {
+      copy(url.href);
+    }
+  };
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
-  keys.current = e => {
+  keys.current = (e) => {
+    if (menu) {
+      e.stopPropagation();
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setMenu(undefined);
+      }
+      return;
+    }
+    if (quiz) {
+      e.stopPropagation();
+      if (e.key === 'Escape') {
+        setQuiz(undefined);
+        play(false);
+      }
+      return;
+    }
+    wake();
     const onSlider = e.target instanceof HTMLInputElement;
     if (e.key === 'Escape') {
       if (trying) leaveTry(false);
@@ -165,8 +307,7 @@ export function FilmPlayer({ controller, onEnd, onOpenModel }: FilmPlayerProps) 
     } else if (e.key === ' ' && !(e.target instanceof HTMLButtonElement)) {
       if (trying) leaveTry(true);
       else play(!playing);
-    }
-    else if (e.key === 'ArrowRight' && !onSlider) jump(1);
+    } else if (e.key === 'ArrowRight' && !onSlider) jump(1);
     else if (e.key === 'ArrowLeft' && !onSlider) jump(-1);
     else {
       // Die Kurztasten der Modelle gelten im Film nicht
@@ -182,30 +323,106 @@ export function FilmPlayer({ controller, onEnd, onOpenModel }: FilmPlayerProps) 
     return () => window.removeEventListener('keydown', listen, true);
   }, []);
 
+  useEffect(() => {
+    const pauseHidden = () => {
+      if (document.hidden) play(false);
+    };
+    document.addEventListener('visibilitychange', pauseHidden);
+    return () => document.removeEventListener('visibilitychange', pauseHidden);
+  }, [controller]);
   const range = trying ? trying.item.range(trying.mode) : [0, 1];
   const { model } = FILM.chapters[chapter];
-  const ended = !playing && time.current >= FILM.duration;
+  const ended = !playing && stamp >= FILM.duration;
+  const enter = (lesson = false) => onOpenModel(model?.id ?? 'nautilus', time.current, lesson, study);
+  const hide = playing && idle && !menu && !quiz && !trying;
+  const restart = () => {
+    seek(0);
+    play(true);
+  };
+  const closeQuiz = () => {
+    if (quiz) progress.current.add(quiz.at);
+    setQuiz(undefined);
+    play(true);
+  };
   const playLabel = playing ? 'Anhalten' : ended ? 'Von vorn' : 'Abspielen';
 
   return (
-    <section className="film" aria-label={`Film: ${FILM.title}`}>
+    <section
+      className={'film' + (hide ? ' is-idle' : '')}
+      onPointerMove={wake}
+      onPointerDown={wake}
+      onFocus={wake}
+      aria-label={`Film: ${FILM.title}`}
+    >
       <div
         className="film-stage"
-        onPointerDown={e => {
+        onPointerDown={(e) => {
+          if (quiz || trying || ended) return;
           e.currentTarget.setPointerCapture(e.pointerId);
           play(false);
         }}
-        onPointerMove={e => {
+        onPointerMove={(e) => {
           if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
           setTurned(true);
           film.current?.turn(e.movementX * 0.006, e.movementY * 0.006);
           controller.current?.requestRender();
         }}
       />
-      <button type="button" className="film-close" onClick={onEnd} aria-label="Film beenden" title="Film beenden (Esc)">
+      {state === 'ready' && (
+        <>
+          {!quiz && !ended && <FilmFigures t={stamp} reduced={reduced} />}
+          {!trying && !quiz && (
+            <div className="film-toolbar">
+              <button onClick={() => openMenu('chapters')} aria-label="Kapitelübersicht">
+                <List size={18} />
+                <span>Kapitel</span>
+              </button>
+              <button
+                onClick={switchMode}
+                aria-label={
+                  study ? 'Lernmodus aktiv, zum Kino wechseln' : 'Kino aktiv, zum Lernmodus wechseln'
+                }
+                aria-pressed={study}
+                title="Zwischen Kino und Lernmodus wechseln"
+              >
+                {study ? 'Lernmodus' : 'Kino'}
+              </button>
+              <button onClick={() => openMenu('settings')} aria-label="Einstellungen">
+                <Settings size={18} />
+              </button>
+              <button onClick={onFullscreen} aria-label="Vollbild umschalten">
+                <Maximize size={17} />
+              </button>
+            </div>
+          )}
+        </>
+      )}
+      {state === 'loading' && (
+        <div role="status" className="film-loading">
+          Drahtgitter werden aufgebaut …
+        </div>
+      )}
+      {state === 'failed' && (
+        <button
+          className="film-pill film-loading"
+          onClick={() => {
+            if (!controller.current) location.reload();
+            else retry((n) => n + 1);
+          }}
+        >
+          Erneut versuchen
+        </button>
+      )}
+      <button
+        type="button"
+        className="film-close"
+        onClick={onEnd}
+        aria-label="Film beenden"
+        title="Film beenden (Esc)"
+      >
         <X size={20} aria-hidden="true" />
       </button>
-      {state === 'ready' && !trying && (offer || model || (turned && !playing)) && (
+      {state === 'ready' && !trying && !quiz && !ended && (offer || model || (turned && !playing)) && (
         <div className="film-offer">
           {offer && (
             <button type="button" className="film-pill" onClick={() => openTry(offer)}>
@@ -213,9 +430,25 @@ export function FilmPlayer({ controller, onEnd, onOpenModel }: FilmPlayerProps) 
             </button>
           )}
           {model && (
-            <button type="button" className="film-pill" aria-label={`Modell öffnen: ${model.name}`} title={model.name}
-              onClick={() => onOpenModel(model.id, time.current)}>
+            <button
+              type="button"
+              className="film-pill"
+              aria-label={`Modell öffnen: ${model.name}`}
+              title={model.name}
+              onClick={() => enter()}
+            >
               Modell öffnen <ArrowUpRight size={18} aria-hidden="true" />
+            </button>
+          )}
+          {model && (
+            <button
+              className="film-pill film-learn"
+              title={'Lernstudio · ' + model.name}
+              aria-label={'Lernstudio öffnen: ' + model.name}
+              onClick={() => enter(true)}
+            >
+              <GraduationCap size={18} />
+              <span>Lernstudio</span>
             </button>
           )}
           {turned && !playing && (
@@ -225,12 +458,73 @@ export function FilmPlayer({ controller, onEnd, onOpenModel }: FilmPlayerProps) 
           )}
         </div>
       )}
-      <div className="film-panel">
-        <div className="film-caption">
-          <h1>{state === 'failed' ? 'Der Film konnte nicht geladen werden'
-            : trying ? trying.item.title(trying.value, trying.mode) : title}</h1>
-          <p>{state === 'failed' ? 'Bitte schließe ihn und versuche es noch einmal.'
-            : trying ? trying.item.text(trying.value, trying.mode) : text}</p>
+      {quiz && (
+        <div className="film-question" role="region" aria-live="polite" aria-label="Denkpause">
+          <small>
+            {quiz === stops.at(-1) ? 'Wissenscheck' : 'Denkpause'} · {stops.indexOf(quiz) + 1} /{' '}
+            {stops.length}
+          </small>
+          <h2>{quiz.ask}</h2>
+          <div>
+            {quiz.choices.map((choice, i) => (
+              <button
+                key={i}
+                autoFocus={i === 0}
+                className="film-pill"
+                aria-pressed={answer === i}
+                disabled={answer === quiz.correct}
+                onClick={() => setAnswer(i)}
+              >
+                {choice}
+              </button>
+            ))}
+          </div>
+          {answer !== undefined && (
+            <p role="status">
+              {answer === quiz.correct ? 'Richtig! ' : 'Tipp · '}
+              {quiz.hints[answer]}
+            </p>
+          )}
+          <button className="film-pill film-go" onClick={closeQuiz}>
+            {answer === quiz.correct ? 'Weiter' : 'Überspringen'}
+          </button>
+        </div>
+      )}
+      {ended && (
+        <div className="film-finish">
+          <ChapterArt index={9} />
+          <h1>PhiRaum</h1>
+          <p>Die Mathematik der Spiralen</p>
+          <div>
+            <button className="film-pill film-go" onClick={() => enter()}>
+              Spiralen erforschen
+            </button>
+            <button className="film-pill" onClick={() => enter(true)}>
+              Lernstudio starten
+            </button>
+            <button className="film-pill" onClick={restart}>
+              <RotateCcw size={16} />
+              Erneut ansehen
+            </button>
+          </div>
+        </div>
+      )}
+      <div className="film-panel" hidden={!!quiz}>
+        <div className="film-caption" hidden={ended || (!captions && !trying && state === 'ready')}>
+          <h1>
+            {state === 'failed'
+              ? 'Der Film konnte nicht geladen werden'
+              : trying
+                ? trying.item.title(trying.value, trying.mode)
+                : title}
+          </h1>
+          <p>
+            {state === 'failed'
+              ? 'Prüfe die WebGL-Unterstützung oder versuche es erneut.'
+              : trying
+                ? trying.item.text(trying.value, trying.mode)
+                : text}
+          </p>
         </div>
         {trying && (
           <div className="film-try">
@@ -242,10 +536,14 @@ export function FilmPlayer({ controller, onEnd, onOpenModel }: FilmPlayerProps) 
                 max={range[1]}
                 step={trying.item.step}
                 value={trying.value}
-                style={{ '--done': `${((trying.value - range[0]) / (range[1] - range[0])) * 100}%` } as CSSProperties}
+                style={
+                  {
+                    '--done': `${((trying.value - range[0]) / (range[1] - range[0])) * 100}%`,
+                  } as CSSProperties
+                }
                 aria-label={trying.item.label}
                 aria-valuetext={trying.item.text(trying.value, trying.mode)}
-                onChange={e => moveTry(Number(e.currentTarget.value))}
+                onChange={(e) => moveTry(Number(e.currentTarget.value))}
               />
               <div className="film-ends" aria-hidden="true">
                 <span>{trying.item.ends[0]}</span>
@@ -264,10 +562,18 @@ export function FilmPlayer({ controller, onEnd, onOpenModel }: FilmPlayerProps) 
                     cancelAnimationFrame(motion.current);
                     applyTry({ ...trying, mode, value: 1 });
                   }}
-                >{name}</button>
+                >
+                  {name}
+                </button>
               ))}
               {trying.item.answer !== undefined && (
-                <button type="button" className="film-pill" onClick={() => glide(trying.value, trying.item.answer!, value => applyTry({ ...trying, value }))}>
+                <button
+                  type="button"
+                  className="film-pill"
+                  onClick={() =>
+                    glide(trying.value, trying.item.answer!, (value) => applyTry({ ...trying, value }))
+                  }
+                >
                   Auflösen
                 </button>
               )}
@@ -278,9 +584,37 @@ export function FilmPlayer({ controller, onEnd, onOpenModel }: FilmPlayerProps) 
           </div>
         )}
         <div className="film-controls" hidden={state !== 'ready' || Boolean(trying)}>
-          <button ref={playButton} type="button" className="film-play" onClick={() => play(!playing)} aria-label={playLabel} title={`${playLabel} (Leertaste)`}>
-            {playing ? <Pause size={20} aria-hidden="true" /> : ended
-              ? <RotateCcw size={20} aria-hidden="true" /> : <Play size={20} aria-hidden="true" />}
+          <button
+            className="film-skip"
+            aria-label="10 Sekunden zurück"
+            onClick={() => seek(time.current - 10)}
+          >
+            <SkipBack size={14} />
+            10
+          </button>
+          <button
+            ref={playButton}
+            type="button"
+            className="film-play"
+            onClick={() => play(!playing)}
+            aria-label={playLabel}
+            title={`${playLabel} (Leertaste)`}
+          >
+            {playing ? (
+              <Pause size={20} aria-hidden="true" />
+            ) : ended ? (
+              <RotateCcw size={20} aria-hidden="true" />
+            ) : (
+              <Play size={20} aria-hidden="true" />
+            )}
+          </button>
+          <button
+            className="film-skip"
+            aria-label="10 Sekunden vor"
+            onClick={() => seek(time.current + 10)}
+          >
+            10
+            <SkipForward size={14} />
           </button>
           <div className="film-track">
             <input
@@ -291,24 +625,133 @@ export function FilmPlayer({ controller, onEnd, onOpenModel }: FilmPlayerProps) 
               step={0.05}
               defaultValue={0}
               aria-label="Stelle im Film"
-              aria-valuetext={`${clock(time.current)}, ${FILM.chapters[chapter].label}`}
+              aria-valuetext={`${clock(stamp)}, ${FILM.chapters[chapter].label}`}
               onPointerDown={() => play(false)}
-              onInput={e => { play(false); seek(Number(e.currentTarget.value)); }}
+              onInput={(e) => {
+                play(false);
+                seek(Number(e.currentTarget.value));
+              }}
             />
-            <div className="film-chapters">
-              {FILM.chapters.map((c, i) => (
-                <button
-                  key={c.label}
-                  type="button"
-                  style={{ left: `${(c.from / FILM.duration) * 100}%` }}
-                  aria-current={i === chapter ? 'step' : undefined}
-                  onClick={() => seek(c.from)}
-                >{c.label}</button>
+            <div className="film-ticks" aria-hidden="true">
+              {FILM.chapters.map((c) => (
+                <i key={c.from} style={{ left: (c.from / FILM.duration) * 100 + '%' }} />
               ))}
+              {TRIES.map((item) => (
+                <b
+                  key={item.id}
+                  style={{
+                    left: (item.from / FILM.duration) * 100 + '%',
+                    width: ((item.to - item.from) / FILM.duration) * 100 + '%',
+                  }}
+                />
+              ))}
+            </div>
+            <div className="film-meta">
+              <span>{FILM.chapters[chapter].label}</span>
+              <span>
+                {clock(stamp)} / {clock(FILM.duration)}
+              </span>
             </div>
           </div>
         </div>
       </div>
+      {menu && (
+        <dialog className="film-drawer" ref={drawer} onCancel={() => setMenu(undefined)}>
+          <header>
+            <h2>{menu === 'chapters' ? 'Kapitel' : menu === 'text' ? 'Transkript' : 'Einstellungen'}</h2>
+            <button onClick={() => setMenu(undefined)} aria-label="Menü schließen">
+              <X />
+            </button>
+          </header>
+          {menu === 'chapters' ? (
+            <>
+              <p>
+                Vom Punkt zur Galaxie · 2:30
+                <br />
+                Türkise Abschnitte markieren Experimente.
+              </p>
+              {FILM.chapters.map((c, i) => (
+                <button
+                  className="film-row"
+                  key={c.label}
+                  aria-current={i === chapter ? 'step' : undefined}
+                  onClick={() => pauseSeek(c.from)}
+                >
+                  <ChapterArt index={i} />
+                  {c.label}
+                  <span>{clock(c.from)}</span>
+                </button>
+              ))}
+              <h3>Experimente</h3>
+              {TRIES.map((item) => (
+                <button
+                  className="film-row"
+                  key={item.id}
+                  onClick={() => {
+                    setMenu(undefined);
+                    openTry(item);
+                  }}
+                >
+                  {item.id === 'arme' ? 'Arme zählen' : item.id[0].toUpperCase() + item.id.slice(1)}
+                  <span>{clock(item.from)}</span>
+                </button>
+              ))}
+            </>
+          ) : menu === 'text' ? (
+            <>
+              <button className="film-row" onClick={() => setMenu('settings')}>
+                ← Einstellungen
+              </button>
+              {transcript.map((c) => (
+                <button key={c.from} className="film-line" onClick={() => pauseSeek(c.from)}>
+                  <b>
+                    {clock(c.from)} · {c.title}
+                  </b>
+                  {c.body}
+                </button>
+              ))}
+            </>
+          ) : (
+            <>
+              <button className="film-row" onClick={switchMode}>
+                Lernmodus<span>{study ? 'An' : 'Aus'}</span>
+              </button>
+              <p>
+                Im Lernmodus gibt es neun Denkpausen und Aufgaben. Bei 0,6× dauert der Film gut vier Minuten
+                zuzüglich deiner Antworten.
+              </p>
+              <label className="film-row">
+                Tempo
+                <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
+                  {[0.5, 0.6, 0.75, 1, 1.5].map((x) => (
+                    <option key={x} value={x}>
+                      {String(x).replace('.', ',')}×
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button className="film-row" onClick={() => setCaptions(!captions)}>
+                Untertitel<span>{captions ? 'An' : 'Aus'}</span>
+              </button>
+              <button className="film-row" onClick={() => setReduced(!reduced)}>
+                Weniger Bewegung<span>{reduced ? 'An' : 'Aus'}</span>
+              </button>
+              <button className="film-row" onClick={() => setMenu('text')}>
+                Transkript öffnen
+              </button>
+              <button className="film-row" onClick={share}>
+                Link zur Filmstelle kopieren
+                <Link size={16} />
+              </button>
+              <p role="status">{copied}</p>
+              <p>
+                Ziehe das Bild zum Drehen. Leertaste für Start und Pause, Pfeiltasten für Kapitel. Mit Esc
+                verlässt du den Film.
+              </p>
+            </>
+          )}
+        </dialog>
+      )}
     </section>
   );
 }

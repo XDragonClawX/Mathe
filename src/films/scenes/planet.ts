@@ -27,13 +27,13 @@ function stormGeometry(): THREE.BufferGeometry {
       const ragged = 0.5 + 0.25 * Math.sin(phase * 7 + r * 19) + 0.25 * Math.sin(phase * 11 - r * 31);
       const bands = smooth(arm + 0.22 * (ragged - 0.5), 0.3, 0.8);
       const core = 1 - smooth(r, 0.12, 0.42);
-      const eye = smooth(r, 0.035, 0.075);
+      const eye = smooth(r, 0.052, 0.09);
       const cover = Math.max(bands, core) * eye * (1 - smooth(r, 0.6 + 0.3 * arm, 1));
       const wall = Math.exp(-(((r - 0.095) / 0.05) ** 2));
       // Die Scheibe liegt auf der gekrümmten Erde
       const bend = Math.sqrt(1 / STORM_SIZE ** 2 - r * r) - 1 / STORM_SIZE;
       return {
-        z: bend + 0.012 + (0.05 * cover + 0.05 * wall) * eye,
+        z: bend + 0.012 + (0.075 * cover + 0.07 * wall) * eye,
         color: c.lerpColors(gap, cloud, cover),
         alpha: cover * 0.96,
       };
@@ -91,7 +91,20 @@ export function createPlanet(): FilmPart {
   const dotMaterial = new THREE.MeshBasicMaterial({ color: '#a9d66f', transparent: true, depthWrite: false });
   const dots = landDots(dotMaterial);
   dots.renderOrder = 2;
-  globe.add(...body, dots);
+  // Grazing light at the limb, leaving the grid visible through the atmosphere.
+  const air = new THREE.ShaderMaterial({
+    transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+    uniforms:{intensity:{value:0}},
+    vertexShader:`varying float edge;
+      void main(){ vec4 p=modelViewMatrix*vec4(position,1.);
+      edge=pow(1.-clamp(dot(normalize(normalMatrix*normal),normalize(-p.xyz)),0.,1.),3.);
+      gl_Position=projectionMatrix*p; }`,
+    fragmentShader:`uniform float intensity;varying float edge;
+      void main(){gl_FragColor=vec4(.20,.64,1.,edge*intensity);}`
+  });
+  const rim=new THREE.Mesh(sphere,air);
+  rim.scale.setScalar(1.015); rim.renderOrder=4;
+  globe.add(...body, dots,rim);
   const coasts = coastLines(1.003).map(points => new FilmLine(points, '#f2dfa8', 1.5));
   coasts.forEach(line => { line.mesh.renderOrder = 2; globe.add(line.mesh); });
 
@@ -106,6 +119,12 @@ export function createPlanet(): FilmPart {
   const storm = new THREE.Mesh(stormGeometry(), clouds);
   storm.renderOrder = 3;
   const spiral = new SpiralOverlay();
+  const wind=Array.from({length:42},(_,i)=>{
+    const line=new FilmLine(new Array(27).fill(0),'#91e7ff',1.45);
+    line.mesh.renderOrder=4;
+    spin.add(line.mesh);
+    return line;
+  });
   spin.add(storm, spiral.mesh);
 
   return {
@@ -118,13 +137,25 @@ export function createPlanet(): FilmPart {
       const fade = 1 - linear(away, 0.9, 0.99);
       group.visible = show > 0.001 && fade > 0.001;
       if (!group.visible) return;
-      sea.show = far.show = clouds.show = show * fade;
-      dotMaterial.opacity = 0.42 * show * fade;
-      coasts.forEach(line => line.show(1, 0.7 * show * fade));
+      sea.show = far.show = show * fade * mix(0.24,1,out);
+      clouds.show=show*fade*mix(0.76,1,out);
+      dotMaterial.opacity = mix(0.09,0.48,out)*show*fade;
+      coasts.forEach(line => line.show(1, mix(0.26,0.94,out)*show*fade));
 
+      air.uniforms.intensity.value=out*fade*0.83;
+      wind.forEach((line,i)=>{
+        const travel=(i/42+(view.reduced?0:t*0.08))%1;
+        line.show(1,show*(1-out)*Math.sin(Math.PI*travel)*0.84);
+        if(out===1)return;
+        line.move(j=>{
+          const r=0.93-0.8*travel-j*0.0016;
+          const a=armAngle(r,STORM_GROWTH)+(i%3)*Math.PI*2/3;
+          return [r*Math.cos(a),r*Math.sin(a),0.17-r*r*0.095];
+        });
+      });
       const close = Math.min(view.w * 0.42, view.h * 0.29) / STORM_SIZE;
       const whole = Math.min(view.w * 0.38, view.h * 0.265);
-      const scale = close * (whole / close) ** out * Math.exp(2.4 * (1 - near) - 4.6 * away);
+      const scale = close * (whole / close) ** out * Math.exp((view.reduced?0.4:2.4) * (1 - near) - (view.reduced?0.4:4.6) * away);
       globe.scale.setScalar(scale);
       // Anfangs liegt der Sturm in der Bildmitte, am Ende der ganze Planet
       globe.position.z = -scale * (1 - out) - 2.4 * (1 - near);
@@ -132,7 +163,7 @@ export function createPlanet(): FilmPart {
       const lat = mix(STORM_AT.lat, VIEW_AT.lat, out);
       globe.rotation.set(lat * RAD, -lon * RAD, 0);
 
-      spin.rotation.z = -0.22 * (t - CUE.toStorm);
+      spin.rotation.z = (view.reduced?0:-0.16) * (t - CUE.toStorm);
       const growth = mix(hand ?? GOLDEN_GROWTH, STORM_GROWTH, ramp(t, CUE.stormRefit, CUE.stormRefitEnd));
       spiral.bend(growth, STORM_GROWTH, armAngle(EDGE, STORM_GROWTH), EDGE, 0.08);
       spiral.show(

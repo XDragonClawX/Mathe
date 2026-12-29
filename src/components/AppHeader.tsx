@@ -143,7 +143,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             <Orbit aria-hidden="true" size={19}/><span>Wissenskarte<small>Verbindungen zwischen Modellen erkunden</small></span>
           </button>
           <button type="button" onClick={onOpenFilm}>
-            <Clapperboard aria-hidden="true" size={19}/><span>Film<small>Vom Punkt zur Galaxie · 1½ Minuten</small></span>
+            <Clapperboard aria-hidden="true" size={19}/><span>Film<small>Vom Punkt zur Galaxie · 2½ Minuten</small></span>
           </button>
         </MenuPanel>
       )}

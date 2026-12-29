@@ -2413,7 +2413,7 @@ export class MathSceneController {
       this.lastTime = now;
 
       if (this.film) {
-        const running = this.film.update(delta);
+        const running = this.film.update(Math.min(0.25, frameSeconds));
         if (running) this.watchFrameRate(frameSeconds);
         this.drawFilm(this.film);
         if (running || this.renderRequested) this.scheduleNextFrame();

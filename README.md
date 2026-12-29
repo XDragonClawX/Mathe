@@ -36,3 +36,16 @@ Die lokale Entwicklung läuft standardmäßig unter http://127.0.0.1:3000/.
 - Die Kataloge in `src/patterns` enthalten Lernziele, Versuche, Beispiele und Transferfragen. Zu jeder falschen Antwort gehört ein eigener Hinweis in `transferQuestions.ts`.
 - Die fünf kompakten Beispiele nutzen zusätzlich `studio.ts`, `Studio.tsx` und `StudioGraph.tsx`.
 - `tests/studio.mjs` prüft die Unterrichtsdaten und ist in die reguläre Testsuite eingebunden.
+
+## Film · Vom Punkt zur Galaxie
+
+Der Film startet über „Film“, auf dem Smartphone über „Lernen“. Die Grafik wird direkt in der WebGL-Szene berechnet. Der Film enthält keine Tonspur.
+
+- Im Kino dauert der Film 2 Minuten und 30 Sekunden. Im Lernmodus ist das Grundtempo 0,6×. Dazu kommen neun Denkpausen mit direkter Rückmeldung.
+- Die Kapitelübersicht enthält zehn Szenen und fünf Experimente. Die türkisfarbenen Abschnitte unter der Zeitleiste markieren die Experimente.
+- Einstellungen bieten Tempo, Untertitel, Transkript, reduzierte Bewegung und einen Link zur aktuellen Stelle. Ein Klick im Transkript springt zur Szene.
+- Mit der Leertaste startest oder pausierst du die Wiedergabe. Die Pfeiltasten wechseln das Kapitel, sofern der Fokus außerhalb eines Reglers liegt. Ziehen im Bild pausiert und dreht die 3D-Ansicht.
+- In einer Szene kannst du das zugehörige Modell oder sein Lernstudio öffnen. „Zurück zum Film“ führt zur gespeicherten Sekunde zurück. Die Kugelverteilung und das Vektorfeld sind weiterführende Modelle zur Erde und zum Sturm.
+- Ein Link mit `#/film/punkt-zur-galaxie?t=71&lernen=1` öffnet die Schale bei 1:11 im Lernmodus. Ohne Zeitangabe startet der Film automatisch, sofern die Bewegungseinstellung des Geräts dies zulässt.
+
+Die Radiusfaktoren zeigen das Verhältnis zweier Radien entlang einer Modellkurve im Winkelabstand 2π. Das Modell beschreibt keine zeitliche Wachstumsrate. Für jedes Objekt gelten eigene Annahmen und Maßstäbe.

@@ -84,11 +84,24 @@ export function createSunflower(): FilmPart {
   flower.add(base);
   [seeds, petals, sepals].forEach(mesh => { mesh.frustumCulled = false; flower.add(mesh); });
 
+  const guides = new THREE.Group();
+  flower.add(guides);
+  const familyLines=[21,34].flatMap(step=>Array.from({length:step},(_,k)=>{
+    const pts=[];
+    for(let i=k;i<SEEDS-35;i+=step){
+      const r=Math.sqrt((SEEDS-i)/SEEDS);
+      pts.push(new THREE.Vector3(r*Math.cos(i*ANGLE),r*Math.sin(i*ANGLE),0.17));
+    }
+    const geometry=new THREE.BufferGeometry().setFromPoints(new THREE.CatmullRomCurve3(pts).getPoints(48));
+    const line=new THREE.Line(geometry,new THREE.LineBasicMaterial({color:step===21?'#ffc45c':'#59f2e4',transparent:true,depthWrite:false}));
+    guides.add(line);
+    return line;
+  }));
   const ranks = { 21: armRanks(21), 34: armRanks(34) };
   const young = new THREE.Color('#b5e06a'), middle = new THREE.Color('#e08a3a'), old = new THREE.Color('#ffc45c');
   const armColors = {
-    21: ['#ffc45c', '#4fc3d9', '#f3ead8'].map(c => new THREE.Color(c)),
-    34: ['#ffc45c', '#4fc3d9'].map(c => new THREE.Color(c)),
+    21: ['#ffbb40', '#ffde8a'].map(c => new THREE.Color(c)),
+    34: ['#58f1e0', '#43bad0'].map(c => new THREE.Color(c)),
   };
   const matrix = new THREE.Matrix4(), color = new THREE.Color(), dark = new THREE.Color('#4a3626');
   const at = new THREE.Vector3(), size = new THREE.Vector3();
@@ -119,7 +132,8 @@ export function createSunflower(): FilmPart {
     for (let i = 0; i < SEEDS; i++) {
       const { age, u, from: bead, r: home, way } = places[i];
       // Die Spirale zerfällt in Kerne, von innen her suchen sie ihren Platz
-      const born = ramp(t, CUE.seeds + 0.5 * u, CUE.seeds + 0.6 + 0.5 * u);
+      const delay=age<6?age*0.13:0.78+0.58*Math.sqrt(u);
+      const born = ramp(t, CUE.seeds + delay, CUE.seeds + delay + 0.28);
       const go = ramp(t, CUE.seeds + 0.9 + 1.4 * u, CUE.seeds + 3.9 + 1.4 * u);
       const r = mix(bead.r * SPIRAL, home, go);
       const a = bead.a + way * go;
@@ -134,6 +148,7 @@ export function createSunflower(): FilmPart {
         const own = rank < lit ? armColors[arms][rank % armColors[arms].length] : dark;
         color.lerp(own, strength * 0.92);
       }
+      if(t>=58) color.lerp(dark,pulse(t,58,58.4,59.6,60)*0.84);
       seeds.setColorAt(i, color);
     }
     seeds.instanceMatrix.needsUpdate = true;
@@ -162,6 +177,9 @@ export function createSunflower(): FilmPart {
       group.visible = t > CUE.seeds && away < 0.999;
       if (!group.visible) return;
       placeSeeds(t);
+      const both=pulse(t,58,58.4,59.7,60.6);
+      guides.visible=both>0;
+      familyLines.forEach(l=>l.material.opacity=both*0.85);
       placeLeaves(petals, t, PETALS, 0.8, -0.02, 0);
       placeLeaves(sepals, t, SEPALS, 0.88, -0.1, 0.2);
       const counting = pulse(t, CUE.arms21 - 0.8, CUE.arms21, CUE.armsEnd - 0.6, CUE.armsEnd + 0.4);
@@ -171,10 +189,10 @@ export function createSunflower(): FilmPart {
       seedMaterial.fill = Math.max(mix(0.16, 0.75, counting), string);
       petalMaterial.light = mix(1, 0.75, counting);
       // Mit der Schale schrumpfen, bis nur ein heller Punkt bleibt
-      flower.scale.setScalar(discRadius(view) * Math.exp(-3.6 * away));
+      flower.scale.setScalar(discRadius(view) * (1-0.995*pulse(t,47.9,48.25,50.7,51)) * Math.exp((view.reduced?-0.8:-3.6) * away));
       // Von schräg vorn ansehen, zum Zählen gerade von oben
       const lean = pulse(t, CUE.seeds + 2.5, CUE.petalsEnd - 1, CUE.arms21 - 1.2, CUE.arms21);
-      flower.rotation.set(-0.85 * lean, 0, 0.25 * lean);
+      flower.rotation.set(view.reduced?0:-0.65 * lean, 0, view.reduced?0:0.25 * lean);
     },
     dispose: () => disposeGroup(group),
   };

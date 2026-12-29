@@ -104,7 +104,10 @@ export function createNautilus(): FilmPart {
   }
   const rim = new FilmLine(edge, '#ffe6c2', 2.4);
   const spiral = new SpiralOverlay();
-  shell.add(rim.mesh, spiral.mesh);
+  const reference = new SpiralOverlay();
+  reference.bend(GOLDEN_GROWTH,SHELL_GROWTH,END,1,0.025);
+  reference.mesh.material.linewidth=2.2;
+  shell.add(rim.mesh, spiral.mesh,reference.mesh);
 
   body.geometry.computeBoundingBox();
   const box = body.geometry.boundingBox!;
@@ -123,6 +126,7 @@ export function createNautilus(): FilmPart {
       material.show = light * fade;
       rim.show(1, 0.55 * light * (1 - linear(away, 0.2, 0.7)));
 
+      reference.show(1,ramp(t,CUE.refit,CUE.refitEnd)*(1-ramp(t,78,79)));
       const growth = mix(hand ?? GOLDEN_GROWTH, SHELL_GROWTH, ramp(t, CUE.refit, CUE.refitEnd));
       // Beide Spiralen treffen sich am Rand der Öffnung
       spiral.bend(growth, SHELL_GROWTH, END, 1, 0.02);
@@ -132,9 +136,9 @@ export function createNautilus(): FilmPart {
       );
 
       const fit = Math.min((view.w * 0.82) / width, (view.h * 0.56) / height);
-      const scale = fit * Math.exp(3.2 * (1 - near) - 4 * away);
+      const scale = fit * Math.exp((view.reduced?0.35:3.2) * (1 - near) - (view.reduced?0.5:4) * away);
       shell.scale.setScalar(scale);
-      shell.rotation.z = -1.5 * (1 - near) - 1.2 * away;
+      shell.rotation.z = view.reduced?0:-1.5 * (1 - near) - 1.2 * away;
       // Erst liegt die Blüte in der Mitte der Windungen, dann rückt die Schale ins Bild
       const settle = ramp(t, CUE.toShell + 2.4, CUE.shell) * (1 - ramp(t, CUE.toStorm, CUE.storm - 1.5));
       shell.position.set(-center.x * scale * settle, -center.y * scale * settle, -0.05);

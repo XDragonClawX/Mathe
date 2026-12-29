@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CUE } from '../pointToGalaxy';
 import { pulse, ramp } from '../types';
-import { disposeGroup, type FilmPart } from './shared';
+import { disposeGroup, FilmLine, type FilmPart } from './shared';
 
 const COUNT = 420;
 
@@ -57,18 +57,34 @@ export function createDust(): FilmPart {
     new THREE.SphereGeometry(1, 24, 16),
     new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.7, 2.1) })
   );
-  group.add(dust, point);
+  const ray = new FilmLine(Array.from({length:81},(_,i)=>[i/80,0,0]).flat(),'#ffd279',3);
+  const ring = new FilmLine(Array.from({length:97},(_,i)=>[Math.cos(i*Math.PI/48),Math.sin(i*Math.PI/48),0]).flat(),'#ffc565',1.5);
+  group.add(dust, point,ray.mesh,ring.mesh);
 
   return {
     group,
-    update(t) {
+    update(t,view) {
+      const k=ramp(t,3.3,7);
+      const size=Math.min(view.w*0.8,view.h*0.54)*0.45;
+      const a=view.reduced?0:0.18;
+      const x=-size*0.5*(Math.cos(a)-Math.sin(a)), y=-size*0.5*(Math.cos(a)+Math.sin(a));
+      ray.mesh.position.set(x*k,y*k,0);
+      ray.mesh.rotation.z=a;
+      ray.mesh.scale.setScalar(size);
+      ray.show(k,1-ramp(t,7,7.6));
+      point.position.set((x+size*Math.cos(a))*k*(1-ramp(t,7.6,9)),(y+size*Math.sin(a))*k*(1-ramp(t,7.6,9)),0);
+      ring.mesh.scale.setScalar(0.01+2*ramp(t,1.3,3.9));
+      ring.show(1,pulse(t,1.3,1.7,1.8,3.9));
+      uniforms.light.value=0.75*ramp(t,0,5)*(1-0.72*ramp(t,129,130));
+
       // Das Herauszoomen der Szenen, in natürlichen Logarithmen
       uniforms.zoom.value = 4 * ramp(t, CUE.squares, CUE.squaresEnd)
         + 3.2 * (ramp(t, CUE.toShell, CUE.shell) + ramp(t, CUE.toStorm, CUE.storm) + ramp(t, CUE.toEarth, CUE.earth)
           + ramp(t, CUE.toGalaxy, CUE.galaxy) + ramp(t, CUE.toPoint, CUE.point)) + t * 0.012;
+      if(view.reduced)uniforms.zoom.value=0;
       uniforms.scale.value = Math.min(2, window.devicePixelRatio || 1);
       // Der Punkt vom Anfang ist auch der Punkt am Ende
-      const glow = pulse(t, 0.2, 1.8, CUE.squares, CUE.squares + 2.4) + ramp(t, CUE.point - 1.6, CUE.point);
+      const glow = pulse(t, 0.2, 1.8, CUE.squares, CUE.squares + 0.5) + pulse(t, CUE.point - 1, CUE.point,146.2,147.2);
       point.visible = glow > 0.001;
       point.scale.setScalar(Math.max(0.0001, 0.055 * glow * (1 + 0.08 * Math.sin(t * 3))));
     },

@@ -65,7 +65,7 @@ assert.equal(filmTime(filmHash(46.126)), 46.13);
 assert.ok(isFilmHash(filmHash(46)) && !isFilmHash('#/nautilus?t=4'));
 assert.equal(filmTime('#/film/punkt-zur-galaxie?t=abc'), undefined);
 const linked = film.chapters.filter(c => c.model);
-assert.deepEqual(linked.map(c => c.model.id), ['fibonacci', 'nautilus', 'galaxy']);
+assert.deepEqual(linked.map(c => c.model.id), ['fibonacci', 'exponential2d', 'fibonacci', 'nautilus', 'vectorfield', 'fibSphere', 'galaxy', 'nautilus']);
 linked.forEach(({ model }) => assert.equal(PATTERN_MAP[model.id].shortLabel, model.name));
 
 // Eingreifen: jeder Reglerwert führt an eine Stelle derselben Szene, mit gültigem Text
@@ -132,3 +132,40 @@ for (const create of [createSunflower, createNautilus, createPlanet, createGalax
   sought.dispose();
 }
 console.log('Filme: alles in Ordnung');
+
+// Filmzeit und Lernpausen werden auch bei großen Zeitschritten genau getroffen.
+const { stops,transcript } = await import('../src/films/study.ts');
+const { FilmStage } = await import('../src/engine/filmStage.ts');
+assert.equal(film.duration,150);
+assert.equal(stops.length,9);
+assert.equal(film.chapters.length,10);
+assert.equal(tryAt(CUE.comparison),undefined);
+assert.equal(transcript.length,film.captions.length);
+assert.ok(transcript.every(c=>c.body.length>0 && !/undefined|NaN/.test(c.body)));
+assert.equal(filmTime(filmHash(71.7)+'&lernen=1'),71.7);
+const stage = new FilmStage(film,[]);
+stage.resize(390,844);
+let read;
+stage.onTime=(t,playing)=>{read={t,playing}};
+stage.rate=0.6;
+stage.play(true);
+stage.update(1);
+assert.deepEqual(read,{t:0.6,playing:true});
+for (const [i,q] of stops.entries()) {
+  assert(q.at > (stops[i-1]?.at ?? 0) && q.at < film.duration);
+  assert(q.choices[q.correct] && q.hints.length===q.choices.length && q.hints.every(Boolean));
+  stage.pauseAt=q.at;
+  stage.play(true);
+  stage.update(300);
+  assert.deepEqual(read,{t:q.at,playing:false});
+}
+stage.pauseAt=Infinity;
+stage.play(true);
+stage.update(300);
+assert.deepEqual(read,{t:150,playing:false});
+stage.rate=1.5;
+stage.play(true);
+stage.update(2);
+assert.deepEqual(read,{t:3,playing:true});
+stage.dispose();
+console.log('Kinomodus, Transkript, neun Denkpausen und Neustart geprüft.');

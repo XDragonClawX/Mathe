@@ -20,6 +20,15 @@ export class FilmStage {
   private readonly view: FilmView = { w: 1, h: 1 };
   private time = 0;
   private playing = false;
+  rate = 1;
+  reduced = false;
+  pauseAt = Infinity;
+  private readonly path = new THREE.CatmullRomCurve3([
+    [0,0,0.65],[0.12,0.04,0.28],[0,0,0],[-0.14,0.06,0.28],[0,0,0],
+    [0.14,-0.05,0.24],[0,0,0],[-0.1,0.08,0.18],[0,0,0]
+  ].map(p => new THREE.Vector3(...p)));
+  private readonly offset = new THREE.Vector3();
+  private readonly target = new THREE.Vector3();
   /** Von Hand eingestelltes Wachstum. Der Film rückt es bis `until` selbst zurecht. */
   private hand: { growth: number; until: number } | null = null;
   private yaw = 0;
@@ -68,16 +77,25 @@ export class FilmStage {
   /** Bild für den nächsten Moment vorbereiten. Meldet, ob es weitergeht. */
   update(delta: number): boolean {
     if (this.playing) {
-      this.time = Math.min(this.film.duration, this.time + delta);
+      this.time = Math.min(this.film.duration,this.pauseAt, this.time + delta*this.rate);
+      if(this.time>=this.pauseAt)this.playing=false;
       this.yaw = THREE.MathUtils.damp(this.yaw, 0, 2.5, delta);
       this.pitch = THREE.MathUtils.damp(this.pitch, 0, 2.5, delta);
       if (this.time >= this.film.duration) this.playing = false;
     }
     if (this.playing && this.hand && this.time >= this.hand.until) this.hand = null;
+    const t=this.time;
+    const track=2*ramp(t,0,8)+2*ramp(t,35,48)+2*ramp(t,59,68)+2*ramp(t,95,118);
+    this.path.getPoint(track/8,this.offset);
+    if(this.reduced)this.offset.set(0,0,0);
+    this.camera.position.copy(this.offset);
+    this.camera.position.z+=DISTANCE;
+    this.camera.lookAt(this.target);
     this.world.rotation.set(this.pitch, this.yaw, 0);
     const tone = this.backdrop.material.uniforms.uTone.value as THREE.Color;
     tone.copy(this.tones[0].color);
     for (const mood of this.tones) tone.lerp(mood.color, ramp(this.time, mood.from, mood.from + 3));
+    this.view.reduced=this.reduced;
     this.parts.forEach(part => part.update(this.time, this.view, this.hand?.growth));
     this.onTime?.(this.time, this.playing);
     return this.playing;

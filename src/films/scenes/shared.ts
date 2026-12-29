@@ -5,7 +5,7 @@ import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { fitOf } from '../growth';
 
 /** Sichtbare Fläche in der Bildebene */
-export interface FilmView { w: number; h: number }
+export interface FilmView { w: number; h: number; reduced?:boolean }
 
 export interface FilmPart {
   group: THREE.Group;
@@ -50,7 +50,7 @@ export class FilmLine {
 }
 
 const LOOSE = new THREE.Color('#ff9a1a').multiplyScalar(1.9);
-const FITTING = new THREE.Color('#1fe07c').multiplyScalar(1.8);
+const FITTING = new THREE.Color('#38e5d4').multiplyScalar(1.8);
 
 /** Die Spirale zum Anlegen: hell, immer obenauf, mit veränderlichem Wachstum. Wo sie passt, wird sie grün. */
 export class SpiralOverlay {
