@@ -162,7 +162,7 @@ import { enableTasks, useTasksEnabled } from './hooks/useTasksEnabled';
 import { adjacentPattern } from './patterns/categories';
 import { EdgeSwipe } from './components/EdgeSwipe';
 
-const DEFAULT_PATTERN: PatternId = 'linear2d';
+const DEFAULT_PATTERN: PatternId = 'torusknot';
 
 const ShareMenu = lazy(() => import('./components/ShareMenu').then(m => ({ default: m.ShareMenu })));
 const FormulaBar = lazy(() => import('./components/FormulaBar').then(m => ({ default: m.FormulaBar })));
@@ -171,6 +171,7 @@ const FilmPlayer = lazy(() => import('./components/FilmPlayer').then(m => ({ def
 const Presentation = lazy(() => import('./components/Presentation').then(m => ({ default: m.Presentation })));
 const CommandPalette = lazy(() => import('./components/CommandPalette').then(m => ({ default: m.CommandPalette })));
 const KnowledgeMap = lazy(() => import('./components/KnowledgeMap'));
+const Studio = lazy(() => import('./components/Studio'));
 const LearningEntry = lazy(() => import('./components/LearningEntry'));
 const PointInspector = lazy(() => import('./components/PointInspector').then(m => ({ default: m.PointInspector })));
 const GoldenSpiralOverlay = lazy(() => import('./components/GoldenSpiralOverlay').then(m => ({ default: m.GoldenSpiralOverlay })));
@@ -281,6 +282,8 @@ export default function App() {
   const [desktopValues, setDesktopValues] = useState(true);
   const [compactValues, setCompactValues] = useState(false);
   const [labOpen, setLabOpen] = useState(false);
+  const [guided, setGuided] = useState(false);
+  useEffect(() => { if (!labOpen) setGuided(false); }, [labOpen]);
   const seriesBook = useRef<SeriesBook>({});
   const [discoveries, setDiscoveries] = useState<ReadonlySet<PatternId>>(() =>
     loadDiscoveries()
@@ -379,6 +382,7 @@ export default function App() {
   /** Aus dem Film geöffnetes Modell. Ein Schritt zurück im Verlauf liegt der Film. */
   const [filmModel, setFilmModel] = useState<PatternId | null>(null);
   const hashRef = useRef('');
+  const [studioOpen, setStudioOpen] = useState(false);
   const [learnOpen, setLearnOpen] = useState(false);
   const [walk, setWalk] = useState<WalkId | null>(null);
   const walkOrigin = useRef<HTMLElement | null>(null);
@@ -552,7 +556,7 @@ export default function App() {
   const live = liveOn && hasLiveMath(patternId) && !walk && !activeTour && !stepExplain && !presenting && !mapOpen
     && !webglError && !contextLost && !patternError;
   const { enabled: tasksEnabled } = useTasksEnabled();
-  useEffect(() => { if (!tasksEnabled) setLabOpen(false); }, [tasksEnabled]);
+  useEffect(() => { if (!tasksEnabled && !guided) setLabOpen(false); }, [tasksEnabled, guided]);
   // Unterrichtslink (#/pi?start=unterricht): Erklärung offen, Aufgaben eingeschaltet
   useEffect(() => {
     if (!/[?&]start=unterricht\b/.test(window.location.hash)) return;
@@ -710,8 +714,8 @@ export default function App() {
   }, [initialView]);
 
   useEffect(() => {
-    synthRef.current?.setScenePaused(mapOpen || learnOpen || filmOpen || contextLost || webglError || Boolean(patternError));
-  }, [mapOpen, learnOpen, filmOpen, contextLost, webglError, patternError]);
+    synthRef.current?.setScenePaused(mapOpen || studioOpen || learnOpen || filmOpen || contextLost || webglError || Boolean(patternError));
+  }, [mapOpen, studioOpen, learnOpen, filmOpen, contextLost, webglError, patternError]);
 
   // Mount layers after the controller effect has populated controllerRef.
   const [particlesVisible, handleToggleParticles] = useSceneLayer(controllerRef, 'particles', setLayerError);
@@ -825,8 +829,8 @@ export default function App() {
   ]);
 
   useEffect(() => {
-    controllerRef.current?.setMapOpen(mapOpen || learnOpen);
-  }, [mapOpen, learnOpen]);
+    controllerRef.current?.setMapOpen(mapOpen || studioOpen || learnOpen);
+  }, [mapOpen, studioOpen, learnOpen]);
 
   useLayoutEffect(() => {
     const dialog = mapDialog.current;
@@ -1239,6 +1243,7 @@ export default function App() {
   // Browser back/forward and hand-edited URLs
   useEffect(() => {
     const onPopState = () => {
+      setStudioOpen(false);
       setMapOpen(false);
       setFilmModel(null);
       const toFilm = isFilmHash(window.location.hash);
@@ -1672,6 +1677,15 @@ export default function App() {
     }
     if (is2D) handleResetGrowth();
   };
+  // Wait for the selected model before applying its controls and formula.
+  const pendingStudio = useRef<{id:PatternId; values:Record<string,number>} | null>(null);
+  useLayoutEffect(() => {
+    const pending = pendingStudio.current;
+    if (studioOpen || !pending || pending.id !== patternId) return;
+    pendingStudio.current = null;
+    applyExperiment(pending.values, patternId === 'plotter2d' ? 'sin(x)' : undefined);
+  }, [studioOpen, patternId, applyExperiment]);
+
   const undoValues = useCallback(() => {
     stopParamAnimation();
     valueHistory.undo();
@@ -1853,6 +1867,15 @@ export default function App() {
         } as CSSProperties
       }
     >
+      {studioOpen && <OptionalPanel label="Lernstudio" onClose={() => setStudioOpen(false)}>
+        <Studio initial={patternId} onClose={() => setStudioOpen(false)}
+          done={quizSolved} solve={markQuizSolved} discover={markDiscovered}
+          onResearch={(id,values) => {
+            pendingStudio.current = {id,values};
+            handleSelectPattern(id);
+            setStudioOpen(false);
+          }}/>
+      </OptionalPanel>}
       {/* Full-viewport 3D Canvas Container */}
       <div
         ref={mountRef}
@@ -2135,6 +2158,19 @@ export default function App() {
             </dialog>
           )}
           <AppHeader
+            onStudio={() => {
+              cancelTween();
+              stopParamAnimation();
+              if (micStatus !== 'off') stopMic();
+              setModelMenuOpen(false);
+              setOpenMenu(null);
+              setCompactValues(false);
+              if (activeTour) setActiveTour(null);
+              if (stepExplain) handleExitStepExplain();
+              if (labOpen && guided) { closeLab(); return; }
+              setGuided(true);
+              setLabOpen(true);
+            }}
             desktop={desktop}
             patternId={patternId}
             activePattern={activePattern}
@@ -2346,7 +2382,7 @@ export default function App() {
             <TourOverlay
               tour={activeTour.tour}
               stepIndex={activeTour.stepIndex}
-              autoAdvance={activeTour.autoAdvance && !mapOpen && !learnOpen}
+              autoAdvance={activeTour.autoAdvance && !studioOpen && !mapOpen && !learnOpen}
               palette={activePalette}
               shiftX={viewShift}
               onStep={handleStepTour}
@@ -2403,7 +2439,12 @@ export default function App() {
           {labOpen && (
             <ErrorBoundary fallback={<p role="status" className="fixed top-20 left-4 z-20 text-white">Experiment konnte nicht geladen werden.</p>}>
               <Suspense fallback={null}>
-                <ExperimentPanel key={patternId} id={patternId} values={activeValues}
+                <ExperimentPanel key={patternId + (guided ? '-studio' : '')} id={patternId} values={activeValues}
+                  studio={guided ? {
+                    done:quizSolved, solve:markQuizSolved,
+                    examples:()=>{setLabOpen(false);setStudioOpen(true);},
+                    research:()=>setGuided(false),
+                  } : undefined}
                   guide={guideLab} book={seriesBook.current}
                   note={learningNotes[patternId] ?? ''} onNote={text=>saveNote(patternId,text)}
                   onExplain={startWalk} onProgress={() => { setLabOpen(false); openLearn(); }}

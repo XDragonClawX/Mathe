@@ -1,3 +1,4 @@
+import './studio.mjs';
 import { bridge, connections, connectionCount, knowledgePath, routeTour } from '../src/patterns/knowledgeGraph.ts';
 import { worldFor, WORLDS } from '../src/patterns/worlds.ts';
 import assert from 'node:assert/strict';

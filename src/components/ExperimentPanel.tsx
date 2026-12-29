@@ -1,3 +1,4 @@
+import { ModelLesson, type StudioActions } from './ModelLesson';
 import { learningGoals } from '../patterns/learningGoals';
 import { recordReview } from '../utils/reviews';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
@@ -18,6 +19,7 @@ import { formatExponentialFormula, formatLinearFormula, formatParabolaFormula } 
 
 type Values = Record<string, number>;
 interface Props {
+  studio?: StudioActions;
   guide: Guide;
   note: string;
   onNote: (text:string) => void;
@@ -34,7 +36,7 @@ interface Props {
   onClose: () => void;
 }
 
-export default function ExperimentPanel({ guide, note, onNote, id, values, formula, seen, onApply, onComplete, onNext, onClose, book, onExplain, onProgress }: Props) {
+export default function ExperimentPanel({ studio, guide, note, onNote, id, values, formula, seen, onApply, onComplete, onNext, onClose, book, onExplain, onProgress }: Props) {
   const { key, question, target, answer, distractor, why } = EXPERIMENTS[id];
   const param = PATTERN_MAP[id].params.find(p => p.key === key)!;
   const { min, max, step } = param;
@@ -60,7 +62,7 @@ export default function ExperimentPanel({ guide, note, onNote, id, values, formu
   const aligned = standard && (id !== 'plotter2d' || formula === 'sin(x)') && matchesExperiment(id, values, baseline);
   const reached = aligned && Math.abs(value - target) < 1e-6;
   const next = nextDiscovery(id, seen);
-  const result = standard ? observation(id, values) : undefined;
+  const result = standard && (id !== 'plotter2d' || formula === 'sin(x)') ? observation(id, values) : undefined;
   const guiding = mode === 'Vermuten' && guess && !solved;
   useGuide(guide,id,guiding ? key : '');
   const drag = guiding && handleFor(id,key);
@@ -119,6 +121,13 @@ export default function ExperimentPanel({ guide, note, onNote, id, values, formu
     setRetry(false);
     setSolved(false);
   }
+
+  if (studio) return (
+    <aside ref={panel} className="lab model-lesson" aria-label="Lernstudio">
+      <ModelLesson {...studio} {...{id, values, onClose, onComplete, onNext, applyTrial, reached, start, result, guide}}
+        onRestore={() => onApply(original.current.values, original.current.formula)} />
+    </aside>
+  );
 
   return (
     <aside ref={panel} className="lab" aria-labelledby="lab-heading">

@@ -2,6 +2,7 @@ import { MODEL_CATALOG } from '../patterns/catalog';
 import { LIBRARY_SECTIONS, type LibrarySection } from './librarySections';
 import React from 'react';
 import {
+  GraduationCap,
   Orbit,
   ChevronDown,
   ChevronLeft,
@@ -43,6 +44,7 @@ interface AppHeaderProps {
   onOpenFilm: () => void;
   /** Gesetzt, solange das Modell aus dem Film heraus geöffnet ist */
   onReturnToFilm?: () => void;
+  onStudio: () => void;
   onOpenLearn: () => void;
   onCloseMenu: () => void;
   onToggleMenu: (id: HeaderMenuId) => void;
@@ -63,6 +65,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   onOpenMap,
   onOpenFilm,
   onReturnToFilm,
+  onStudio,
   onOpenLearn,
   onToggleMenu,
   onCloseMenu,
@@ -72,7 +75,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   return (
     <>
       <header className="museum-header">
-        <div className="museum-brand" aria-label="PhiRaum">
+        <button type="button" className="museum-brand" aria-label="PhiRaum Lernstudio öffnen" title="Lernstudio öffnen" onClick={onStudio}>
           <svg width="35" height="35" viewBox="-20 -20 40 40" fill="none" aria-hidden="true">
             {Array.from({ length: 13 }, (_, i) => (
               <ellipse key={i} cx="0" cy="-7.6" rx="5.6" ry="10.6"
@@ -81,8 +84,10 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             <circle r="2.1" fill="currentColor" />
           </svg>
           <span>PhiRaum</span>
-        </div>
+        </button>
         <nav className="museum-links" aria-label="Entdecken">
+          {desktop && <button type="button" id="phi-studio" aria-haspopup="dialog" aria-label="Lernstudio"
+            onClick={onStudio} title="Lernstudio öffnen"><GraduationCap size={18}/><span>Lernstudio</span></button>}
           {desktop && <button type="button" id="phi-learn" aria-label="Lernkonzept öffnen" aria-haspopup="dialog"
             onClick={onOpenLearn} title="Lernkonzept: Pfade, Wissens-Check, Begriffe & Notizen (E)">
             <BookMarked size={17} aria-hidden="true" /><span>Lernpfade</span>
@@ -130,6 +135,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           <button type="button" onClick={() => onToggleMenu('info')}>
             <BookOpen aria-hidden="true" size={19}/><span>Modell verstehen<small>{activePattern.shortLabel} · Erklärung und Herleitung</small></span>
           </button>
+          <button type="button" onClick={onStudio}><BookOpen size={19}/>Lernstudio</button>
           <button type="button" onClick={onOpenLearn}>
             <BookMarked aria-hidden="true" size={19}/><span>Lernpfade<small>Wissens-Check, Begriffe und Notizen</small></span>
           </button>

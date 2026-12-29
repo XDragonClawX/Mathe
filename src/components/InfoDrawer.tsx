@@ -243,7 +243,7 @@ export function InfoDrawer({
                 })}
               </div>
               {pickedOption !== null && (
-                <QuizFeedback question={activeQuestion} correct={pickedOption === activeQuestion.correctIndex}/>
+                <QuizFeedback selected={pickedOption} question={activeQuestion} correct={pickedOption === activeQuestion.correctIndex}/>
               )}
               {pickedOption !== null && pickedOption !== activeQuestion.correctIndex && (
                 <button type="button" className="text-xs underline underline-offset-4"

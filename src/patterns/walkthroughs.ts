@@ -69,7 +69,7 @@ export const WALKS: Record<WalkId, WalkStep[]> = {
     step({roll: 0.64, diameter: 1, speed: 0}, 'Zwei Durchmesser',
       'Bei 2 D liegt gut die Hälfte des Kreises flach auf der Linie – die Speiche dreht sich gleichmäßig mit.'),
     step({roll: 1, diameter: 1, speed: 0}, 'Drei Durchmesser und ein Rest',
-      'Nach einer vollen Umdrehung bleiben exakt 0,1416 D als goldenes Reststück übrig: U / D = π.'),
+      'Nach einer vollen Umdrehung bleiben ungefähr 0,1416 D als goldenes Reststück übrig: U / D = π.'),
   ],
   pi: [
     step({polygon: 4, focus: 0}, 'Mit einem Quadrat beginnen',
@@ -190,7 +190,7 @@ export const WALKS: Record<WalkId, WalkStep[]> = {
       'Jetzt bleibt pro Schritt etwa 67 % des vorigen Werts übrig. Die Kurve nähert sich der Null, ohne sie zu erreichen.'),
   ],
   parabola2d: [
-    step({a: 0.5, h: 0, k: 0}, 'Die Normalform im Ursprung',
+    step({a: 0.5, h: 0, k: 0}, 'Scheitel im Ursprung',
       'Mit Scheitelpunkt (0 | 0) berührt die Parabel die x-Achse genau einmal und verläuft symmetrisch zur y-Achse.'),
     step({a: 0.5, h: 2, k: -2}, 'Zwei Nullstellen erzeugen',
       'Ziehe den Scheitel nach rechts und nach unten. Die Parabel taucht unter die x-Achse und erhält zwei Nullstellen.'),

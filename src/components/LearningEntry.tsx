@@ -1382,7 +1382,7 @@ export default function LearningEntry({
 
                         {answered && (
                           <div className="learn-quiz-feedback">
-                            <QuizFeedback question={q} correct={isCorrect}/>
+                            <QuizFeedback selected={chosen} question={q} correct={isCorrect}/>
                             {!isCorrect && (
                               <button type="button" className="learn-text-link" onClick={() => setQuizChoices(prev => {
                                 const next = { ...prev };
@@ -1531,7 +1531,7 @@ export default function LearningEntry({
 
                         {answered && (
                           <div className="learn-quiz-feedback">
-                            <QuizFeedback question={q} correct={isCorrect}/>
+                            <QuizFeedback selected={chosen} question={q} correct={isCorrect}/>
                             {!isCorrect && (
                               <button type="button" className="learn-text-link" onClick={() => setQuizChoices(prev => {
                                 const next = { ...prev };

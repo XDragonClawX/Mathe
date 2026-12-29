@@ -50,6 +50,7 @@ export interface LearningQuizQuestion {
   prompt: string;
   options: [string, string, string];
   correctIndex: 0 | 1 | 2;
+  feedback?: Partial<Record<number,string>>;
   hint: string;
   explanation: string;
   actionLabel: string;
@@ -512,7 +513,7 @@ export const LEARNING_TRACKS: LearningTrack[] = [
     level: 'Einstieg',
     title: 'Muster erkennen & staunen',
     audience: 'Ohne Vorkenntnisse · ca. 10 Min.',
-    goal: 'Du erkennst, wie einfache Wachstumsregeln und Symmetrien Formen in Natur und Alltag optimal organisieren.',
+    goal: 'Du erkennst, wie aus einfachen Wachstumsregeln und Symmetrien komplexe Muster entstehen.',
     description:
       'Starte mit anschaulichen Formen aus Natur, Geometrie und Zahlen. Jeder Klick zeigt sofort eine spürbare Ursache und Wirkung.',
     stations: ['fibonacci', 'fibSphere', 'nautilus', 'parabola2d'],

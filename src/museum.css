@@ -51,7 +51,7 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
   border-right: 1px solid var(--edge);
 }
 .museum-brand svg {color: var(--accent)}
-.museum-header button {
+.museum-header button:not(.museum-brand) {
   gap: 8px;
   height: 40px;
   justify-content: center;
@@ -456,12 +456,13 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
 .atlas-dialog::backdrop {background:#04060beb}
 .atlas-message {padding:24px}
 .atlas-message button {color:var(--accent);cursor:pointer}
-#phi-learn svg {color:var(--accent)}
+#phi-studio svg,#phi-learn svg {color:var(--accent)}
 #phi-map svg,#phi-film svg {color:var(--accent)}
-@media(max-width:1180px) {
+@media(max-width:1310px) {
   #phi-map span,#phi-film span,#phi-learn span {display:none}
 }
-@media(min-width:900px) and (max-width:1040px) {
+@media(min-width:900px) and (max-width:1100px) {
+  #phi-studio span {display:none}
   .museum-tools button:not(#phi-info-button) span {display:none}
 }
 @media(max-width:899px) {

@@ -1,0 +1,395 @@
+.studio {
+  --mint: #81e4d3;
+  --line: #283947;
+  --sub: #afc2d0;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: radial-gradient(ellipse at 30% 45%, #102631, transparent 65%), #080f18;
+  color: #f1f6fc;
+  font: 16px/1.5 var(--font-sans);
+  color-scheme: dark;
+  user-select: text;
+}
+.studio button,
+.studio summary {
+  cursor: pointer;
+}
+.studio button,
+.studio nav,
+.studio header,
+.studio footer,
+.st-intro,
+.st-control div,
+.st-step,
+.st-control label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.studio button {
+  justify-content: center;
+  min-height: 44px;
+  border-radius: 11px;
+  font-weight: 550;
+}
+.studio button:hover:enabled,
+.studio summary:hover {
+  color: white;
+  background: #ffffff0b;
+}
+.studio :focus-visible {
+  outline: 2px solid #ffc978;
+  outline-offset: 3px;
+}
+.studio section:focus {
+  outline: none;
+}
+.studio header,
+.studio footer,
+.st-intro,
+.st-control label {
+  justify-content: space-between;
+}
+.studio header {
+  padding: 16px 5%;
+  border-bottom: 1px solid var(--line);
+  background: #080f18;
+}
+.studio .st-home {
+  font: 600 26px var(--font-display);
+  letter-spacing: -1px;
+}
+.st-home svg,
+.studio small,
+.st-control b,
+.studio summary,
+.studio footer button {
+  color: var(--mint);
+}
+.studio header nav {
+  padding: 4px;
+  background: #111e2a;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  gap: 3px;
+}
+.studio header nav button {
+  padding: 0 18px;
+  font-size: 15px;
+  color: var(--sub);
+}
+.studio header nav svg {
+  width: 18px;
+}
+.studio header nav [aria-pressed='true'] {
+  color: var(--mint);
+  background: #213b42;
+}
+.studio .st-exit,
+.studio .st-control button,
+.studio .st-step button {
+  width: 44px;
+  border: 1px solid var(--line);
+}
+.studio main {
+  width: min(1140px, 91%);
+  margin: clamp(22px, 5vh, 64px) auto 25px;
+}
+.studio small {
+  font-size: 12px;
+  letter-spacing: 1.6px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.studio h1,
+.studio h2 {
+  font-family: var(--font-display);
+  font-weight: 550;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+.studio h1 {
+  font-size: clamp(30px, 3.8vw, 52px);
+  margin-top: 7px;
+}
+.st-progress {
+  font-size: 14px;
+  color: var(--sub);
+  white-space: nowrap;
+}
+.st-progress progress {
+  display: block;
+  width: 135px;
+  height: 7px;
+  accent-color: var(--mint);
+  margin-top: 6px;
+}
+.studio .st-lessons {
+  margin: 26px 0 18px;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+}
+.st-lessons button {
+  border: 1px solid var(--line);
+  background: #101b27;
+  color: var(--sub);
+  padding: 6px;
+}
+.st-lessons span {
+  font: 14px var(--font-mono, monospace);
+  color: var(--mint);
+}
+.st-lessons [aria-current] {
+  background: #183436;
+  border-color: #629e9c;
+  color: white;
+}
+.st-layout {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  border: 1px solid #30404e;
+  border-radius: 24px;
+  overflow: hidden;
+  background: #101b27;
+}
+.studio figure {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  min-width: 0;
+  background: radial-gradient(ellipse, #102a37, #09131f 75%);
+  padding: 22px 10px;
+}
+.studio figure svg {
+  width: 100%;
+  height: clamp(310px, 42vh, 455px);
+  fill: #cbdae7;
+  text-anchor: middle;
+  font: 15px var(--font-sans);
+}
+.studio figcaption {
+  display: grid;
+  text-align: center;
+  gap: 5px;
+  color: #cad8e5;
+  font-size: 15px;
+}
+.studio figcaption strong {
+  font: 600 22px var(--font-mono, monospace);
+  color: var(--mint);
+}
+.studio section {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 20px;
+  padding: clamp(24px, 3vw, 46px);
+  border-left: 1px solid var(--line);
+}
+.studio h2 {
+  font-size: clamp(23px, 2.1vw, 31px);
+}
+.studio p,
+.studio footer {
+  color: var(--sub);
+}
+.studio details p {
+  margin-top: 10px;
+}
+.studio .st-next {
+  background: var(--mint);
+  color: #082024;
+  padding: 12px 16px;
+  justify-content: space-between;
+}
+.studio .st-next:hover:enabled {
+  color: #082024;
+  background: #b3f7ea;
+}
+.studio .st-next:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.st-control {
+  padding: 18px 0;
+  border-top: 1px solid var(--line);
+}
+.st-control div {
+  margin-top: 8px;
+  gap: 16px;
+}
+.st-control input[type='range'] {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  accent-color: var(--mint);
+  cursor: pointer;
+}
+.st-choices {
+  display: grid;
+  gap: 8px;
+}
+.studio .st-choices button {
+  justify-content: start;
+  padding: 9px 14px;
+  text-align: left;
+  border: 1px solid #394b5a;
+}
+.st-choices span {
+  color: var(--sub);
+  font: 14px monospace;
+}
+.st-choices [aria-pressed='true'] {
+  border-color: var(--mint);
+  background: #183a3e;
+}
+.studio section:has([aria-label='Vorheriger Schritt']) .st-choices button:disabled {
+  cursor: default;
+}
+.studio footer {
+  font-size: 14px;
+  margin-top: 8px;
+}
+.studio select {
+  display: none;
+}
+.studio .st-number {
+  margin: 0;
+  justify-content: space-between;
+}
+.st-number span {
+  color: var(--mint);
+  white-space: nowrap;
+}
+.st-number input {
+  width: 78px;
+  text-align: right;
+  font: 500 16px var(--font-mono);
+  padding: 5px 8px;
+  border: 1px solid #405669;
+  border-radius: 8px;
+}
+.studio .st-choices [data-right='false'] {
+  border-color: #ffc978;
+}
+@media (max-width: 850px) {
+  .studio header {
+    flex-wrap: wrap;
+    padding: 6px 4%;
+    gap: 5px;
+  }
+  .studio .st-home {
+    font-size: 21px;
+  }
+  .studio header nav {
+    order: 3;
+    width: 100%;
+    justify-content: space-evenly;
+  }
+  .studio header nav button {
+    padding: 0 5px;
+    font-size: 14px;
+    flex: 1;
+    gap: 5px;
+  }
+  .studio main {
+    margin: 14px auto;
+    width: 94%;
+    max-width: 620px;
+  }
+  .st-layout {
+    grid-template-columns: 1fr;
+    border-radius: 18px;
+  }
+  .studio figure {
+    padding: 6px 8px 14px;
+  }
+  .studio figure svg {
+    height: auto;
+    max-height: clamp(210px, 26vh, 320px);
+  }
+  .studio h1 {
+    font-size: 25px;
+    margin: 0;
+  }
+  .st-intro small,
+  .st-progress progress,
+  .st-lessons span,
+  .studio header nav svg {
+    display: none;
+  }
+  .studio .st-lessons {
+    display: none;
+  }
+  .studio select {
+    display: block;
+    width: 100%;
+    margin: 8px 0;
+    border-radius: 10px;
+    background: #142533;
+    border: 1px solid #3c5266;
+    color: var(--mint);
+    padding: 8px 12px;
+  }
+  .studio .st-intro {
+    padding: 0 3px;
+  }
+  .studio .st-control div {
+    margin-top: 0;
+  }
+  .studio .st-prior {
+    font-size: 14px;
+  }
+  .studio section {
+    gap: 9px;
+  }
+  .st-lessons button {
+    flex: auto;
+    font-size: 13px;
+    min-height: 38px;
+    padding: 4px 7px;
+    gap: 3px;
+  }
+  .studio section {
+    padding: 14px;
+    gap: 9px;
+    border: 0;
+    border-top: 1px solid var(--line);
+  }
+  .studio h2 {
+    font-size: 22px;
+  }
+  .studio .st-control {
+    padding: 8px 0 0;
+  }
+  .studio figcaption strong {
+    font-size: 18px;
+  }
+  .studio figure svg {
+    font-size: 17px;
+  }
+  .studio footer {
+    flex-direction: column-reverse;
+    gap: 4px;
+    text-align: center;
+  }
+}
+@media (max-width: 370px) {
+  .studio header nav button {
+    font-size: 12px;
+  }
+  .studio figure svg {
+    font-size: 17px;
+  }
+}

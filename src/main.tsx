@@ -1,5 +1,5 @@
-import {createRoot} from 'react-dom/client';
-import App from './App.tsx';
+import { createRoot } from 'react-dom/client';
+import { lazy, Suspense } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { applyUiTheme } from './hooks/useUiTheme';
 import { purgeStoredProgress } from './utils/sessionMemory';
@@ -17,11 +17,14 @@ import './museum.css';
 import './reading.css';
 import './type.css';
 
+const App = lazy(() => import('./App'));
 applyUiTheme();
 purgeStoredProgress();
 
 createRoot(document.getElementById('root')!).render(
   <ErrorBoundary>
-    <App />
-  </ErrorBoundary>
+    <Suspense fallback={<p role="status">Modell wird geladen …</p>}>
+      <App />
+    </Suspense>
+  </ErrorBoundary>,
 );

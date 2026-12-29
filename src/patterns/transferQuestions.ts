@@ -4,6 +4,10 @@ import type { LearningQuizQuestion } from './learningEntry';
 export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   {
     id: "transfer-nautilus",
+    feedback: {
+      0: 'Die zweite Zunahme bezieht sich auf 6 cm. Wie groß ist deren Hälfte?',
+      1: '6 cm erreichst du schon nach der ersten Runde. Wende den Faktor 1,5 erneut an.',
+    },
     domain: "nature",
     patternId: "nautilus",
     prompt: "Der Radius wächst pro Runde um 50 %. Wie groß wird er nach zwei Runden ausgehend von 4 cm?",
@@ -14,6 +18,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-rose",
+    feedback: {
+      0: '45° ist der Abstand zweier Nachbarn. Zähle die Lücken bis zur dritten Spitze.',
+      2: 'Die erste Spitze ist der Startpunkt. Von dort bis zur dritten sind es zwei Lücken.',
+    },
     domain: "nature",
     patternId: "rose",
     prompt: "Eine Blüte hat acht gleichmäßig verteilte Spitzen. Wie weit ist es von der ersten zur dritten?",
@@ -24,6 +32,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-lsystem",
+    feedback: {
+      0: '9 Spitzen hast du nach zwei Teilungen. Verzweige jede noch einmal.',
+      1: 'Bei jeder Stufe verdreifacht sich die aktuelle Zahl der Spitzen. Multipliziere dreimal mit 3.',
+    },
     domain: "nature",
     patternId: "lsystem",
     prompt: "Jeder Zweig teilt sich in drei. Wie viele Spitzen entstehen aus einer nach drei Teilungen aller Zweige?",
@@ -34,6 +46,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-barnsley",
+    feedback: {
+      0: 'Die Zufallsfolge bestimmt, welche Abbildung als Nächstes wirkt. Betrachte die gesamte Punktwolke.',
+      1: 'Ein anderer erster Schritt verschiebt schon den ersten Punkt. Vergleiche die Umrisse aus der Ferne.',
+    },
     domain: "nature",
     patternId: "barnsley",
     prompt: "Bei unveränderten Regeln und neuer Zufallsfolge bleibt typischerweise was ähnlich?",
@@ -44,6 +60,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-helix",
+    feedback: {
+      0: '4 mm entsprechen einer ganzen Runde. Wie viel kommt für die halbe hinzu?',
+      1: '8 mm entsprechen zwei Runden. Ziehe die Höhe einer halben Runde ab.',
+    },
     domain: "nature",
     patternId: "helix",
     prompt: "Eine Schraube steigt pro Runde 4 mm. Wie weit steigt sie in anderthalb Runden?",
@@ -54,6 +74,7 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-piRoll",
+    feedback: { 1: 'Das Quadrat des Radius gehört zur Fläche. Welche Formel beschreibt den Umfang?', 2: 'Eine Runde misst einen ganzen Umfang. Wie verändert sich der Umfang mit dem Radius?' },
     domain: "numbers",
     patternId: "piRoll",
     prompt: "Ein Rad rollt ohne Schlupf. Was bewirkt ein dreifacher Radius bei gleicher Rundenzahl?",
@@ -64,6 +85,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-pi",
+    feedback: {
+      0: '2π ist der Kreisumfang. Die geraden Sehnen sind kürzer als die Kreisbögen.',
+      1: 'Eine Seite des Sechsecks entspricht dem Radius des Einheitskreises. Wie lang ist der Radius?',
+    },
     domain: "numbers",
     patternId: "pi",
     prompt: "Wie lang ist der Umfang eines einbeschriebenen regelmäßigen Sechsecks im Einheitskreis?",
@@ -74,6 +99,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-piArea",
+    feedback: {
+      1: 'Durch das Umlegen können Schnittkanten zum äußeren Rand werden. Betrachte die Summe der Teilflächen.',
+      2: 'Bei mehr Sektoren sinkt der Winkel jedes Stücks. Welche Größe bleibt beim Umlegen erhalten?',
+    },
     domain: "numbers",
     patternId: "piArea",
     prompt: "Ein Kreis wird in immer feinere Sektoren zerlegt und umgelegt. Was bleibt exakt gleich?",
@@ -84,6 +113,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-ulam",
+    feedback: {
+      0: 'Auch eine lange endliche Reihe kann später eine zusammengesetzte Zahl enthalten.',
+      2: 'Die Gerade beschreibt die Lage im Gitter. Für Primzahlen musst du die Teilbarkeit prüfen.',
+    },
     domain: "numbers",
     topic: "primes",
     patternId: "ulam",
@@ -95,6 +128,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-sieve",
+    feedback: {
+      0: '15 ist durch 3 teilbar. Beim Sieben kommt die 3 vor der 5.',
+      1: '20 ist gerade und wurde bereits beim Schritt für die 2 gestrichen.',
+    },
     domain: "numbers",
     topic: "primes",
     patternId: "sieve",
@@ -106,6 +143,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-blockSeries",
+    feedback: {
+      0: '1,5 erreichst du nach zwei Blöcken. Es kommt noch ein Viertel hinzu.',
+      2: 'Jeder Block schließt die Hälfte des verbleibenden Abstands zur Höhe 2.',
+    },
     domain: "numbers",
     patternId: "blockSeries",
     prompt: "Jeder Block ist nun halb so hoch wie der vorige: 1 + 1/2 + 1/4 + 1/8 + … Welcher Höhe nähert sich der Turm?",
@@ -116,6 +157,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-zeta",
+    feedback: {
+      0: 'Jede endliche Prüfung lässt unendlich viele Fälle offen.',
+      2: 'Selbst exakte Werte für endlich viele Fälle erfassen nur einen Teil der Nullstellen.',
+    },
     domain: "numbers",
     patternId: "zeta",
     prompt: "Computer haben Billionen Nullstellen geprüft und alle lagen bei σ = ½. Ist die Riemannsche Vermutung damit bewiesen?",
@@ -126,6 +171,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-conformal",
+    feedback: {
+      0: 'Bei 1 ist die Ableitung 2. Der lokale Längenfaktor halbiert keinen Winkel.',
+      2: 'Das Quadrieren verdoppelt den Polarwinkel eines Punkts. Hier zählt der Winkel zwischen zwei Tangenten bei 1.',
+    },
     domain: "numbers",
     patternId: "conformal",
     prompt: "Zwei Kurven schneiden sich bei z = 1 im Winkel von 30°. Unter welchem Winkel schneiden sich ihre Bilder unter z²?",
@@ -136,6 +185,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-primeCount",
+    feedback: {
+      0: 'Prüfe besonders die 15. Sie hat außer 1 und 15 noch weitere Teiler.',
+      2: 'Die Funktion springt nur an Primzahlen. Streiche zunächst die geraden Zahlen im Intervall.',
+    },
     domain: "numbers",
     topic: "primes",
     patternId: "primeCount",
@@ -147,6 +200,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-fibSphere",
+    feedback: {
+      0: 'Nahe den Polen sind die Breitenkreise kurz. Teile ihren Umfang durch die Punktzahl.',
+      2: 'Die Punktzahl bleibt gleich, der Umfang ändert sich mit der Breite.',
+    },
     domain: "nature",
     topic: "fibonacci",
     patternId: "fibSphere",
@@ -158,6 +215,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-growth",
+    feedback: {
+      1: 'Hier ist die Differenz konstant. Vergleiche stattdessen 6/3 und 9/6.',
+      2: 'Vergleiche die Quotienten 5/3 und 9/5. Stimmen sie überein?',
+    },
     domain: "calculus",
     patternId: "growth",
     prompt: "Welche Folge hat einen konstanten prozentualen Zuwachs?",
@@ -168,6 +229,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-rossler",
+    feedback: {
+      1: 'Setze z mit Klammern ein. Der Term −(−3) ist positiv.',
+      2: 'Für Stillstand müsste y + z genau null sein. Berechne 2 + (−3).',
+    },
     domain: "chaos",
     patternId: "rossler",
     prompt: "Beim Rössler-System gilt x′ = −y − z. Was tut x gerade bei y = 2 und z = −3?",
@@ -178,6 +243,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-aizawa",
+    feedback: {
+      0: 'Vergleiche (1, 0) mit (−1, 0). Ihre Summen unterscheiden sich trotz gleichen Abstands zur Achse.',
+      2: 'Vergleiche (1, 0) und (0, 1). Wie ändern sich die Differenzen bei der Drehung?',
+    },
     domain: "chaos",
     patternId: "aizawa",
     prompt: "Ein Punkt dreht sich auf gleicher Höhe im Kreis um die z-Achse. Welche Größe bleibt dabei gleich?",
@@ -188,6 +257,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-pendulum",
+    feedback: {
+      0: 'Die Schwerkraft kann in beiden Läufen gleich bleiben. Was war anfangs verschieden?',
+      2: 'Auch feste Bewegungsgleichungen können kleinste Unterschiede im Startzustand verstärken.',
+    },
     domain: "chaos",
     patternId: "pendulum",
     prompt: "Zwei fast gleich gestartete Doppelpendel laufen später auseinander. Was zeigt das?",
@@ -198,6 +271,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-mandelbrot",
+    feedback: {
+      1: 'Setze z₁ = −1 in Klammern. Das Quadrat einer negativen reellen Zahl ist positiv.',
+      2: '1 ist das Quadrat von z₁. Addiere noch den Parameter c.',
+    },
     domain: "chaos",
     patternId: "mandelbrot",
     prompt: "Für z₀ = 0 und c = −1 gilt zₙ₊₁ = zₙ² + c. Was ist z₂?",
@@ -208,6 +285,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-cosmicfractal",
+    feedback: {
+      0: '4 ist der Faktor für die Punktzahl. Löse 2 hoch D gleich 4.',
+      2: 'Bei D = 3 wäre der Faktor 2³. Vergleiche ihn mit 4.',
+    },
     domain: "cosmos",
     patternId: "cosmicfractal",
     prompt: "Beim Verdoppeln des Radius vervierfacht sich die Punktzahl. Welches D passt zu N ∝ rᴰ?",
@@ -218,6 +299,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-wave",
+    feedback: {
+      0: 'Setze die verdoppelte Frequenz in v = f · λ ein. Das Produkt soll gleich bleiben.',
+      1: 'Bei unveränderter Wellenlänge würde sich v verdoppeln. Wie lässt sich das ausgleichen?',
+    },
     domain: "waves",
     patternId: "wave",
     prompt: "Die Frequenz verdoppelt sich bei gleicher Ausbreitungsgeschwindigkeit. Was passiert mit der Wellenlänge?",
@@ -228,6 +313,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-chladni",
+    feedback: {
+      0: 'Für den doppelten Ausschlag müssten die Vorzeichen gleich sein.',
+      1: 'Addiere die beiden vorzeichenbehafteten Auslenkungen am selben Ort.',
+    },
     domain: "waves",
     patternId: "chladni",
     prompt: "An einer Stelle tragen zwei Schwingungen zu jeder Zeit +u und −u bei. Was entsteht dort?",
@@ -238,6 +327,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-lissajous",
+    feedback: {
+      0: 'Für den Einheitskreis braucht eine der beiden Schwingungen eine Viertelperiode Versatz.',
+      1: 'Prüfe, ob x und y hier jemals verschiedene Werte annehmen können.',
+    },
     domain: "waves",
     patternId: "lissajous",
     prompt: "Was zeichnen x = sin t und y = sin t in der Ebene?",
@@ -248,6 +341,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-spirograph",
+    feedback: {
+      0: 'Die Summe der Radien passt zum Rollen außen. Hier liegt der kleine Kreis innen.',
+      1: '2 ist der Radius des Rades. Wie weit liegt seine Mitte vom Zentrum des großen Kreises entfernt?',
+    },
     domain: "waves",
     patternId: "spirograph",
     prompt: "Ein Rad mit Radius 2 rollt innen in einem Kreis mit Radius 7. Welchen Bahnradius hat sein Mittelpunkt?",
@@ -258,6 +355,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-torusknot",
+    feedback: {
+      1: 'Beide Zahlen sind gerade. Prüfe ihren gemeinsamen Teiler 2.',
+      2: 'Schreibe 6 und 9 als Vielfache von 3.',
+    },
     domain: "chaos",
     patternId: "torusknot",
     prompt: "Welche Windungszahlen haben keinen gemeinsamen Teiler größer als 1?",
@@ -268,6 +369,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-mobius",
+    feedback: {
+      1: 'Eine einzige Randkurve entsteht bei einer ungeraden Zahl halber Drehungen.',
+      2: 'Verfolge die beiden langen Kanten. Die kurzen Enden sind miteinander verklebt.',
+    },
     domain: "chaos",
     patternId: "mobius",
     prompt: "Wie viele getrennte Randkurven hat ein geschlossenes Band nach zwei halben Drehungen?",
@@ -278,6 +383,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-klein",
+    feedback: {
+      1: 'Folge einer Flächenlinie durch die Kreuzung. Dort wurde kein Loch ausgeschnitten.',
+      2: 'Die Darstellung legt zwei Flächenteile übereinander. Beide setzen sich fort.',
+    },
     domain: "chaos",
     patternId: "klein",
     prompt: "Was bedeutet die sichtbare Durchdringung der Kleinschen Flasche?",
@@ -288,6 +397,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-tesseract",
+    feedback: {
+      0: 'Die Verbindungskanten nutzen bereits vorhandene Ecken. Sie erzeugen keine neuen.',
+      1: '8 Ecken gehören zu einem Würfel. Zähle auch die des zweiten.',
+    },
     domain: "chaos",
     patternId: "tesseract",
     prompt: "Zwei Würfel mit je 8 Ecken werden an entsprechenden Ecken durch Kanten verbunden. Wie viele Ecken hat das Ergebnis?",
@@ -298,6 +411,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-hyperboloid",
+    feedback: {
+      0: 'Spiegle den oberen Kreis an der Mittelebene. Dabei bleibt sein Radius erhalten.',
+      1: 'Im Radius hängt die Höhe quadratisch ein. Vergleiche (−3)² mit 3².',
+    },
     domain: "chaos",
     patternId: "hyperboloid",
     prompt: "Wie verhalten sich die Schnittkreise bei y = 3 und y = −3 im symmetrischen Turm?",
@@ -308,6 +425,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-superformula",
+    feedback: {
+      0: 'Bei einem Quadrat sind die Ecken weiter vom Zentrum entfernt als die Seitenmitten.',
+      2: 'Unterschiedlich lange Halbachsen würden verschiedene Radien ergeben.',
+    },
     domain: "waves",
     patternId: "superformula",
     prompt: "Der Radius beträgt in jeder Richtung 2. Welche ebene Kontur entsteht?",
@@ -318,6 +439,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-platonic",
+    feedback: {
+      0: '60° ist ein einzelner Dreieckswinkel. Ziehe alle vier vom Vollwinkel ab.',
+      2: '240° sind bereits belegt. Gesucht ist der verbleibende Winkel.',
+    },
     domain: "chaos",
     patternId: "platonic",
     prompt: "Vier gleichseitige Dreiecke treffen sich an einer Ecke. Wie viel fehlt zum Vollwinkel?",
@@ -328,6 +453,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-kepler",
+    feedback: {
+      1: 'In Sonnennähe bewegt sich der Planet schneller. Betrachte die Fläche zwischen den beiden Radiusstrahlen.',
+      2: 'Auf einer Ellipse ändert sich der Abstand zwischen sonnennächstem und sonnenfernstem Punkt.',
+    },
     domain: "cosmos",
     patternId: "kepler",
     prompt: "Welche Größe bleibt auf einer elliptischen Keplerbahn in gleich langen Zeitabschnitten gleich?",
@@ -338,6 +467,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-threebody",
+    feedback: {
+      0: 'Der Abstand steht im Nenner im Quadrat. Quadriere auch den Faktor 1/2.',
+      2: 'Gleiche Massen liefern nur bei gleichem Abstand gleich starke Anziehung.',
+    },
     domain: "cosmos",
     patternId: "threebody",
     prompt: "Zwei gleich schwere Körper ziehen aus entgegengesetzten Richtungen. Einer ist halb so weit entfernt. Wie stark zieht er im Vergleich?",
@@ -348,6 +481,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-nbody",
+    feedback: {
+      0: 'Mit 12 zählst du A–B und B–A getrennt. Fasse diese beiden zusammen.',
+      2: 'Zum ersten Körper gehören drei Paare. Zähle anschließend die neuen Paare der übrigen Körper.',
+    },
     domain: "cosmos",
     patternId: "nbody",
     prompt: "Wie viele verschiedene Paare gibt es bei vier Körpern, wenn jedes Paar einmal zählt?",
@@ -358,6 +495,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-lagrange",
+    feedback: {
+      1: 'Auch das Bezugssystem dreht sich. Folge dem Punkt von einer festen Blickrichtung aus.',
+      2: 'L4 hält im mitdrehenden System seinen Abstand zu beiden Körpern. Wie bewegt sich das ganze Dreieck?',
+    },
     domain: "cosmos",
     patternId: "lagrange",
     prompt: "Ein Begleiter ruht im mitdrehenden Lagrange-Punkt L4. Wie bewegt er sich von außen betrachtet?",
@@ -368,6 +509,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-precession",
+    feedback: {
+      0: '4° ist der Überschuss eines Intervalls. Addiere ihn für alle fünf Intervalle.',
+      1: '5 ist die Zahl der Intervalle. Wie viele Grad kommen pro Intervall hinzu?',
+    },
     domain: "cosmos",
     patternId: "precession",
     prompt: "Von einem sonnennächsten Punkt zum nächsten durchläuft der Planet 364°. Wie weit wandert die Richtung nach fünf solchen Intervallen?",
@@ -378,6 +523,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-hohmann",
+    feedback: {
+      0: '6 ist die Differenz der Radien. Addiere die beiden Entfernungen zum gemeinsamen Brennpunkt.',
+      1: '10 ist die volle große Achse. Gesucht ist die Halbachse.',
+    },
     domain: "cosmos",
     patternId: "hohmann",
     prompt: "Zwei Kreisbahnen haben die Radien 2 und 8. Welche große Halbachse hat die Hohmann-Ellipse?",
@@ -388,6 +537,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-roche",
+    feedback: {
+      0: 'Höhere Dichte verstärkt die eigene Bindung. Welcher Mond zerfällt schon weiter draußen?',
+      1: 'Vergleiche bei gleichem Volumen die Masse und damit die eigene Schwerkraft.',
+    },
     domain: "cosmos",
     patternId: "roche",
     prompt: "Zwei gleich große, nur durch Eigengravitation gebundene Monde nähern sich demselben Planeten. Welcher erreicht seine Roche-Grenze zuerst?",
@@ -398,6 +551,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-geodesics",
+    feedback: {
+      1: 'Der Abstand steht unter dem Bruchstrich. Kürze 2M durch 2b.',
+      2: 'Die größere Masse gleicht die Wirkung des größeren Abstands aus.',
+    },
     domain: "cosmos",
     patternId: "geodesics",
     prompt: "Im schwachen Feld gilt α ∝ M/b. Was passiert bei doppelter Masse und doppeltem Vorbeiflugabstand?",
@@ -408,6 +565,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-kerr",
+    feedback: {
+      1: 'Der Spin geht im Radius als a² ein. Was ändert sich beim Quadrieren von −a?',
+      2: 'Innen und außen unterscheiden sich durch das Vorzeichen vor der Wurzel. Ändert sich dieses hier?',
+    },
     domain: "cosmos",
     patternId: "kerr",
     prompt: "Wie ändert sich der äußere Kerr-Horizontradius beim Wechsel von a zu −a bei fester Masse?",
@@ -418,6 +579,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-accretion",
+    feedback: {
+      0: 'Prüfe den Exponenten im Stefan-Boltzmann-Gesetz. Er ist größer als 2.',
+      2: 'Die Leistung pro Fläche wächst mit T⁴. Setze für T den Wert 2T ein.',
+    },
     domain: "cosmos",
     patternId: "accretion",
     prompt: "Was passiert mit der Strahlungsleistung pro Fläche eines schwarzen Körpers bei doppelter Kelvin-Temperatur?",
@@ -428,6 +593,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-gravwaves",
+    feedback: {
+      1: 'Die Plus-Polarisation wirkt entlang der beiden Achsen mit entgegengesetztem Vorzeichen.',
+      2: 'Vergleiche den oberen und den unteren Rand des Rings relativ zu seiner Mitte.',
+    },
     domain: "cosmos",
     patternId: "gravwaves",
     prompt: "Eine Plus-Welle dehnt gerade die horizontale Achse eines Teilchenrings. Was passiert senkrecht dazu in der Ringebene?",
@@ -438,6 +607,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-bhmerger",
+    feedback: {
+      0: 'Die Periode wird geviertelt. Die Frequenz ist ihr Kehrwert.',
+      1: 'Vergleiche 20 ms mit 5 ms. Um welchen Faktor verkürzt sich die Periodendauer?',
+    },
     domain: "cosmos",
     patternId: "bhmerger",
     prompt: "Die Zeit zwischen zwei Wellenbergen sinkt von 20 auf 5 Millisekunden. Wie ändert sich die Frequenz?",
@@ -448,6 +621,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-timedilation",
+    feedback: {
+      0: '32 erhältst du für 40 ferne Sekunden. Gesucht ist der umgekehrte Weg.',
+      1: 'Die lokale Uhr zählt langsamer. Löse 0,8 · t = 40.',
+    },
     domain: "cosmos",
     patternId: "timedilation",
     prompt: "Eine ruhende Uhr zählt pro ferner Sekunde 0,8 Sekunden. Wie viel Fernzeit vergeht für 40 Sekunden auf dieser Uhr?",
@@ -458,6 +635,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-saturnrings",
+    feedback: {
+      1: '3 Stunden ist die Differenz der Umlaufzeiten. Bestimme den Vorsprung pro Stunde in Runden.',
+      2: 'Prüfe, ob 15/6 und 15/9 sich um genau eine Runde unterscheiden.',
+    },
     domain: "cosmos",
     patternId: "saturnrings",
     prompt: "Ein inneres Ringteilchen braucht 6 Stunden, ein äußeres 9 Stunden. Wann überholt das innere zum ersten Mal nach gemeinsamem Start?",
@@ -468,6 +649,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-retrograde",
+    feedback: {
+      0: 'Vergleiche aufeinanderfolgende Blickrichtungen zu den Sternen im Hintergrund. Die Masse bleibt gleich.',
+      1: 'Ein Abstand bleibt positiv. Welche beobachtete Bewegung kann ihre Richtung umkehren?',
+    },
     domain: "cosmos",
     patternId: "retrograde",
     prompt: "Ein äußerer Planet scheint kurz rückwärts zu laufen. Was wechselt dabei das Vorzeichen?",
@@ -478,6 +663,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-eclipse",
+    feedback: {
+      0: 'Die kleinere Mondscheibe erreicht den äußeren Sonnenrand nicht. Was bleibt hell?',
+      1: 'Bei einer Mondfinsternis steht die Erde zwischen Sonne und Mond. Wer steht hier in der Mitte?',
+    },
     domain: "cosmos",
     patternId: "eclipse",
     prompt: "Der Mond steht mittig vor der Sonne, erscheint aber kleiner. Was sieht man vom passenden Standort?",
@@ -488,6 +677,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-galaxy",
+    feedback: {
+      1: 'Der zweite Faktor 3 wirkt auf den bereits vergrößerten Radius. Multipliziere 2 zweimal mit 3.',
+      2: '6 ist der Radius nach einer Runde. Berechne die nächste.',
+    },
     domain: "cosmos",
     patternId: "galaxy",
     prompt: "Der Radius eines Spiralarms verdreifacht sich pro Runde. Was folgt nach zwei Runden aus Radius 2?",
@@ -498,6 +691,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-galaxyform",
+    feedback: {
+      0: 'Für das Volumen zählt die dritte Potenz. Berechne (1/2)³.',
+      1: 'Die gleiche Masse verteilt sich auf weniger Raum. In welche Richtung ändert sich die Dichte?',
+    },
     domain: "cosmos",
     patternId: "galaxyform",
     prompt: "Gleich viel Masse füllt eine Kugel mit halbem Radius. Wie ändert sich die mittlere Dichte?",
@@ -508,6 +705,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-galaxymerge",
+    feedback: {
+      1: 'Gleiche Beschleunigungen würden die Abstände zunächst unverändert lassen. Vergleiche die nahe und die ferne Seite.',
+      2: 'Gravitation wirkt über große Entfernungen. Vergleiche ihre Stärke auf beiden Seiten der Galaxie.',
+    },
     domain: "cosmos",
     patternId: "galaxymerge",
     prompt: "Warum kann eine vorbeiziehende Galaxie einen langen Sternenschweif erzeugen?",
@@ -518,6 +719,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-darkmatter",
+    feedback: {
+      0: 'v² fällt auf ein Viertel. Ziehe noch die Quadratwurzel.',
+      1: 'Bei fester Masse wird der Nenner viermal so groß. Prüfe zuerst die Änderung von v².',
+    },
     domain: "cosmos",
     patternId: "darkmatter",
     prompt: "Außerhalb einer festen Zentralmasse gilt v² = GM/r. Was passiert bei vierfachem Bahnradius?",
@@ -528,6 +733,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-plummer",
+    feedback: {
+      1: 'a steht im Nenner. Ersetze es durch 3a.',
+      2: 'Bei festem GM ändert sich nur der Nenner. Vergleiche die beiden Brüche.',
+    },
     domain: "cosmos",
     patternId: "plummer",
     prompt: "Im Plummer-Modell ist der zentrale Potentialbetrag GM/a. Was geschieht bei dreifachem a und fester Masse?",
@@ -538,6 +747,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-voronoi",
+    feedback: {
+      0: 'Bei 4 sind die Entfernungen 2 und 6. Gehe weiter nach rechts.',
+      2: 'Bei 8 sind die Entfernungen 6 und 2. Gehe weiter nach links.',
+    },
     domain: "cosmos",
     patternId: "voronoi",
     prompt: "Zwei Zentren liegen bei 2 und 10 auf einer Zahlengeraden. Wo verläuft die Grenze?",
@@ -548,6 +761,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-inflation",
+    feedback: {
+      0: '8 ist der Faktor nach drei Verdopplungen. Eine fehlt noch.',
+      1: 'Vier ist die Anzahl der Schritte. Multipliziere für jeden Schritt mit 2.',
+    },
     domain: "cosmos",
     patternId: "inflation",
     prompt: "Ein Abstand verdoppelt sich in jedem Zeitabschnitt. Welcher Faktor entsteht nach vier Abschnitten?",
@@ -558,6 +775,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-expansion",
+    feedback: {
+      1: '1,5 ist das Verhältnis der Wellenlängen. Für z musst du den Ausgangsanteil 1 abziehen.',
+      2: 'Teile die Zunahme von 200 nm durch die ursprünglichen 400 nm.',
+    },
     domain: "cosmos",
     patternId: "expansion",
     prompt: "Licht wird mit 400 nm ausgesandt und mit 600 nm empfangen. Welche Rotverschiebung ergibt sich?",
@@ -568,6 +789,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-friedmann",
+    feedback: {
+      1: 'Ein Viertel passt zu einer Fläche. Bei Volumen kommt eine dritte Raumrichtung dazu.',
+      2: 'Jede der drei Längen verdoppelt sich. Wie stark wächst das Volumen?',
+    },
     domain: "cosmos",
     patternId: "friedmann",
     prompt: "Der Skalenfaktor verdoppelt sich. Was passiert mit der Dichte gewöhnlicher Materie bei erhaltener Masse im mitwachsenden Volumen?",
@@ -578,6 +803,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-spacetime",
+    feedback: {
+      1: 'Eine Lichtsekunde ist der Weg in einer Sekunde. Das Signal hat doppelt so lange Zeit.',
+      2: 'Licht bewegt sich im Vakuum gleichförmig. Die Strecke wächst linear mit der Zeit.',
+    },
     domain: "cosmos",
     patternId: "spacetime",
     prompt: "Ein Lichtsignal startet jetzt. Welche Entfernung erreicht es im Vakuum in zwei Sekunden?",
@@ -588,6 +817,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-cmb",
+    feedback: {
+      1: 'Die Skala ordnet Messwerten Farben zu. Die Messwerte selbst bleiben erhalten.',
+      2: 'Die Positionen sind in den Daten festgelegt. Vergleiche nur den sichtbaren Kontrast.',
+    },
     domain: "cosmos",
     patternId: "cmb",
     prompt: "Die Farbskala der Hintergrundstrahlung wird enger eingestellt. Was ändert sich bei unveränderten Messdaten?",
@@ -598,6 +831,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-pulsar",
+    feedback: {
+      0: '30 Pulse verteilen sich auf sechs Sekunden. Gesucht ist die Zahl pro Sekunde.',
+      1: 'Für Pulse pro Sekunde teilst du die Anzahl durch die Zeit.',
+    },
     domain: "cosmos",
     patternId: "pulsar",
     prompt: "Pro Umdrehung erreicht uns genau ein Puls. Wie schnell dreht sich der Stern bei 30 Pulsen in 6 Sekunden?",
@@ -608,6 +845,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-supernova",
+    feedback: {
+      0: 'Eine Oberfläche wächst in zwei Richtungen. Verwende 4πr².',
+      2: '27 wäre der Volumenfaktor. Die Oberfläche hängt von r² ab.',
+    },
     domain: "cosmos",
     patternId: "supernova",
     prompt: "Der Radius einer kugelförmigen Stoßfront verdreifacht sich. Wie wächst ihre Oberfläche?",
@@ -618,6 +859,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-pulsation",
+    feedback: {
+      0: 'Nach einer Viertelperiode erreicht der Stern zunächst die mittlere Größe.',
+      2: 'Nach einer ganzen Periode ist der Stern wieder maximal groß. Wann liegt das Minimum dazwischen?',
+    },
     domain: "cosmos",
     patternId: "pulsation",
     prompt: "Ein Stern pulsiert sinusförmig mit einer Periode von 8 Tagen. Wann folgt auf die größte die kleinste Ausdehnung?",
@@ -628,6 +873,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-planck",
+    feedback: {
+      0: 'Nach dem Wienschen Verschiebungsgesetz bleibt das Produkt aus Temperatur und Maximumswellenlänge gleich.',
+      2: 'Die Wellenlänge halbiert sich. Welcher Faktor gleicht die Halbierung im Produkt aus?',
+    },
     domain: "cosmos",
     patternId: "planck",
     prompt: "Das Maximum pro Wellenlängenintervall wandert von 800 auf 400 nm. Wie ändert sich die absolute Temperatur?",
@@ -638,6 +887,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-hrd",
+    feedback: {
+      0: 'Die Oberfläche ist proportional zum Quadrat des Radius. Berechne 3².',
+      2: 'Gleiche Temperatur bedeutet gleiche Leistung pro Fläche. Vergleiche die gesamten Oberflächen.',
+    },
     domain: "cosmos",
     patternId: "hrd",
     prompt: "Zwei Sterne haben dieselbe Oberflächentemperatur. Einer hat den dreifachen Radius. Wie viel Leistung strahlt er ab?",
@@ -648,6 +901,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-gaussian",
+    feedback: {
+      0: '0 ist die Mitte und damit der höchste Punkt. Spiegle 2 an der Mitte.',
+      2: 'Die Abstände zur Mitte sind 1 und 2. Gesucht sind zwei gleich große Abstände.',
+    },
     domain: "numbers",
     patternId: "gaussian",
     prompt: "Welche Positionen haben bei einer um null symmetrischen Gaußkurve sicher die gleiche Höhe?",
@@ -658,6 +915,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-montecarlo",
+    feedback: {
+      0: '400 Teilchen erwartest du nach der ersten Schicht. Halbiere diese Zahl erneut.',
+      2: 'Die zweite Hälfte bezieht sich auf die verbliebenen Teilchen. Wie viele kommen dort an?',
+    },
     domain: "numbers",
     patternId: "montecarlo",
     prompt: "Jede Schicht lässt die Hälfte der ankommenden Teilchen durch. Wie viele von 800 erwartest du nach zwei Schichten?",
@@ -668,6 +929,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-analemma",
+    feedback: {
+      1: 'Eine Tagesreihe zeigt den Tagesbogen. Vergleiche die Sonne zur selben Uhrzeit über ein Jahr.',
+      2: 'Halte den Standort fest. Welche Größe muss sich über die Bildserie ändern?',
+    },
     domain: "cosmos",
     patternId: "analemma",
     prompt: "Wie entsteht ein Sonnenanalemma auf einer Bildserie?",
@@ -678,6 +943,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-lightcurve",
+    feedback: {
+      1: '1 % bezieht sich auf die Fläche. Ziehe die Wurzel aus 0,01.',
+      2: 'Prüfe durch Quadrieren von 0,2, welchen Flächenanteil dieser Radius verdeckt.',
+    },
     domain: "cosmos",
     patternId: "lightcurve",
     prompt: "Ein Planet verdeckt beim Transit 1 % einer gleichmäßig hellen Sternscheibe. Wie groß ist sein Radius relativ zum Stern bei vollständigem Eintritt?",
@@ -688,6 +957,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-parker",
+    feedback: {
+      1: 'Vergleiche die zurückgelegte Strecke während einer vollen Drehung bei doppeltem Tempo.',
+      2: 'Die Umlaufzeit bleibt gleich. Setze die neue Geschwindigkeit in Strecke = Tempo · Zeit ein.',
+    },
     domain: "cosmos",
     patternId: "parker",
     prompt: "Der Sonnenwind fließt doppelt so schnell bei gleicher Drehperiode. Wie verändert sich der Windungsabstand?",
@@ -698,6 +971,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-vectorfield",
+    feedback: {
+      0: 'Nur bei gleicher Richtung addieren sich die Längen. Zeichne den zweiten Pfeil an die Spitze des ersten.',
+      1: 'Wo endet der zweite Pfeil, wenn er den ersten Weg genau zurückläuft?',
+    },
     domain: "waves",
     patternId: "vectorfield",
     prompt: "Zwei Feldpfeile sind gleich lang und zeigen exakt entgegengesetzt. Wie lang ist ihre Vektorsumme?",
@@ -708,6 +985,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-alfven",
+    feedback: {
+      0: 'Die Dichte steht unter einer Quadratwurzel. Berechne zuerst √4.',
+      1: 'Die Wurzel der Dichte steht im Nenner. Prüfe, wie ein größerer Nenner die Geschwindigkeit ändert.',
+    },
     domain: "waves",
     patternId: "alfven",
     prompt: "Die Plasmadichte vervierfacht sich bei gleicher Magnetfeldstärke. Wie verändert sich die Alfvén-Geschwindigkeit?",
@@ -718,6 +999,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-kelvinhelmholtz",
+    feedback: {
+      0: 'Vergleiche 7 − 3 mit 9 − 5. Für die Scherung zählt die Differenz.',
+      1: 'Beide Strömungen werden gleich stark schneller. Haben sie danach dieselbe Geschwindigkeit?',
+    },
     domain: "waves",
     patternId: "kelvinhelmholtz",
     prompt: "Zwei parallele Schichten fließen mit 7 und 3 m/s in dieselbe Richtung. Was passiert mit der Scherung, wenn beide um 2 m/s schneller werden?",
@@ -728,6 +1013,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-cme",
+    feedback: {
+      0: 'Ein dreimal stärkeres Feld und eine dreimal größere Fläche würden den Fluss erhöhen. Halte das Produkt fest.',
+      1: 'Die Fläche ist schon gegeben. Sie geht nur einmal in den Fluss ein.',
+    },
     domain: "cosmos",
     patternId: "cme",
     prompt: "Der magnetische Fluss bleibt erhalten und die Querschnittsfläche verdreifacht sich. Was passiert mit der mittleren senkrechten Feldkomponente?",
@@ -738,6 +1027,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-orbitals",
+    feedback: {
+      0: 'Die Dichte ist ein Betragsquadrat. Welches Vorzeichen hat (−3)²?',
+      1: 'Vergleiche die Beträge von +3 und −3 vor dem Quadrieren.',
+    },
     domain: "cosmos",
     patternId: "orbitals",
     prompt: "Zwei Stellen haben die Amplituden +3 und −3. Wie unterscheiden sich ihre Wahrscheinlichkeitsdichten?",
@@ -748,6 +1041,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-orbital_s",
+    feedback: {
+      1: 'Ein radialer Knoten liegt bei einem bestimmten Abstand. Beide Punkte haben denselben Abstand.',
+      2: 'Beim s-Orbital gibt es keine ausgezeichnete Achse. Drehe die Kugel um den Kern.',
+    },
     domain: "cosmos",
     patternId: "orbital_s",
     prompt: "Zwei Punkte sind gleich weit vom Kern entfernt, liegen aber in verschiedenen Richtungen. Was gilt für ein s-Orbital?",
@@ -758,6 +1055,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-orbital_p",
+    feedback: {
+      0: 'In der xz-Ebene ist y null. Beim pz-Orbital soll z verschwinden.',
+      2: 'In der yz-Ebene ist x null. Welche Ebene steht senkrecht zur z-Achse?',
+    },
     domain: "cosmos",
     patternId: "orbital_p",
     prompt: "Wo verschwindet beim pz-Orbital die Dichte in einer ganzen Ebene?",
@@ -768,6 +1069,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-orbital_d",
+    feedback: {
+      0: 'Der Kosinus wird null. Setze diesen Wert auch in den vollständigen Ausdruck mit −1 ein.',
+      2: '2 ergibt sich am Pol mit cos θ = 1. Welchen Wert hat der Kosinus am Äquator?',
+    },
     domain: "cosmos",
     patternId: "orbital_d",
     prompt: "Für die d-Form mit Ring gilt der Winkelfaktor 3 cos²θ − 1. Welchen Wert hat er am Äquator bei 90°?",
@@ -778,6 +1083,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-orbital_f",
+    feedback: {
+      0: 'Bei 0° ist cos θ = 1. Prüfe, ob einer der beiden Faktoren null wird.',
+      2: 'Bei 180° ist cos θ = −1. Ein negatives Vorzeichen allein ergibt keinen Knoten.',
+    },
     domain: "cosmos",
     patternId: "orbital_f",
     prompt: "Welche der Richtungen ist beim Winkelterm cos θ (5 cos² θ − 3) sicher ein Knoten?",
@@ -788,6 +1097,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-doubleslit",
+    feedback: {
+      0: 'Auslöschung erfordert hier eine halbe Wellenlänge zusätzlich zu ganzen Wellenlängen.',
+      2: 'Die Schwingungen haben weiterhin die gleiche Periode. Betrachte ihre gemeinsame Amplitude.',
+    },
     domain: "cosmos",
     patternId: "doubleslit",
     prompt: "Zwei gleich starke, anfangs gleichphasige Wellen treffen mit einer Wellenlänge Wegunterschied ein. Was geschieht?",
@@ -798,6 +1111,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-bloch",
+    feedback: {
+      0: 'Die Phasendrehung bewegt den Zeiger entlang des Äquators. Prüfe seine Höhe.',
+      2: 'Der Südpol gehört zum Ergebnis 1. In welche Richtung wächst die z-Komponente?',
+    },
     domain: "cosmos",
     patternId: "bloch",
     prompt: "Ein Zeiger startet am Äquator. Welche Änderung erhöht die Chance auf 0 bei einer Messung entlang z?",
@@ -808,6 +1125,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-tunneling",
+    feedback: {
+      1: 'Mit größerem L wird der Exponent stärker negativ. Vergleiche e⁻¹ und e⁻².',
+      2: 'κ bleibt konstant, aber das Produkt κL ändert sich. Betrachte den Exponenten.',
+    },
     domain: "cosmos",
     patternId: "tunneling",
     prompt: "Für eine dicke Barriere gilt näherungsweise T ∝ exp(−2κL). Was geschieht bei größerer Breite und festem κ > 0?",
@@ -818,6 +1139,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-protein",
+    feedback: {
+      0: '100° ist ein Schritt. Ziehe von der Gesamtdrehung einen Vollwinkel ab.',
+      2: '400° ist der Gesamtwinkel. Welcher Rest bleibt nach 360°?',
+    },
     domain: "cosmos",
     patternId: "protein",
     prompt: "Ein idealisiertes Helixmodell dreht sich pro Schritt um 100°. Wie weit ist es nach vier Schritten über die erste volle Runde hinaus?",
@@ -828,6 +1153,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-mitosis",
+    feedback: {
+      1: '3 Einheiten misst nur der Weg einer Markierung. Berücksichtige die zweite.',
+      2: 'Die Mitte bleibt bei null. Gesucht ist der Abstand zwischen −3 und +3.',
+    },
     domain: "cosmos",
     patternId: "mitosis",
     prompt: "Zwei Markierungen bewegen sich von der Mitte aus jeweils 3 Einheiten in entgegengesetzte Richtungen. Wie weit sind sie auseinander?",
@@ -838,6 +1167,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-axon",
+    feedback: {
+      1: 'Geschwindigkeit ist Strecke geteilt durch Zeit. Teile 6 durch 2.',
+      2: 'Wandle auch die Millisekunden in Sekunden um. Die Faktoren 1000 kürzen sich.',
+    },
     domain: "cosmos",
     patternId: "axon",
     prompt: "Ein Spannungsgipfel legt im Modell 6 mm in 2 ms zurück. Wie schnell wandert er?",
@@ -848,6 +1181,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-bravais",
+    feedback: {
+      0: '7 ist die Länge des Weges entlang der Gitterlinien. Betrachte die Diagonale.',
+      2: '25 ist das Quadrat der Entfernung. Ziehe noch die Wurzel.',
+    },
     domain: "numbers",
     patternId: "bravais",
     prompt: "Im quadratischen Gitter gehst du drei Schritte nach rechts und vier nach oben. Wie groß ist die direkte Entfernung in Gittereinheiten?",
@@ -858,6 +1195,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-buckyball",
+    feedback: {
+      0: '180 zählt beide Enden jeder Kante. Wie oft ist jede Kante dabei erfasst?',
+      2: '60 ist die Eckenzahl. Berücksichtige die drei Enden pro Ecke und zwei Enden je Kante.',
+    },
     domain: "numbers",
     patternId: "buckyball",
     prompt: "An 60 Ecken treffen sich je drei Kanten. Wie viele Kanten hat der Körper?",
@@ -868,6 +1209,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-quasicrystal",
+    feedback: {
+      1: 'Auch ohne einen sich wiederholenden Grundbaustein kann eine feste Regel das Muster bestimmen.',
+      2: 'Prüfe, ob eine Verschiebung alle Punkte zur Deckung bringt. Die Farbzahl spielt dabei keine Rolle.',
+    },
     domain: "chaos",
     patternId: "quasicrystal",
     prompt: "Ein Muster besitzt klare Ordnung. Muss es sich durch eine feste Verschiebung exakt wiederholen?",
@@ -878,9 +1223,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-linear2d",
+    feedback: { 0: '6 ist der Höhenunterschied. Durch wie viele Schritte nach rechts musst du ihn teilen?', 2: '3 ist der waagerechte Abstand. Wie viel steigt die Gerade pro Schritt?' },
     domain: "calculus",
     patternId: "linear2d",
-    prompt: "Eine Gerade steigt von (1,2) bis (4,8). Welche Steigung hat sie?",
+    prompt: "Eine Gerade steigt von (1 | 2) bis (4 | 8). Welche Steigung hat sie?",
     options: ["6","2","3"],
     correctIndex: 1,
     hint: "Teile den Höhenunterschied durch den waagerechten Weg.",
@@ -888,6 +1234,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-exponential2d",
+    feedback: {
+      1: '0,3 ist die relative Rate. Multipliziere sie mit dem aktuellen Funktionswert.',
+      2: 'Zwischen 0,3 und f steht ein Malzeichen. Setze 20 für f ein.',
+    },
     domain: "calculus",
     patternId: "exponential2d",
     prompt: "Für f′ = 0,3f gilt an einer Stelle f = 20. Wie steil ist die Tangente dort?",
@@ -898,6 +1248,7 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-plotter2d",
+    feedback: { 0: 'Beim Sinus wäre es 1. Hier ist die Höhe h². Kürze h² durch h.', 1: 'Der Exponent 2 ist keine Steigung. Bestimme zuerst den Quotienten aus Höhe und Abstand.' },
     domain: "calculus",
     patternId: "plotter2d",
     prompt: "Bei f(x) = x² verbindet eine Sekante den Ursprung mit (h, h²). Welcher Steigung nähert sie sich für h gegen null?",
@@ -908,6 +1259,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-euler2d",
+    feedback: {
+      0: '−1 erreichst du nach einer halben Drehung. Wo bist du nach 90°?',
+      1: '−i liegt unterhalb der reellen Achse. Positive Winkel laufen gegen den Uhrzeigersinn.',
+    },
     domain: "calculus",
     patternId: "euler2d",
     prompt: "Wo landet der Punkt 1 nach einer positiven Vierteldrehung in der komplexen Ebene?",
@@ -918,6 +1273,7 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-fibonacci",
+    feedback: { 1: 'Zwei Drehungen ergeben 240°. Wie viel fehlt zur vollen Runde?', 2: 'Vier Schritte ergeben 480°. Prüfe, ob du schon vorher 360° erreichst.' },
     domain: "nature",
     topic: "fibonacci",
     patternId: "fibonacci",
@@ -929,6 +1285,7 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-parabola2d",
+    feedback: { 0: 'Bei x = 3 ist die Klammer 6. Welche Zahl hebt die +3 auf?', 2: 'Die 2 streckt die Parabel. Welcher Wert bleibt übrig, wenn die Klammer null wird?' },
     domain: "calculus",
     patternId: "parabola2d",
     prompt: "Wo liegt der Scheitel von f(x) = 2(x + 3)² − 1?",
@@ -939,6 +1296,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-fourier",
+    feedback: {
+      0: 'Die Ordnungszahl ist ein Faktor. Multipliziere die Grundfrequenz mit 3.',
+      2: '400 Hz ist die zweite Harmonische. Addiere eine weitere Grundfrequenz.',
+    },
     domain: "waves",
     patternId: "fourier",
     prompt: "Eine Grundschwingung hat 200 Hz. Welche Frequenz hat ihre dritte Harmonische?",
@@ -949,6 +1310,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-resonance",
+    feedback: {
+      0: 'Nach 10 Jahren hat der erste Planet 2,5 Runden geschafft. Suche ein gemeinsames Vielfaches.',
+      1: '24 ist ein gemeinsames Vielfaches. Prüfe, ob schon die Hälfte für beide passt.',
+    },
     domain: "cosmos",
     patternId: "resonance",
     prompt: "Zwei Planeten benötigen 4 und 6 Jahre pro Umlauf. Wann sind beide erstmals gleichzeitig wieder am Start?",
@@ -959,6 +1324,10 @@ export const transferQuestions: Omit<LearningQuizQuestion, 'actionLabel'>[] = [
   },
   {
     id: "transfer-lorenz",
+    feedback: {
+      0: 'Bei y > x ist die Differenz positiv. Welches Vorzeichen braucht x′ für eine Abnahme?',
+      2: 'Bei Gleichheit ist x′ null. Gesucht ist eine negative Änderungsrate.',
+    },
     domain: "chaos",
     patternId: "lorenz",
     prompt: "Im Lorenz-System ist x′ = σ(y − x) mit σ > 0. Wann nimmt x gerade ab?",
