@@ -397,11 +397,14 @@ export function buildMobius(
     const theta = u * Math.PI * 2;
     const halfAngle = (twists * theta) / 2;
     const wave = ripple * Math.sin(theta * 3 - t * 2.1);
+    // Bei ungerader Drehungszahl klappt cos(halfAngle) nach einem Umlauf das Vorzeichen um.
+    // Eine halbe Welle mehr gleicht das aus, sonst klafft das Band an der Naht.
+    const lift = twists % 2 === 1 ? ripple * Math.sin(theta * 3.5 - t * 2.1) : wave;
     const localS = s * halfW;
     const r = R_BASE + localS * Math.cos(halfAngle) + wave * 0.65;
     const x = r * Math.cos(theta);
     const z = r * Math.sin(theta);
-    const y = localS * Math.sin(halfAngle) + wave * Math.cos(halfAngle);
+    const y = localS * Math.sin(halfAngle) + lift * Math.cos(halfAngle);
     return target.set(x, y, z);
   }
 
@@ -460,7 +463,8 @@ export function buildMobius(
       edgeLineB.visible = true;
     }
 
-    const uMark = (t * 0.16) % 1;
+    // Auf einem einseitigen Band ist der Läufer erst nach zwei Umläufen wieder am Anfang.
+    const uMark = (t * 0.16) % (twists % 2 === 1 ? 2 : 1);
     evalPoint(uMark, 0, twists, halfW, ripple, t, _vecA);
     evalPoint(uMark, 0.2, twists, halfW, ripple, t, _vecB);
     evalPoint(uMark + 0.004, 0, twists, halfW, ripple, t, _tangent).sub(_vecA).normalize();

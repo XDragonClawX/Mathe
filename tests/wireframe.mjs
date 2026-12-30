@@ -274,5 +274,51 @@ for (const id of ['gravwaves', 'bhmerger']) {
   assert.ok(turn(before, phase(2.5)) > 0, id + ': Welle dreht sich gegen den Umlauf');
   model.dispose();
 }
+// Möbiusband: Die Naht muss auch mit Welle geschlossen sein, und der Läufer darf dort nicht die Seite wechseln.
+await loadPatternPack('mobius');
+for (let twists = 1; twists <= 5; twists++) {
+  const values = { ...defaults.mobius, twists, ripple: 0.65, speed: 1 };
+  const model = createPatternObjectSyncIfReady('mobius', values, palette);
+  const [ribbon, edge, , marker] = model.group.children;
+  const odd = twists % 2 === 1;
+  const row = 23;
+  const at = (attribute, i) => new THREE.Vector3().fromBufferAttribute(attribute, i);
+  const dir = () => new THREE.Vector3(0, 1, 0).applyQuaternion(marker.quaternion);
+  let gap = 0;
+  let edgeGap = 0;
+  let kink = 0;
+  let jump = 0;
+  let turn = 0;
+  let previous = null;
+  // 14 Sekunden bei Tempo 1: etwas mehr als zwei Umläufe des Läufers
+  for (let frame = 0; frame < 14 * 60; frame++) {
+    model.updateFrame(frame / 60, 1 / 60, values, palette, true);
+    const p = ribbon.geometry.attributes.position;
+    const last = p.count - row;
+    for (let j = 0; j < row; j++) {
+      const across = odd ? row - 1 - j : j;
+      gap = Math.max(gap, at(p, last + j).distanceTo(at(p, across)));
+      // Richtung vor und nach der Naht
+      const before = at(p, last + j).sub(at(p, last - row + j)).normalize();
+      const after = at(p, row + across).sub(at(p, across)).normalize();
+      kink = Math.max(kink, before.angleTo(after));
+    }
+    const line = edge.geometry.attributes.position;
+    edgeGap = Math.max(edgeGap, at(line, edge.geometry.drawRange.count - 1).distanceTo(at(line, 0)));
+    const now = { position: marker.position.clone(), direction: dir() };
+    if (previous) {
+      jump = Math.max(jump, now.position.distanceTo(previous.position));
+      turn = Math.max(turn, now.direction.angleTo(previous.direction));
+    }
+    previous = now;
+  }
+  const report = `Möbius, ${twists} Halbdrehungen: Lücke ${gap.toFixed(3)}, Rand ${edgeGap.toFixed(3)}, Knick ${kink.toFixed(2)}, Läufer ${jump.toFixed(3)} / ${turn.toFixed(2)}`;
+  assert.ok(gap < 1e-4, `Band an der Naht offen. ${report}`);
+  assert.ok(edgeGap < 1e-4, `Randlinie an der Naht offen. ${report}`);
+  assert.ok(kink < 0.35, `Band an der Naht geknickt. ${report}`);
+  assert.ok(jump < 0.15, `Läufer springt. ${report}`);
+  assert.ok(turn < 0.35, `Läufer wechselt schlagartig die Seite. ${report}`);
+  model.dispose();
+}
 console.log(`${walkCount} Schritte für ${Object.keys(WALKS).length} Modelle geprüft.`);
 console.log(`${PATTERNS.length} Modelle bestanden, einschließlich Materialwechsel und Fehlerbehandlung.`);
