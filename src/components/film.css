@@ -830,3 +830,4 @@
     max-height: 12vh;
   }
 }
+.film-reading { color: #80e2da; font: clamp(11px,1.3vw,15px)/1.4 "IBM Plex Mono",monospace; margin-bottom: 5px; }

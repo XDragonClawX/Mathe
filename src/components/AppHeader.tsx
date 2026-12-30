@@ -104,8 +104,8 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               {id === 'models' && <ChevronDown size={14} aria-hidden="true" />}
             </button>
           ))}
-          {desktop && <button type="button" id="phi-film" aria-label="Film: Vom Punkt zur Galaxie"
-            onClick={onOpenFilm} title="Film: Vom Punkt zur Galaxie"><Clapperboard size={18} aria-hidden="true"/><span>Film</span></button>}
+          {desktop && <button type="button" id="phi-film" aria-label="Filmbibliothek"
+            onClick={onOpenFilm} title="Filmbibliothek"><Clapperboard size={18} aria-hidden="true"/><span>Filme</span></button>}
           {desktop ? <button type="button" id="phi-map" aria-label="Wissenskarte" aria-haspopup="dialog"
             onClick={onOpenMap} title="Wissenskarte"><Orbit size={19} aria-hidden="true"/><span>Wissenskarte</span></button> :
             <button type="button" id="phi-learning-trigger" aria-expanded={openMenu === 'learning'}
@@ -143,7 +143,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             <Orbit aria-hidden="true" size={19}/><span>Wissenskarte<small>Verbindungen zwischen Modellen erkunden</small></span>
           </button>
           <button type="button" onClick={onOpenFilm}>
-            <Clapperboard aria-hidden="true" size={19}/><span>Film<small>Vom Punkt zur Galaxie · 2½ Minuten</small></span>
+            <Clapperboard aria-hidden="true" size={19}/><span>Filmbibliothek<small>Mathematik in Bewegung</small></span>
           </button>
         </MenuPanel>
       )}

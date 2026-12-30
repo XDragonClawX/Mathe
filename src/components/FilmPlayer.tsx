@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { FilmFigures, ChapterArt } from './FilmFigures';
-import { stops, transcript } from '../films/study';
+import { library, historyKey, measurement } from '../films/library';
 import { filmHash, filmStudy } from '../films/address';
-import { TRIES } from '../films/tries';
+
 import {
   Maximize,
   SkipBack,
@@ -20,8 +20,8 @@ import {
 } from 'lucide-react';
 import type { FilmStage } from '../engine/filmStage';
 import type { MathSceneController } from '../engine/MathSceneController';
-import { POINT_TO_GALAXY as FILM } from '../films/pointToGalaxy';
-import { tryAt, type FilmTry } from '../films/tries';
+
+import { type FilmTry } from '../films/tries';
 import { filmTime } from '../films/address';
 import type { PatternId } from '../patterns/types';
 import { entryAt, ramp } from '../films/types';
@@ -29,6 +29,7 @@ import './film.css';
 
 interface FilmPlayerProps {
   controller: RefObject<MathSceneController | null>;
+  id: string;
   onEnd: () => void;
   onOpenModel: (id: PatternId, time: number, lesson?: boolean, study?: boolean) => void;
   onFullscreen: () => void;
@@ -44,7 +45,14 @@ interface Trying {
 }
 
 /** Bild, Text und Zeitleiste eines Films. Ziehen im Bild hält an und dreht. */
-export function FilmPlayer({ controller, onEnd, onOpenModel, onFullscreen }: FilmPlayerProps) {
+export function FilmPlayer({ id, controller, onEnd, onOpenModel, onFullscreen }: FilmPlayerProps) {
+  const {
+    film: FILM,
+    stops,
+    tries: TRIES,
+    transcript,
+  } = library.find((m) => m.film.id === id) ?? library.at(-1)!;
+  const spiral = FILM.id === 'punkt-zur-galaxie';
   const film = useRef<FilmStage | null>(null);
   const slider = useRef<HTMLInputElement | null>(null);
   const time = useRef(0);
@@ -107,8 +115,17 @@ export function FilmPlayer({ controller, onEnd, onOpenModel, onFullscreen }: Fil
   useEffect(() => {
     const scene = controller.current;
     let live = true;
+    let saved = -1;
     const onTime = (t: number, running: boolean) => {
       time.current = t;
+      if (saved !== Math.floor(t)) {
+        saved = Math.floor(t);
+        try {
+          localStorage.setItem(historyKey(FILM.id), String(t));
+        } catch {
+          /* Privater Modus */
+        }
+      }
       setStamp(Math.floor(t * 20) / 20);
       if (!running && mode.current && film.current?.pauseAt === t) {
         const q = stops.find((x) => x.at === t);
@@ -128,21 +145,23 @@ export function FilmPlayer({ controller, onEnd, onOpenModel, onFullscreen }: Fil
       setText(typeof caption.text === 'string' ? caption.text : caption.text(t));
       setChapter(FILM.chapters.indexOf(entryAt(FILM.chapters, t)));
       setPlaying(running);
-      setOffer(tryAt(t));
+      setOffer(TRIES.find((item) => t >= item.from && t < item.to));
     };
     if (!scene) {
       setState('failed');
       return;
     }
     setState('loading');
-    scene.openFilm(onTime).then(
+    scene.openFilm(onTime, FILM).then(
       (stage) => {
         if (!live) return;
         film.current = stage;
         // Zurück vom Modell oder über einen Link mitten hinein: dort angehalten beginnen
         const at = filmTime(window.location.hash);
         if (stage && at !== undefined) {
-          stage.play(false);
+          stage.play(
+            new URLSearchParams(location.hash.split('?')[1]).has('weiter') && !settings.current.reduced,
+          );
           stage.seek(at);
           scene.requestRender();
         }
@@ -273,7 +292,7 @@ export function FilmPlayer({ controller, onEnd, onOpenModel, onFullscreen }: Fil
   };
   const share = async () => {
     const url = new URL(location.href);
-    url.hash = filmHash(time.current, study);
+    url.hash = filmHash(time.current, study, FILM.id);
     try {
       await navigator.clipboard.writeText(url.href);
       copy('Link kopiert');
@@ -340,10 +359,20 @@ export function FilmPlayer({ controller, onEnd, onOpenModel, onFullscreen }: Fil
     play(true);
   };
   const closeQuiz = () => {
-    if (quiz) progress.current.add(quiz.at);
+    if (quiz) {
+      progress.current.add(quiz.at);
+      if (answer === quiz.correct) {
+        try {
+          localStorage.setItem(historyKey(FILM.id) + ':quiz:' + quiz.at, '1');
+        } catch {
+          /* Privater Modus */
+        }
+      }
+    }
     setQuiz(undefined);
     play(true);
   };
+  const readout = measurement(FILM.id, stamp, trying?.value ?? film.current?.manualValue);
   const playLabel = playing ? 'Anhalten' : ended ? 'Von vorn' : 'Abspielen';
 
   return (
@@ -370,7 +399,7 @@ export function FilmPlayer({ controller, onEnd, onOpenModel, onFullscreen }: Fil
       />
       {state === 'ready' && (
         <>
-          {!quiz && !ended && <FilmFigures t={stamp} reduced={reduced} />}
+          {!quiz && !ended && spiral && <FilmFigures t={stamp} reduced={reduced} />}
           {!trying && !quiz && (
             <div className="film-toolbar">
               <button onClick={() => openMenu('chapters')} aria-label="Kapitelübersicht">
@@ -417,8 +446,8 @@ export function FilmPlayer({ controller, onEnd, onOpenModel, onFullscreen }: Fil
         type="button"
         className="film-close"
         onClick={onEnd}
-        aria-label="Film beenden"
-        title="Film beenden (Esc)"
+        aria-label="Zur Filmbibliothek"
+        title="Zur Filmbibliothek (Esc)"
       >
         <X size={20} aria-hidden="true" />
       </button>
@@ -492,12 +521,12 @@ export function FilmPlayer({ controller, onEnd, onOpenModel, onFullscreen }: Fil
       )}
       {ended && (
         <div className="film-finish">
-          <ChapterArt index={9} />
+          {spiral && <ChapterArt index={9} />}
           <h1>PhiRaum</h1>
-          <p>Die Mathematik der Spiralen</p>
+          <p>{FILM.title}</p>
           <div>
             <button className="film-pill film-go" onClick={() => enter()}>
-              Spiralen erforschen
+              {spiral ? 'Spiralen erforschen' : 'Modell öffnen'}
             </button>
             <button className="film-pill" onClick={() => enter(true)}>
               Lernstudio starten
@@ -506,11 +535,15 @@ export function FilmPlayer({ controller, onEnd, onOpenModel, onFullscreen }: Fil
               <RotateCcw size={16} />
               Erneut ansehen
             </button>
+            <button className="film-pill" onClick={onEnd}>
+              Filmbibliothek
+            </button>
           </div>
         </div>
       )}
       <div className="film-panel" hidden={!!quiz}>
         <div className="film-caption" hidden={ended || (!captions && !trying && state === 'ready')}>
+          {readout && !quiz && state === 'ready' && <div className="film-reading">{readout}</div>}
           <h1>
             {state === 'failed'
               ? 'Der Film konnte nicht geladen werden'
@@ -666,7 +699,7 @@ export function FilmPlayer({ controller, onEnd, onOpenModel, onFullscreen }: Fil
           {menu === 'chapters' ? (
             <>
               <p>
-                Vom Punkt zur Galaxie · 2:30
+                {FILM.title} · {clock(FILM.duration)}
                 <br />
                 Türkise Abschnitte markieren Experimente.
               </p>
@@ -677,7 +710,7 @@ export function FilmPlayer({ controller, onEnd, onOpenModel, onFullscreen }: Fil
                   aria-current={i === chapter ? 'step' : undefined}
                   onClick={() => pauseSeek(c.from)}
                 >
-                  <ChapterArt index={i} />
+                  {spiral && <ChapterArt index={i} />}
                   {c.label}
                   <span>{clock(c.from)}</span>
                 </button>
@@ -717,8 +750,8 @@ export function FilmPlayer({ controller, onEnd, onOpenModel, onFullscreen }: Fil
                 Lernmodus<span>{study ? 'An' : 'Aus'}</span>
               </button>
               <p>
-                Im Lernmodus gibt es neun Denkpausen und Aufgaben. Bei 0,6× dauert der Film gut vier Minuten
-                zuzüglich deiner Antworten.
+                Im Lernmodus gibt es {stops.length} Denkpausen. Bei 0,6× dauert der Film{' '}
+                {clock(FILM.duration / 0.6)} Minuten zuzüglich deiner Antworten.
               </p>
               <label className="film-row">
                 Tempo

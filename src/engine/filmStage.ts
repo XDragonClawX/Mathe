@@ -42,6 +42,8 @@ export class FilmStage {
     this.camera.position.z = DISTANCE;
   }
 
+  get manualValue(): number | undefined { return this.hand?.growth; }
+
   get isPlaying(): boolean { return this.playing; }
 
   resize(width: number, height: number): void {

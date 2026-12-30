@@ -1,4 +1,4 @@
-import { filmHash, isFilmHash } from './films/address';
+import { filmId, filmHash, isFilmHash } from './films/address';
 import { worldFor } from './patterns/worlds';
 import type { WalkId } from './patterns/walkthroughs';
 import type { LibrarySection } from './components/librarySections';
@@ -167,6 +167,7 @@ const DEFAULT_PATTERN: PatternId = 'torusknot';
 const ShareMenu = lazy(() => import('./components/ShareMenu').then(m => ({ default: m.ShareMenu })));
 const FormulaBar = lazy(() => import('./components/FormulaBar').then(m => ({ default: m.FormulaBar })));
 const LiveMath = lazy(() => import('./components/LiveMath').then(m => ({ default: m.LiveMath })));
+const FilmLibrary=lazy(()=>import('./components/FilmLibrary'));
 const FilmPlayer = lazy(() => import('./components/FilmPlayer').then(m => ({ default: m.FilmPlayer })));
 const Presentation = lazy(() => import('./components/Presentation').then(m => ({ default: m.Presentation })));
 const CommandPalette = lazy(() => import('./components/CommandPalette').then(m => ({ default: m.CommandPalette })));
@@ -377,6 +378,11 @@ export default function App() {
   const [showIntegral, setShowIntegral] = useState<boolean>(DEFAULT_ANALYSIS_2D.showIntegral);
   const [mapOpen, setMapOpen] = useState(false);
   const [sceneReady,setSceneReady] = useState(false);
+  const [screen,setScreen]=useState(()=>filmId(window.location.hash));
+  const selectFilm=(id?:string,time?:number,study=false,resume=false)=>{
+    window.history.replaceState(null,'',id?filmHash(time,study,id)+(resume?'&weiter=1':''):'#/filme');
+    setScreen(id);
+  };
   const [filmOpen, setFilmOpen] = useState(() => isFilmHash(window.location.hash));
   /** Adresse des Modells, von dem aus der Film gestartet wurde */
   const filmReturn = useRef<string | null>(null);
@@ -831,8 +837,8 @@ export default function App() {
   ]);
 
   useEffect(() => {
-    controllerRef.current?.setMapOpen(mapOpen || studioOpen || learnOpen);
-  }, [mapOpen, studioOpen, learnOpen]);
+    controllerRef.current?.setMapOpen(mapOpen || studioOpen || learnOpen || (filmOpen && !screen));
+  }, [mapOpen, studioOpen, learnOpen, filmOpen, screen, sceneReady]);
 
   useLayoutEffect(() => {
     const dialog = mapDialog.current;
@@ -1249,7 +1255,7 @@ export default function App() {
       setMapOpen(false);
       setFilmModel(null);
       const toFilm = isFilmHash(window.location.hash);
-      setFilmOpen(toFilm);
+      setScreen(filmId(window.location.hash));setFilmOpen(toFilm);
       if (toFilm) {setLabOpen(false);setOpenMenu(null);setModelMenuOpen(false);return;}
       // Zurück aus dem Film: Modell, Werte und Reise sind noch da,
       // außer wenn unterwegs ein anderes Modell offen war
@@ -1322,7 +1328,7 @@ export default function App() {
     setModelMenuOpen(false);
     setPaletteOpen(false);
     window.history.replaceState(null, '', hash);
-    window.history.pushState(null, '', filmHash());
+    window.history.pushState(null, '', '#/filme');setScreen(undefined);
     filmReturn.current = hash;
     setFilmOpen(true);
   }, [hash]);
@@ -1333,7 +1339,7 @@ export default function App() {
   }, []);
   const openFilmModel = useCallback((id: PatternId, time: number, lesson=false, study=false) => {
     // Der Eintrag des Films merkt sich die Stelle, „Zurück“ führt genau dorthin
-    window.history.replaceState(null, '', filmHash(time,study));
+    window.history.replaceState(null, '', filmHash(time,study,screen));
     handleSelectPattern(id, false);
     window.history.pushState(null, '', buildHash({
       patternId: id,
@@ -1344,7 +1350,7 @@ export default function App() {
     setFilmModel(id);
     if(lesson){setGuided(true);setLabOpen(true);}
     setFilmOpen(false);
-  }, [handleSelectPattern]);
+  }, [handleSelectPattern,screen]);
   useEffect(() => {
     if (filmModel && filmModel !== patternId) setFilmModel(null);
   }, [filmModel, patternId]);
@@ -2077,7 +2083,8 @@ export default function App() {
 
       {filmOpen ? (
         <OptionalPanel label="Film" onClose={closeFilm}>
-          {sceneReady || webglError ? <FilmPlayer controller={controllerRef} onEnd={closeFilm} onOpenModel={openFilmModel} onFullscreen={toggleFullscreen} />
+          {!screen ? <FilmLibrary onStart={selectFilm} onClose={closeFilm}/> :
+          sceneReady || webglError ? <FilmPlayer key={screen} id={screen} controller={controllerRef} onEnd={()=>selectFilm()} onOpenModel={openFilmModel} onFullscreen={toggleFullscreen} />
             : <button className="fixed inset-0 z-50 bg-black text-white" onClick={closeFilm}>3D-Ansicht wird vorbereitet … Abbrechen</button>}
         </OptionalPanel>
       ) : presenting ? (

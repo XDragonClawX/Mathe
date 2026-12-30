@@ -2174,10 +2174,10 @@ export class MathSceneController {
   };
 
   /** Zeigt statt des Modells einen Film. Das Modell bleibt im Hintergrund bereit. */
-  public async openFilm(onTime: NonNullable<FilmStage['onTime']>): Promise<FilmStage | null> {
+  public async openFilm(onTime: NonNullable<FilmStage['onTime']>,def?:FilmStage['film']): Promise<FilmStage | null> {
     const token = ++this.filmToken;
     const { createFilm } = await import('../films/createFilm');
-    const film = await createFilm();
+    const film = await createFilm(def);
     if (this.disposed || token !== this.filmToken) {
       film.dispose();
       return null;

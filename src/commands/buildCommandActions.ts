@@ -183,9 +183,9 @@ export function buildCommandActions(
     },
     {
       id: 'open-film',
-      label: 'Film ansehen: Vom Punkt zur Galaxie',
-      detail: 'Eine Fahrt durch die Spiralen in Mathematik und Natur',
-      keywords: 'film filme video fibonacci sonnenblume nautilus sturm galaxie',
+      label: 'Filmbibliothek öffnen',
+      detail: 'Sechs interaktive Filme mit Kapiteln und Lernmodus',
+      keywords: 'film filme chaos welle dimension unendlichkeit bewegung video fibonacci sonnenblume nautilus sturm galaxie',
       run: a.openFilm,
     },
     {
