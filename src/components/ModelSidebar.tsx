@@ -1,437 +1,236 @@
-import { LIBRARY_SECTIONS, type LibrarySection } from './librarySections';
-import React, {
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
-import { ArrowUpRight, ChevronDown, Keyboard, Play, Search, Star, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { ArrowUpRight, ChevronLeft, ChevronRight, Keyboard, Orbit, Play, Search, Shuffle, Star, X } from 'lucide-react';
 import { MODEL_CATALOG } from '../patterns/catalog';
-import { MODEL_CATEGORIES } from '../patterns/categories';
-import { GUIDED_TOURS, GuidedTour } from '../patterns/tours';
-import {
-  PaletteConfig,
-  PATTERN_MAP,
-  PATTERNS,
-  PatternId,
-} from '../patterns/types';
+import { areaOf, MODEL_AREAS, PATTERN_ORDER, type ModelArea } from '../patterns/categories';
+import { GUIDED_TOURS, type GuidedTour } from '../patterns/tours';
+import { PATTERN_MAP, type PatternId } from '../patterns/types';
+import { LIBRARY_SECTIONS, type LibrarySection } from './librarySections';
+import { MapGlyph } from './MapGlyph';
+import './explore.css';
 
-interface ModelSidebarProps {
-  open: boolean;
+interface Props {
+  desktop: boolean;
   tab: LibrarySection;
   setTab: (tab: LibrarySection) => void;
   activePatternId: PatternId;
   activeTourId?: string | null;
-  palette: PaletteConfig;
   favorites: PatternId[];
   onToggleFavorite: (id: PatternId) => void;
   onClose: () => void;
+  onOpenMap: () => void;
   onShowShortcuts: () => void;
   onSelectPattern: (id: PatternId) => void;
   onStartTour: (tour: GuidedTour) => void;
 }
 
-export const ModelSidebar: React.FC<ModelSidebarProps> = ({
-  open, tab, setTab,
-  activePatternId,
-  activeTourId,
-  palette,
-  favorites,
-  onToggleFavorite,
-  onClose,
-  onShowShortcuts,
-  onSelectPattern,
-  onStartTour,
-}) => {
-  const lastTrigger = useRef<HTMLElement | null>(null);
+const tint = (area: ModelArea) => ({ '--area': area.color } as CSSProperties);
+const sizeOf = (area: ModelArea) => area.categories.reduce((sum, c) => sum + c.ids.length, 0);
+/** Ein Zeichen, das den ganzen Bereich vertritt */
+const glyphOf = (area: ModelArea): PatternId => area.id === 'matter' ? 'buckyball' : area.categories[0].ids[0];
+
+/** „Entdecken“: alle Modelle nach fünf Bereichen, als Fragen oder als Reisen.
+ *  Am Computer liegen Bereiche und Modelle nebeneinander, am Handy hintereinander. */
+export function ModelSidebar({
+  desktop, tab, setTab, activePatternId, activeTourId, favorites,
+  onToggleFavorite, onClose, onOpenMap, onShowShortcuts, onSelectPattern, onStartTour,
+}: Props) {
+  const tours = tab === 'tours';
+  const [area, setArea] = useState(() => areaOf(activePatternId));
+  /** Handy: Liste eines Bereichs statt der Übersicht */
+  const [inside, setInside] = useState(false);
   const [query, setQuery] = useState('');
-  const searchRef = useRef<HTMLInputElement | null>(null);
-  const drawerRef = useRef<HTMLElement | null>(null);
-  const [openCategory, setOpenCategory] = useState<string | null>(() =>
-    MODEL_CATALOG[activePatternId].category
-  );
+  const panel = useRef<HTMLElement>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const searching = terms.length > 0;
 
-  // Follow the active model (previous/next buttons, browser back)
+  const groups = useMemo(() => {
+    if (!searching) return area.categories.map(c => ({ ...c, area }));
+    return MODEL_AREAS.flatMap(a => a.categories.map(c => ({
+      ...c, area: a,
+      ids: c.ids.filter(id => terms.every(term => MODEL_CATALOG[id].searchText.includes(term))),
+    }))).filter(c => c.ids.length);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [area, query]);
+  const hits = groups.reduce((sum, c) => sum + c.ids.length, 0);
+
+  // Zeiger und Tastatur landen beim Öffnen dort, wo man gerade ist
   useEffect(() => {
-    setOpenCategory(MODEL_CATALOG[activePatternId].category);
-  }, [activePatternId]);
-
-  useLayoutEffect(() => {
-    if (!open) return;
-    lastTrigger.current = document.activeElement as HTMLElement | null;
-    const panel = drawerRef.current;
-    panel?.querySelector<HTMLButtonElement>('.library-sections [aria-pressed=true]')?.focus({ preventScroll: true });
-    panel?.querySelector('[aria-current=true]')?.scrollIntoView({ block: 'nearest' });
+    const trigger = document.getElementById(tours ? 'phi-learning-trigger' : 'phi-model-switcher');
+    const box = panel.current;
+    const current = ['.explore-model[aria-current]', '.explore-area[aria-current]', '.explore-close']
+      .map(selector => box?.querySelector<HTMLElement>(selector)).find(Boolean);
+    current?.focus({ preventScroll: true });
+    current?.scrollIntoView({ block: 'nearest' });
     return () => {
-      if (panel?.contains(document.activeElement) || document.activeElement === document.body) {
-        const trigger = lastTrigger.current;
-        if (trigger && trigger !== document.body && trigger.isConnected) trigger.focus({ preventScroll: true });
-        else document.getElementById('phi-model-switcher')?.focus({ preventScroll: true });
-      }
+      if (box?.contains(document.activeElement) || document.activeElement === document.body) trigger?.focus({ preventScroll: true });
     };
-  }, [open]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  const handleChoose = (id: PatternId) => {
+  useEffect(() => {
+    const outside = (event: PointerEvent) => {
+      const target = event.target as Element;
+      if (!panel.current?.contains(target) && !target.closest('.museum-header')) onClose();
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      event.preventDefault();
+      onClose();
+    };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [onClose]);
+
+  const choose = (id: PatternId) => { onSelectPattern(id); onClose(); };
+  const enter = (next: ModelArea) => {
+    setArea(next);
     setQuery('');
-    onSelectPattern(id);
-    // The values of the chosen model take over the column
-    onClose();
+    setInside(true);
+    if (!desktop) requestAnimationFrame(() => panel.current?.querySelector<HTMLElement>('.explore-back')?.focus());
+  };
+  const back = () => {
+    setInside(false);
+    requestAnimationFrame(() => panel.current?.querySelector<HTMLElement>('.explore-area[aria-current]')?.focus());
+  };
+  const surprise = () => {
+    const others = PATTERN_ORDER.filter(id => id !== activePatternId);
+    choose(others[Math.floor(Math.random() * others.length)]);
   };
 
-  const normalizedQuery = query.trim().toLowerCase();
+  const showAreas = desktop || (!inside && !searching);
+  const showList = desktop || inside || searching;
+  const title = tours ? 'Reisen' : !desktop && inside && !searching ? area.label : 'Entdecken';
 
-  const filteredCategories = useMemo(() => {
-    if (!normalizedQuery) return MODEL_CATEGORIES;
-    const terms = normalizedQuery.split(/\s+/);
-    return MODEL_CATEGORIES.map((category) => {
-      const ids = category.ids.filter((id) =>
-        terms.every((term) => MODEL_CATALOG[id].searchText.includes(term))
-      );
-      return { ...category, ids };
-    }).filter((cat) => cat.ids.length > 0);
-  }, [normalizedQuery]);
-
-  const matchCount = useMemo(
-    () => filteredCategories.reduce((sum, cat) => sum + cat.ids.length, 0),
-    [filteredCategories]
-  );
+  const model = (id: PatternId) => {
+    const favorite = favorites.includes(id);
+    const name = PATTERN_MAP[id].shortLabel;
+    return (
+      <li key={id}>
+        <button type="button" className="explore-model" onClick={() => choose(id)} title={MODEL_CATALOG[id].question}
+          aria-current={id === activePatternId ? 'true' : undefined}>
+          <MapGlyph id={id} /><span>{name}{searching && <small>{MODEL_CATALOG[id].question}</small>}</span>
+        </button>
+        <button type="button" className="explore-star" aria-pressed={favorite} onClick={() => onToggleFavorite(id)}
+          aria-label={`${name} als Favorit`} title={favorite ? 'Favorit entfernen' : 'Als Favorit anheften'}>
+          <Star size={15} aria-hidden="true" />
+        </button>
+      </li>
+    );
+  };
 
   return (
     <>
-      {/* Scrim behind the bottom sheet on small screens */}
-      {open && (
-        <div
-          className="library-scrim"
-          onClick={onClose}
-          aria-hidden="true"
-        />
-      )}
-
-      {/* Model Drawer: left column on desktop, bottom sheet on phones */}
-      <aside
-        ref={drawerRef}
-        id="phi-model-drawer"
-        aria-label="Modellauswahl"
-        inert={!open}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') {
-            e.preventDefault();
-            e.stopPropagation();
-            onClose();
-          }
-        }}
-        className={`model-library fixed z-40 flex flex-col phi-glass-surface transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1.24,0.36,1)] inset-x-0 bottom-0 max-h-[75dvh] rounded-t-2xl sm:inset-x-auto sm:left-5 sm:top-[84px] sm:bottom-[calc(var(--dock-h)+28px)] sm:max-h-none sm:w-[272px] sm:rounded-2xl ${
-          open
-            ? 'translate-x-0 translate-y-0 opacity-100 pointer-events-auto'
-            : 'translate-y-6 sm:translate-y-0 sm:-translate-x-6 opacity-0 pointer-events-none'
-        }`}
-      >
-        <div className="library-head">
-          <div className="library-heading">
-            <h2>Entdecken</h2>
-            <span>{PATTERNS.length} Modelle</span>
-            <button type="button" onClick={onClose} aria-label="Modellauswahl schließen" title="Schließen (Esc)">
-              <X size={18} />
-            </button>
-          </div>
-          <div className="library-sections" role="group" aria-label="Ansicht im Modellmenü">
-            {LIBRARY_SECTIONS.map(({ id, label, icon: Icon }) => (
-              <button type="button" key={id} aria-pressed={tab === id}
-                onClick={() => setTab(id)}><Icon size={15} aria-hidden="true"/>{label}</button>
-            ))}
-          </div>
-          {tab !== 'tours' && (
-            <div className="library-search">
-              <Search size={16} aria-hidden="true" />
-              <input ref={searchRef} type="search" value={query} onChange={(e) => setQuery(e.target.value)}
-                placeholder={tab === 'models' ? 'Modell oder Thema suchen' : 'Fragen durchsuchen'}
-                aria-label={tab === 'models' ? 'Modelle durchsuchen' : 'Fragen durchsuchen'}
-                onKeyDown={(e) => {
-                  if (e.key === 'Escape' && query) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    setQuery('');
-                  } else if (e.key === 'Enter' && matchCount === 1) {
-                    handleChoose(filteredCategories[0].ids[0]);
-                  }
-                }} />
-              {query && <button type="button" onClick={() => { setQuery(''); searchRef.current?.focus(); }}
-                aria-label="Suche leeren"><X size={16}/></button>}
-            </div>
+      <div className="library-scrim" aria-hidden="true" />
+      <aside ref={panel} id="phi-model-drawer" className="explore phi-glass-surface" data-tab={tab} aria-label={tours ? 'Reisen' : 'Entdecken'}>
+        <header className="explore-head">
+          {!desktop && inside && !searching && !tours && (
+            <button type="button" className="explore-back" onClick={back} aria-label="Zurück zu den Bereichen"><ChevronLeft size={20} /></button>
           )}
-          <span className="sr-only" role="status">{tab !== 'tours' && normalizedQuery ? matchCount + ' Treffer' : ''}</span>
-        </div>
+          <h2>{title}</h2>
+          {!tours && <label className="library-search">
+            <Search size={16} aria-hidden="true" />
+            <input ref={search} type="search" value={query} onChange={e => setQuery(e.target.value)}
+              placeholder="Modell oder Thema suchen" aria-label="Modelle durchsuchen"
+              onKeyDown={e => {
+                if (e.key === 'Escape' && query) { e.preventDefault(); setQuery(''); }
+                else if (e.key === 'Enter' && searching && hits === 1) choose(groups[0].ids[0]);
+              }} />
+            {query && <button type="button" onClick={() => { setQuery(''); search.current?.focus(); }} aria-label="Suche leeren"><X size={16} /></button>}
+          </label>}
+          <button type="button" className="explore-close" onClick={onClose} aria-label={`${tours ? 'Reisen' : 'Entdecken'} schließen`} title="Schließen (Esc)"><X size={19} /></button>
+          <span className="sr-only" role="status">{searching ? `${hits} Treffer` : ''}</span>
+        </header>
 
-        {tab === 'questions' ? (
-          <nav key="questions" aria-label="Fragen nach Kategorie" className="library-list question-list">
-            {!matchCount && <p>Keine passende Frage gefunden. Versuche ein anderes Stichwort.</p>}
-            {filteredCategories.map(({ label, ids }) => (
-              <section key={label}>
-                <h3>{label}</h3>
-                {ids.map((id) => (
-                  <button type="button" key={id} onClick={() => handleChoose(id)}
-                    aria-current={id === activePatternId ? 'true' : undefined}>
-                    <span>{MODEL_CATALOG[id].question}<small>{PATTERN_MAP[id].shortLabel}</small></span>
-                    <ArrowUpRight size={16} aria-hidden="true"/>
+        {tours ? (
+          <div className="explore-tours">
+            <p>Folge einer Frage von Modell zu Modell. Du bestimmst das Tempo und kannst an jeder Station experimentieren.</p>
+            <ul>
+              {GUIDED_TOURS.map(tour => (
+                <li key={tour.id}>
+                  <h3>{tour.title}</h3>
+                  <p>{tour.subtitle}</p>
+                  <small>{tour.level}</small>
+                  <button type="button" onClick={() => { if (activeTourId !== tour.id) onStartTour(tour); onClose(); }}>
+                    <Play size={14} aria-hidden="true" />{activeTourId === tour.id ? 'Reise fortsetzen' : 'Reise starten'}
                   </button>
-                ))}
-              </section>
-            ))}
-          </nav>
-        ) : 
-tab === 'tours' ? (
-          <div className="library-list journey-list px-3 py-2.5 space-y-2.5">
-            <p className="text-[12px] leading-relaxed text-neutral-400 px-0.5">
-              Folge einer Frage von Modell zu Modell. Du bestimmst das Tempo und kannst an jeder Station experimentieren.
-            </p>
-            {GUIDED_TOURS.map((tour) => {
-              const isActive = activeTourId === tour.id;
-              return (
-                <div
-                  key={tour.id}
-                  className={`rounded-xl border p-3 transition-colors ${
-                    isActive
-                      ? 'bg-white/[0.08] border-white/25'
-                      : 'bg-white/[0.03] border-white/[0.08] hover:bg-white/[0.06]'
-                  }`}
-                  style={
-                    isActive
-                      ? { boxShadow: `inset 0 0 0 1px ${palette.accentHex}44` }
-                      : undefined
-                  }
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className="text-[12px] font-medium uppercase tracking-wider"
-                      style={{ color: palette.accentHex }}
-                    >
-                      {tour.level}
-                    </span>
-                  </div>
-                  <h3 className="font-display mt-0.5 text-xs font-medium text-white">
-                    {tour.title}
-                  </h3>
-                  <p className="mt-1 text-[12px] leading-relaxed text-neutral-400">
-                    {tour.subtitle}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!isActive) onStartTour(tour);
-                      onClose();
-                    }}
-                    className="mt-2.5 w-full h-8 inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-medium text-white bg-white/[0.08] hover:bg-white/[0.14] transition-colors cursor-pointer"
-                    style={{
-                      boxShadow: `inset 0 0 0 1px ${palette.accentHex}44`,
-                    }}
-                  >
-                    <Play className="w-3 h-3" aria-hidden="true" />
-                    <span>{isActive ? 'Reise fortsetzen' : 'Reise starten'}</span>
-                  </button>
-                </div>
-              );
-            })}
+                </li>
+              ))}
+            </ul>
           </div>
         ) : (
-        <nav
-          aria-label="Mathematische Modelle nach Kategorie"
-          className="library-list models-list px-2.5 py-2 space-y-1"
-        >
-          {!normalizedQuery && favorites.length > 0 && (
-            <div className="mb-2 pb-1.5 border-b border-white/[0.07]">
-              <div className="flex items-center gap-1.5 px-2 py-1 text-[12px] font-medium text-neutral-400">
-                <Star
-                  className="w-3 h-3"
-                  style={{ color: palette.accentHex, fill: palette.accentHex }}
-                  aria-hidden="true"
-                />
-                <span className="flex-1">Favoriten</span>
-                <span className="font-mono-math text-[12px] text-neutral-500">
-                  {favorites.length}
-                </span>
-              </div>
-              <ul className="space-y-0.5">
-                {favorites.map((id) => {
-                  const pattern = PATTERN_MAP[id];
-                  if (!pattern) return null;
-                  const isActive = id === activePatternId;
-                  return (
-                    <li key={`fav-${id}`} className="flex items-center gap-0.5">
-                      <button
-                        type="button"
-                        onClick={() => handleChoose(id)}
-                        title={pattern.title}
-                        aria-current={isActive ? 'true' : undefined}
-                        className={`flex-1 min-w-0 min-h-10 sm:min-h-8 text-left pl-6 pr-2 rounded-lg text-xs font-medium truncate transition-colors cursor-pointer ${
-                          isActive
-                            ? 'bg-white/[0.1]'
-                            : 'text-neutral-300 hover:bg-white/[0.05] hover:text-white'
-                        }`}
-                        style={
-                          isActive
-                            ? {
-                                color: palette.accentHex,
-                                boxShadow: `inset 0 0 0 1px ${palette.accentHex}55`,
-                              }
-                            : undefined
-                        }
-                      >
-                        {pattern.shortLabel}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onToggleFavorite(id)}
-                        aria-label={`${pattern.shortLabel} aus Favoriten entfernen`}
-                        className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-neutral-400 hover:text-white hover:bg-white/[0.06] shrink-0 cursor-pointer"
-                      >
-                        <Star
-                          className="w-3 h-3"
-                          style={{
-                            color: palette.accentHex,
-                            fill: palette.accentHex,
-                          }}
-                          aria-hidden="true"
-                        />
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          )}
+          <div className="explore-body">
+            {showAreas && (
+              <nav className="explore-areas" aria-label="Bereiche">
+                {MODEL_AREAS.map(a => (
+                  <button type="button" key={a.id} className="explore-area" style={tint(a)} onClick={() => enter(a)}
+                    aria-current={!searching && a === area ? 'true' : undefined}>
+                    <MapGlyph id={glyphOf(a)} /><span>{a.label}<small>{sizeOf(a)} Modelle</small></span>
+                    {!desktop && <ChevronRight size={18} aria-hidden="true" />}
+                  </button>
+                ))}
+              </nav>
+            )}
 
-          {filteredCategories.length === 0 ? (
-            <div className="px-3 py-8 text-center">
-              <p className="text-xs text-neutral-400">
-                Kein Modell für „{query}“ gefunden.
-              </p>
-              <button
-                type="button"
-                onClick={() => setQuery('')}
-                className="mt-2 text-[12px] font-medium hover:underline cursor-pointer"
-                style={{ color: palette.accentHex }}
-              >
-                Suche zurücksetzen
-              </button>
-            </div>
-          ) : (
-            filteredCategories.map((category) => {
-              const expanded =
-                Boolean(normalizedQuery) || openCategory === category.label;
-              const hasActive = category.ids.includes(activePatternId);
-              return (
-                <div key={category.label} className="library-category">
-                  <h3>
-                    <button
-                      type="button"
-                      aria-expanded={expanded}
-                      onClick={() =>
-                        setOpenCategory(expanded ? null : category.label)
-                      }
-                      disabled={Boolean(normalizedQuery)}
-                      className="w-full min-h-11 sm:min-h-8 flex items-center gap-2 px-2 rounded-lg text-[12px] font-medium text-neutral-400 enabled:hover:text-white enabled:hover:bg-white/[0.05] enabled:cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40"
-                      style={
-                        hasActive && !expanded
-                          ? { color: palette.accentHex }
-                          : undefined
-                      }
-                    >
-                      <ChevronDown
-                        className={`w-3.5 h-3.5 shrink-0 transition-transform ${
-                          expanded ? '' : '-rotate-90'
-                        }`}
-                        aria-hidden="true"
-                      />
-                      <span className="flex-1 text-left truncate">
-                        {category.label}
-                      </span>
-                      <span className="font-mono-math text-[12px] text-neutral-500 shrink-0">
-                        {category.ids.length}
-                      </span>
-                    </button>
-                  </h3>
-                  {expanded && (
-                    <ul className="phi-spring-section mt-0.5 mb-1 space-y-0.5">
-                      {category.ids.map((id) => {
-                        const pattern = PATTERN_MAP[id];
-                        const isActive = id === activePatternId;
-                        const isFav = favorites.includes(id);
-                        return (
-                          <li key={id} className="group flex items-center gap-0.5">
-                            <button
-                              type="button"
-                              onClick={() => handleChoose(id)}
-                              title={pattern.title}
-                              aria-current={isActive ? 'true' : undefined}
-                              className={`flex-1 min-w-0 min-h-11 sm:min-h-8 text-left pl-7 pr-2 rounded-lg text-xs font-medium truncate transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-1px] focus-visible:outline-white/40 ${
-                                isActive
-                                  ? 'bg-white/[0.1]'
-                                  : 'text-neutral-300 hover:bg-white/[0.05] hover:text-white'
-                              }`}
-                              style={
-                                isActive
-                                  ? {
-                                      color: palette.accentHex,
-                                      boxShadow: `inset 0 0 0 1px ${palette.accentHex}55`,
-                                    }
-                                  : undefined
-                              }
-                            >
-                              {pattern.shortLabel}
-                              {normalizedQuery && <small>{MODEL_CATALOG[id].question}</small>}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => onToggleFavorite(id)}
-                              aria-label={
-                                isFav
-                                  ? `${pattern.shortLabel} aus Favoriten entfernen`
-                                  : `${pattern.shortLabel} als Favorit anheften`
-                              }
-                              title={isFav ? 'Favorit entfernen' : 'Als Favorit anheften'}
-                              className={`inline-flex items-center justify-center w-8 h-8 rounded-lg transition-opacity shrink-0 cursor-pointer ${
-                                isFav
-                                  ? 'opacity-100 text-neutral-300 hover:bg-white/[0.06]'
-                                  : 'opacity-40 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 text-neutral-500 hover:text-white hover:bg-white/[0.06]'
-                              }`}
-                            >
-                              <Star
-                                className="w-3 h-3"
-                                style={
-                                  isFav
-                                    ? {
-                                        color: palette.accentHex,
-                                        fill: palette.accentHex,
-                                      }
-                                    : undefined
-                                }
-                                aria-hidden="true"
-                              />
-                            </button>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
+            {showList && (
+              <div className="explore-list" key={searching ? 'search' : area.id}>
+                <div className="explore-mode">
+                  <h3>{searching ? (hits === 1 ? '1 Treffer' : `${hits} Treffer`) : desktop ? area.label : `${sizeOf(area)} Modelle`}</h3>
+                  <div role="group" aria-label="Liste zeigt">
+                    {LIBRARY_SECTIONS.map(({ id, label }) => (
+                      <button type="button" key={id} aria-pressed={tab === id} onClick={() => setTab(id)}>{label}</button>
+                    ))}
+                  </div>
                 </div>
-              );
-            })
-          )}
-        </nav>
-        )}
+                {!hits && <p className="explore-empty">Kein Modell für „{query}“ gefunden.
+                  <button type="button" onClick={() => { setQuery(''); search.current?.focus(); }}>Suche zurücksetzen</button></p>}
+                {groups.map(group => (
+                  <section key={group.label} style={tint(group.area)}>
+                    <h4>{group.label}</h4>
+                    {tab === 'questions' ? (
+                      <ul className="explore-questions">
+                        {group.ids.map(id => (
+                          <li key={id}><button type="button" className="explore-model" onClick={() => choose(id)}
+                            aria-current={id === activePatternId ? 'true' : undefined}>
+                            <span>{MODEL_CATALOG[id].question}<small>{PATTERN_MAP[id].shortLabel}</small></span>
+                            <ArrowUpRight size={16} aria-hidden="true" />
+                          </button></li>
+                        ))}
+                      </ul>
+                    ) : <ul className="explore-grid" data-hits={searching || undefined}>{group.ids.map(model)}</ul>}
+                  </section>
+                ))}
+              </div>
+            )}
 
-        <div className="px-3 py-1.5 border-t border-white/[0.07] shrink-0 hidden sm:block">
-          <button
-            type="button"
-            onClick={onShowShortcuts}
-            className="w-full min-h-8 flex items-center gap-2 px-2 rounded-lg text-[12px] text-neutral-400 hover:text-white hover:bg-white/[0.05] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40"
-          >
-            <Keyboard className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Tastenkürzel (?)</span>
-          </button>
-        </div>
+            {showAreas && (
+              <div className="explore-more">
+                {favorites.length > 0 && <>
+                  <h3>Favoriten</h3>
+                  <ul className="explore-favorites">
+                    {favorites.filter(id => PATTERN_MAP[id]).map(id => (
+                      <li key={id}><button type="button" style={tint(areaOf(id))} onClick={() => choose(id)}
+                        aria-current={id === activePatternId ? 'true' : undefined}>
+                        <MapGlyph id={id} />{PATTERN_MAP[id].shortLabel}</button></li>
+                    ))}
+                  </ul>
+                </>}
+                <h3>Oder anders suchen</h3>
+                <button type="button" className="door-item" onClick={() => { onClose(); onOpenMap(); }}>
+                  <Orbit size={20} aria-hidden="true" /><span>Wissenskarte<small>Was hängt womit zusammen?</small></span></button>
+                <button type="button" className="door-item" onClick={surprise}>
+                  <Shuffle size={20} aria-hidden="true" /><span>Zufälliges Modell<small>Lass dich überraschen</small></span></button>
+                {desktop && <button type="button" className="door-item" onClick={() => { onClose(); onShowShortcuts(); }}>
+                  <Keyboard size={20} aria-hidden="true" /><span>Tastenkürzel<small>Alle Tasten im Überblick</small></span></button>}
+              </div>
+            )}
+          </div>
+        )}
       </aside>
     </>
   );
-};
+}

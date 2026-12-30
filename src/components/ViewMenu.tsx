@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ChevronDown, MonitorPlay } from 'lucide-react';
+import { ChevronDown, MonitorPlay, Share2 } from 'lucide-react';
 import {
   BloomConfig,
   CameraPreset,
@@ -103,11 +103,9 @@ interface ViewMenuProps {
   onToggleIntegral?: () => void;
   onReset2DGrowth?: () => void;
   onResetCamera?: () => void;
-  fullscreen: boolean;
-  presentation: PresentationSettings;
-  onToggleFullscreen: () => void;
-  onChangePresentation: (next: PresentationSettings) => void;
-  onStartPresentation: () => void;
+  /** Fehlt bei Modellen ohne Diagramm */
+  onToggleChart?: () => void;
+  showChart?: boolean;
   onClose: () => void;
 }
 
@@ -175,7 +173,6 @@ const PalettePicker: React.FC<{
       </p>
       <SwitchRow label="Themenfarben" checked={scenery.worldColors} onToggle={scenery.toggleColors} palette={palette} />
       <SwitchRow label="Hintergrund" checked={scenery.backdrop} onToggle={scenery.toggleBackdrop} palette={palette} />
-      <ThemeSwitch palette={palette} />
     </>
   );
 };
@@ -198,6 +195,10 @@ const PresentationOptions: React.FC<{
   onStart: () => void;
 }> = ({ settings, onChange, onStart }) => (
   <>
+    <button type="button" onClick={onStart} className="door-item">
+      <MonitorPlay size={19} aria-hidden="true" /><span>Vorführung starten<small>Modelle laufen von selbst durch</small></span>
+      <ShortcutHint>V</ShortcutHint>
+    </button>
     <label className="flex items-center gap-2 px-2 py-0.5 text-xs text-neutral-200">
       <span className="flex-1">Modelle</span>
       <select
@@ -229,11 +230,6 @@ const PresentationOptions: React.FC<{
         ))}
       </select>
     </label>
-    <button type="button" onClick={onStart} className={menuRowClass}>
-      <span className="flex-1 text-left">Vorführung starten</span>
-      <ShortcutHint>V</ShortcutHint>
-      <MonitorPlay className="w-3.5 h-3.5 text-neutral-400" aria-hidden="true" />
-    </button>
   </>
 );
 
@@ -312,18 +308,21 @@ export const LookMenu: React.FC<{
   );
 };
 
-/** Presentation settings, opened from the bottom bar. */
+/** „Vorführen“ in der Kopfzeile: zeigen, Beamer, weitergeben. */
 export const ShowMenu: React.FC<{
+  palette: PaletteConfig;
   presentation: PresentationSettings;
+  fullscreen: boolean;
+  onToggleFullscreen: () => void;
   onChangePresentation: (next: PresentationSettings) => void;
   onStartPresentation: () => void;
+  onShare: () => void;
   onClose: () => void;
-}> = ({ presentation, onChangePresentation, onStartPresentation, onClose }) => (
+}> = ({ palette, presentation, fullscreen, onToggleFullscreen, onChangePresentation, onStartPresentation, onShare, onClose }) => (
   <MenuPanel
     id="phi-show-menu"
-    title="Vorführung"
+    title="Vorführen"
     triggerId={SHOW_MENU_TRIGGER_ID}
-    placement="toolbar"
     onClose={onClose}
   >
     <div className="mt-2 space-y-1">
@@ -333,6 +332,15 @@ export const ShowMenu: React.FC<{
         onStart={onStartPresentation}
       />
     </div>
+    <div className="mt-2 pt-2 border-t border-white/[0.08]">
+      {document.fullscreenEnabled && (
+        <SwitchRow label="Vollbild" shortcut="F" checked={fullscreen} palette={palette} onToggle={onToggleFullscreen} />
+      )}
+      <ThemeSwitch palette={palette} />
+    </div>
+    <button type="button" className="door-item mt-2" onClick={onShare}>
+      <Share2 size={19} aria-hidden="true" /><span>Teilen<small>Link, Unterrichtslink oder Bild</small></span>
+    </button>
   </MenuPanel>
 );
 
@@ -642,11 +650,8 @@ export const ViewMenu: React.FC<ViewMenuProps> = ({
   onToggleIntegral,
   onReset2DGrowth,
   onResetCamera,
-  fullscreen,
-  presentation,
-  onToggleFullscreen,
-  onChangePresentation,
-  onStartPresentation,
+  onToggleChart,
+  showChart = false,
   onClose,
 }) => {
   const palette = PALETTES[paletteId];
@@ -746,6 +751,7 @@ export const ViewMenu: React.FC<ViewMenuProps> = ({
             )}
           </>
         )}
+        {onToggleChart && <SwitchRow label="Diagramm" checked={showChart} palette={palette} onToggle={onToggleChart} className="hidden md:flex" />}
         {onToggleLive && <SwitchRow label="Live-Rechnung" checked={liveOn} palette={palette} onToggle={onToggleLive} />}
         {/* Callout boxes are only drawn from the md breakpoint up */}
         <SwitchRow label="Hinweise am Modell" shortcut="C" checked={calloutsVisible} palette={palette} onToggle={onToggleCallouts} className="hidden md:flex" />
@@ -845,16 +851,6 @@ export const ViewMenu: React.FC<ViewMenuProps> = ({
             </div>
           </>
         )}
-      </ViewGroup>
-      <ViewGroup title={document.fullscreenEnabled ? 'Vorführung und Vollbild' : 'Vorführung'}>
-        {document.fullscreenEnabled && (
-          <SwitchRow label="Vollbild" shortcut="F" checked={fullscreen} palette={palette} onToggle={onToggleFullscreen} />
-        )}
-        <PresentationOptions
-          settings={presentation}
-          onChange={onChangePresentation}
-          onStart={onStartPresentation}
-        />
       </ViewGroup>
       <ViewGroup title="Bedienung und Lernen">
         <TasksSwitch palette={palette} />

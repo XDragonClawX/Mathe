@@ -113,6 +113,30 @@ export const MODEL_CATEGORIES: ModelCategory[] = [
   },
 ];
 
+/** Die fünf Bereiche von „Entdecken“, zusammengesetzt aus den Kategorien. */
+export interface ModelArea {
+  id: string;
+  label: string;
+  color: string;
+  categories: ModelCategory[];
+}
+
+const area = (id: string, label: string, color: string, worlds: WorldId[]): ModelArea => ({
+  id, label, color, categories: MODEL_CATEGORIES.filter((c) => worlds.includes(c.world)),
+});
+
+export const MODEL_AREAS: ModelArea[] = [
+  area('numbers', 'Rechnen und Zahlen', '#6cc7f0', ['plane', 'numbers']),
+  area('forms', 'Formen, Wellen, Chaos', '#c9a2ff', ['wave', 'shape', 'chaos']),
+  area('nature', 'Natur und Leben', '#a9d66f', ['garden', 'biology']),
+  area('space', 'Weltall', '#ffb866', ['orbits', 'planets', 'stars', 'galaxies', 'gravity', 'space']),
+  area('matter', 'Atome und Materie', '#ff8f9f', ['quantum', 'orbitals', 'crystal', 'plasma']),
+];
+
+export function areaOf(id: PatternId): ModelArea {
+  return MODEL_AREAS.find((a) => a.categories.some((c) => c.ids.includes(id))) ?? MODEL_AREAS[0];
+}
+
 /** All models in menu order, used by the previous/next buttons. */
 export const PATTERN_ORDER: PatternId[] = MODEL_CATEGORIES.flatMap((c) => c.ids);
 

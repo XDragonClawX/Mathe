@@ -9,7 +9,6 @@ import {
   LucideIcon,
   Maximize,
   Minimize,
-  MonitorPlay,
   Orbit,
   Palette,
   Pause,
@@ -111,7 +110,6 @@ interface ViewBarProps {
   onToggleLab?: () => void;
   viewMenuOpen: boolean;
   lookMenuOpen: boolean;
-  showMenuOpen: boolean;
   clipEnabled: boolean;
   clipMenuOpen: boolean;
   cameraMenuOpen: boolean;
@@ -131,13 +129,12 @@ interface ViewBarProps {
   onToggleValues: () => void;
   onToggleViewMenu: () => void;
   onToggleLookMenu: () => void;
-  onToggleShowMenu: () => void;
   onToggleClipMenu: () => void;
   /** Reports the bar height so panels and overlays can keep clear of it */
   onHeightChange: (height: number) => void;
 }
 
-/** Bottom bar: playback and every view switch, one click each. */
+/** Bottom bar: five tools. „Erweiterte Werkzeugleiste“ adds every view switch. */
 export const ViewBar: React.FC<ViewBarProps> = (props) => {
   const { palette, playing, soundEnabled, fullscreen, onHeightChange } = props;
   const surfaceRef = useRef<HTMLDivElement | null>(null);
@@ -156,10 +153,10 @@ export const ViewBar: React.FC<ViewBarProps> = (props) => {
         <ToolButton label={playing ? 'Pause' : 'Start'} icon={playing ? Pause : Play}
           hint={playing ? 'Animation pausieren' : 'Animation starten'} shortcut="Leertaste"
           palette={palette} onClick={props.onTogglePlaying} className="play-control" />
+        <ToolButton label="Parameter" icon={SlidersHorizontal} palette={palette} expanded={props.valuesOpen}
+          onClick={props.onToggleValues} id="phi-compact-controls" />
         {props.onToggleLab && <ToolButton label="Experiment" icon={FlaskConical} palette={palette}
           id="lab-trigger" expanded={props.labOpen} onClick={props.onToggleLab} />}
-        <ToolButton label="Parameter" icon={SlidersHorizontal} palette={palette} expanded={props.valuesOpen}
-          onClick={props.onToggleValues} className="compact-tool" id="phi-compact-controls" />
         <ToolButton label="Klang" icon={soundEnabled ? Volume2 : VolumeX} shortcut="M" palette={palette}
           pressed={soundEnabled} onClick={props.onToggleSound} />
         <Divider />
@@ -209,8 +206,7 @@ export const ViewBar: React.FC<ViewBarProps> = (props) => {
         {props.hasChart && <ToolButton label="Diagramm" icon={ChartSpline} palette={palette} pressed={props.showChart} onClick={props.onToggleChart} className="chart-tool" />}
         <Divider />
         <ToolButton label="Ansicht" icon={SlidersVertical} id={VIEW_MENU_TRIGGER_ID} palette={palette} expanded={props.viewMenuOpen}
-          hint="Ansicht, Effekte, Messen und Vorführung" onClick={props.onToggleViewMenu} />
-        <ToolButton label="Vorführen" icon={MonitorPlay} id={SHOW_MENU_TRIGGER_ID} palette={palette} expanded={props.showMenuOpen} onClick={props.onToggleShowMenu} className="extra-tool" />
+          hint="Farbe, Kamera, Messen und alles Weitere zur Ansicht" onClick={props.onToggleViewMenu} />
         {document.fullscreenEnabled && (
           <ToolButton label="Vollbild" icon={fullscreen ? Minimize : Maximize} shortcut="F" palette={palette} pressed={fullscreen}
             onClick={props.onToggleFullscreen} className="extra-tool" />

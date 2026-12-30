@@ -23,11 +23,11 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
 }
 .museum-header, .museum-header nav, .museum-header button, .museum-brand, .museum-tools,
 .exhibit-title, .exhibit-title button, .exhibit-question, .exhibit-category,
-.library-heading, .library-search, .library-sections button, .scene-tools, .scene-tool {
+.library-search, .scene-tools, .scene-tool {
   display: flex;
   align-items: center;
 }
-.museum-header button, .exhibit-heading button, .library-head button, .question-list button, .scene-tool {
+.museum-header button, .exhibit-heading button, .scene-tool {
   cursor: pointer;
   transition: color .16s, background-color .16s, border-color .16s;
 }
@@ -64,6 +64,10 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
 }
 .museum-links, .museum-tools {gap: 3px}
 .museum-tools {margin-left:auto}
+@media(min-width:1101px) {
+  .museum-header .museum-tools button {width:290px;justify-content:flex-start;border:1px solid var(--edge);color:var(--muted)}
+  .museum-tools kbd {margin-left:auto}
+}
 .museum-tools kbd {
   font: 12px/19px var(--font-mono);
   padding: 0 5px;
@@ -71,19 +75,15 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
   border: 1px solid var(--edge);
   border-radius: 5px;
 }
-.museum-header button:hover, .scene-tool:hover, .library-head button:hover, .question-list button:hover {
+.museum-header button:hover, .scene-tool:hover {
   background-color: rgb(var(--fg) / 7%);
   color:var(--ink);
 }
-#phi-model-switcher, .museum-header button[aria-expanded=true] {
+.museum-header button[aria-expanded=true] {
   background-color: rgb(var(--fg) / 7%);
 }
-#phi-model-switcher svg, .museum-header button[aria-expanded=true], #phi-info-button {color:var(--accent)}
-#phi-info-button {
-  border: 1px solid color-mix(in srgb, var(--panel-glow) 35%, transparent);
-  margin-left:6px;
-}
-#phi-info-button:hover {background-color:color-mix(in srgb,var(--panel-glow) 12%,transparent)}
+#phi-model-switcher svg:first-child, .museum-header button[aria-expanded=true] {color:var(--accent)}
+.museum-header button[aria-expanded=true] svg:last-child {transform:rotate(180deg)}
 .exhibit-heading {
   position:fixed;
   top: clamp(80px,11vh,116px);
@@ -152,7 +152,7 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
 .formula-editor {text-shadow:none}
 .formula-editor input {min-width:0}
 .formula-editor [role="menu"] {text-align:left;max-height:34dvh;overflow:auto}
-.parameter-panel, .model-library, .exhibit-info, .scene-tools {
+.parameter-panel, .explore, .exhibit-info, .scene-tools {
   background:var(--surface);
   border:1px solid var(--edge);
   box-shadow:0 12px 42px rgb(var(--bg) / 28%);
@@ -170,7 +170,8 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
 .live-formula {display:flex;flex-direction:column;gap:4px;padding-block:2px 6px;overflow-wrap:anywhere}
 .live-formula > span {font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
 .live-formula code {font:12px/1.5 var(--font-mono);color:var(--accent)}
-#phi-values-open {top:90px;left:22px;min-height:42px}
+/* „Parameter“ steht in der Leiste */
+#phi-values-open {display:none}
 .scene-dock {
   position:fixed;
   z-index:22;
@@ -189,7 +190,8 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
   height:52px;
   font:500 12px/1.1 var(--font-sans);
 }
-.scene-tools[data-expanded=false] .extra-tool {display:none}
+/* Fünf Werkzeuge; alles Weitere steht unter „Ansicht“ oder in der erweiterten Leiste */
+.scene-tools[data-expanded=false] :is(.extra-tool,.wide-tool,.chart-tool,.tool-divider) {display:none}
 .scene-tool.is-active {
   background: color-mix(in srgb, var(--panel-glow) 12%, transparent);
   color:var(--accent);
@@ -205,7 +207,7 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
 }
 .play-control:hover {background:white;color:rgb(var(--bg) / 100%)}
 .play-control svg {fill:currentColor}
-.play-control .tool-name,.compact-tool {display:none}
+.play-control .tool-name {display:none}
 #lab-trigger {color:var(--accent);width:84px}
 #lab-trigger:not(.is-active) {box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 32%,transparent)}
 @media(max-width:899px) {
@@ -218,42 +220,8 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
   .scene-tools:has(#lab-trigger) .scene-tool {font-size:12px}
   .scene-tools:has(#lab-trigger) .scene-tool[aria-label="Klang"] {width:44px}
 }
-.model-library {
-  width:350px;
-  top:88px;
-  bottom:calc(var(--dock-h) + var(--floor) + 14px);
-  left:22px;
-  overflow:hidden;
-}
 .library-scrim {display:none}
-.library-head {padding:16px 15px 13px;border-bottom:1px solid var(--edge)}
-.library-heading {gap:10px;margin-bottom:12px}
-.library-heading h2 {font:500 20px/1 var(--font-display);letter-spacing:-.025em}
-.library-heading span {font-size:12px;color:var(--muted)}
-.library-heading button,.library-search button {
-  margin-left:auto;display:grid;place-items:center;width:34px;height:34px;border-radius:8px;
-}
-.library-sections {
-  display:grid;
-  grid-template-columns:repeat(3,1fr);
-  border-radius:10px;
-  padding:3px;
-  gap:2px;
-  background:rgb(var(--bg) / 100%);
-  border:1px solid var(--edge);
-}
-.library-sections button {
-  border-radius:7px;
-  font-size:14px;
-  min-height:36px;
-  color:var(--muted);
-  justify-content:center;
-  gap:6px;
-}
-.library-sections button[aria-pressed=true] {
-  color:var(--accent);
-  background:color-mix(in srgb,var(--panel-glow) 15%,transparent);
-}
+.library-search button {display:grid;place-items:center;width:34px;height:34px;border-radius:8px}
 .library-search {
   border:1px solid var(--edge);
   border-radius:10px;
@@ -266,34 +234,7 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
 .library-search:focus-within {border-color:var(--accent)}
 .library-search input {width:0;flex:1;font-size:14px;outline:none;color:var(--ink)}
 .library-search input::-webkit-search-cancel-button {display:none}
-.library-list {min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#414553 transparent;overscroll-behavior:contain}
-.library-list button {font-size:14px;min-height:36px}
-.library-category h3 button {font-size:14px;color:var(--muted)}
-.library-category h3 button[aria-expanded=true] {color:var(--accent)}
-.library-category li button:first-child {padding-left:29px;white-space:normal;line-height:1.35;padding-block:8px}
-.library-category li button[aria-current=true] {background:color-mix(in srgb,var(--panel-glow) 11%,transparent)}
-.library-category small,.question-list small {display:block;font-size:12px;font-weight:400;color:var(--muted);margin-top:4px}
-.question-list {padding:4px 14px 14px}
-.question-list h3 {color:var(--accent);font:500 14px/1.35 var(--font-sans);margin:15px 8px 6px}
-.question-list p {font-size:14px;color:var(--muted);padding:16px 8px}
-.question-list button {
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  text-align:left;
-  width:100%;
-  line-height:1.35;
-  padding:10px 8px;
-  border-radius:9px;
-  gap:12px;
-  color:var(--ink);
-  font-size:14px;
-}
-.question-list button[aria-current=true] {background:rgb(var(--fg) / 5%)}
-.question-list button svg {flex-shrink:0;color:var(--accent)}
-.journey-list h3 {font-size:16px;line-height:1.32}
-.journey-list p,.exhibit-info p,.exhibit-info li,.exhibit-info dl {font-size:14px;line-height:1.52;color:var(--muted)}
-.journey-list button {color:var(--accent)}
+.exhibit-info p,.exhibit-info li,.exhibit-info dl {font-size:14px;line-height:1.52;color:var(--muted)}
 .exhibit-info {top:84px;right:20px;max-height:calc(100dvh - 106px)}
 .exhibit-info [role="tab"] {height:36px;font-size:14px}
 .exhibit-info button[aria-label="Schließen"] {padding:9px}
@@ -322,7 +263,6 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
 .journey-overlay button:not([role=tab]) {min-height:34px}
 .journey-overlay [role=tab] {position:relative}
 .journey-overlay [role=tab]::after {content:"";position:absolute;inset:-14px -3px}
-#phi-share-menu {top:76px}
 @media(min-width:640px) {
   #phi-view-menu {max-height:calc(100dvh - var(--dock-h) - 109px)}
 }
@@ -330,18 +270,16 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
   .extra-tool,.museum-tools kbd {display:none}
   .museum-header button {padding:0 10px}
   .scene-tool:not(.play-control) {width:66px}
-  .model-library {width:316px}
   .parameter-panel {width:266px}
 }
 @media(max-width:899px) {
   .museum-header {height:60px;padding:0 12px;gap:8px}
   .museum-brand {font-size:20px;gap:6px;padding:0;margin:0;border:none}
   .museum-brand svg {width:29px;height:29px}
-  .museum-header button {height:44px;min-width:44px;padding:0 8px;font-size:14px;gap:6px}
+  .museum-header button, .museum-header button:not(.museum-brand) {height:44px;min-width:44px;padding:0 8px;font-size:14px;gap:6px}
   .museum-tools {gap:0}
   .museum-tools span,.museum-tools kbd,
-  #phi-model-switcher svg:first-child {display:none}
-  #phi-info-button {border:none;margin:0}
+  .museum-links svg {display:none}
   .exhibit-heading {top:76px;width:calc(100% - 24px);left:50%}
   .exhibit-title {gap:10px;margin:1px 0}
   .exhibit-title h1 {font-size:clamp(23px,6.8vw,30px)}
@@ -360,23 +298,11 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
   .parameter-panel .grid.grid-cols-2 {grid-template-columns:repeat(auto-fit,minmax(min(214px,100%),1fr))}
   .journey-overlay {top:68px}
   .journey-overlay button:not([role=tab]) {min-height:40px}
-  #phi-values-open,.wide-tool,.extra-tool,.tool-divider {display:none}
-  .compact-tool {display:flex}
+  .wide-tool,.extra-tool,.tool-divider {display:none}
   .scene-tools {padding:6px 10px;gap:5px}
   .scene-tool:not(.play-control) {width:76px}
   .library-scrim {display:block;position:fixed;inset:0;z-index:39;background:#01030899}
-  .model-library {
-    inset:auto 0 0;
-    width:min(100%,520px);
-    max-height:85dvh;
-    margin:auto;
-    padding-bottom:env(safe-area-inset-bottom);
-    border-radius:22px 22px 0 0;
-  }
-  .library-head {padding:10px 14px}
-  .library-heading {margin-bottom:5px}
-  .library-heading button,.library-sections button,.library-list button,.library-search,.exhibit-info [role="tab"] {min-height:44px}
-  .library-list li button:last-child {min-width:44px;opacity:.85}
+  .library-search,.exhibit-info [role="tab"] {min-height:44px}
   .library-search input {font-size:16px}
   .exhibit-info {inset:auto 0 0;width:100%;margin:auto;max-height:80dvh;padding-bottom:var(--floor);border-radius:20px 20px 0 0;z-index:40}
 }
@@ -386,12 +312,8 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
 @media(max-width:639px) {
   .museum-header {height:calc(58px + env(safe-area-inset-top));padding-top:env(safe-area-inset-top)}
   .exhibit-heading {top:calc(72px + env(safe-area-inset-top))}
-  #phi-share-menu {top:auto}
-  #phi-view-menu {left:0!important}
-  #phi-share-menu,#phi-view-menu {padding-bottom:var(--floor)}
-  #phi-info-button {display:none}
+  #phi-share-menu,#phi-show-menu,#phi-view-menu {padding-bottom:var(--floor)}
   .exhibit-question {text-decoration:underline;text-underline-offset:4px;text-decoration-color:rgb(var(--fg) / 33%)}
-  #phi-model-switcher {height:40px;padding:0 10px}
   .journey-overlay aside {padding:8px 12px}
   .journey-overlay [role=tablist] {gap:5px}
   .journey-overlay button:not([role=tab]) {padding-inline:6px}
@@ -419,7 +341,6 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
   .scene-tool:not(.play-control) {width:66px}
   .parameter-panel h2 {font-size:14px}
   .parameter-panel >div:first-child button {min-width:34px;padding:0}
-  .library-sections button {font-size:12px;gap:3px}
 }
 @media(max-height:650px) {
   .exhibit-heading {top:72px}
@@ -427,15 +348,12 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
   .exhibit-title h1 {font-size:28px}
   .exhibit-title {margin:0}
   .exhibit-question {font-size:14px}
-  .model-library {max-height:100dvh}
 }
 @media(max-height:500px) {
   .museum-header {height:48px}
   .exhibit-heading {top:52px}
   .exhibit-title button {height:36px}
   .exhibit-question {display:none}
-  #phi-info-button {display:flex}
-  .model-library {inset:0 auto 0 0;width:min(420px,100%);height:100dvh;border-radius:0}
   .parameter-panel {inset:54px auto 10px 10px;max-height:none;width:min(295px,100% - 20px)}
   .scene-dock {--floor:6px}
   .scene-tool {height:44px}
@@ -443,7 +361,7 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
   .journey-overlay {top:52px}
 }
 @media(prefers-reduced-motion:reduce) {
-  .exhibit-heading,.model-library,.museum-header button,.exhibit-heading button,.scene-tool {transition:none}
+  .exhibit-heading,.museum-header button,.exhibit-heading button,.scene-tool {transition:none}
 }
 
 .atlas-dialog {
@@ -456,37 +374,26 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
 .atlas-dialog::backdrop {background:#04060beb}
 .atlas-message {padding:24px}
 .atlas-message button {color:var(--accent);cursor:pointer}
-#phi-studio svg,#phi-learn svg {color:var(--accent)}
-#phi-map svg,#phi-film svg {color:var(--accent)}
-@media(max-width:1310px) {
-  #phi-map span,#phi-film span,#phi-learn span {display:none}
-}
 @media(min-width:900px) and (max-width:1100px) {
-  #phi-studio span {display:none}
-  .museum-tools button:not(#phi-info-button) span {display:none}
+  .museum-tools span {display:none}
 }
 @media(max-width:899px) {
-  .museum-header #phi-learning-trigger {color:var(--accent)}
   .museum-header {gap:4px;padding-inline:8px}
   .museum-links {gap:2px}
 }
-@media(max-width:429px) {
-  .museum-header #phi-learning-trigger svg {display:none}
-  .museum-header .museum-brand {font-size:18px;gap:4px}
-}
-@media(max-width:379px) {
+@media(max-width:479px) {
   .museum-brand span {display:none}
 }
 @media(max-width:345px) {
   .museum-header {padding-inline:4px}
 }
-#phi-learning-menu > button {
-  display:flex;align-items:center;width:100%;gap:14px;padding:14px 10px;
+.door-item {
+  display:flex;align-items:center;width:100%;gap:14px;padding:11px 10px;
   color:var(--ink);font-weight:550;text-align:left;cursor:pointer;border-radius:10px;
 }
 #phi-learning-menu {padding-bottom:calc(12px + env(safe-area-inset-bottom))}
-#phi-learning-menu > button svg {color:var(--accent);flex:none}
-#phi-learning-menu > button small,.view-groups summary small {
+.door-item > svg {color:var(--accent);flex:none}
+.door-item small,.view-groups summary small {
   display:block;color:var(--muted);font:400 12px/1.45 var(--font-sans);margin-top:2px
 }
 .view-groups details {border-bottom:1px solid var(--edge)}
@@ -499,8 +406,8 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
 .view-groups summary span {flex:1}
 .view-groups details[open] > summary,.view-groups summary > small {color:var(--accent)}
 .view-groups details[open] > summary svg {transform:rotate(180deg)}
-.view-groups summary:hover,#phi-learning-menu > button:hover {background:rgb(var(--fg) / 5%)}
-.view-groups summary:focus-visible,#phi-learning-menu > button:focus-visible {outline:2px solid var(--accent)}
+.view-groups summary:hover,.door-item:hover {background:rgb(var(--fg) / 5%)}
+.view-groups summary:focus-visible,.door-item:focus-visible {outline:2px solid var(--accent)}
 @media(max-width:365px) {
   .scene-dock {max-width:calc(100% - 8px)}
   .scene-tools {gap:1px;padding-inline:3px}
@@ -520,7 +427,6 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
 }
 @media(max-width:335px) {
   .museum-brand {font-size:14px}
-  #phi-model-switcher {padding-inline:6px}
 }
 @media(max-width:389px) {
   .journey-overlay [role=tablist]:has(>:nth-child(8)) {gap:3px}

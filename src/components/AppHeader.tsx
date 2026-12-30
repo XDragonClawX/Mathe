@@ -1,9 +1,11 @@
 import { MODEL_CATALOG } from '../patterns/catalog';
-import { LIBRARY_SECTIONS, type LibrarySection } from './librarySections';
+import type { LibrarySection } from './librarySections';
 import React from 'react';
 import {
   GraduationCap,
-  Orbit,
+  Compass,
+  LayoutGrid,
+  MonitorPlay,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -12,11 +14,11 @@ import {
   BookOpen,
   ArrowUpRight,
   Search,
-  Share2,
 } from 'lucide-react';
 import { adjacentPattern } from '../patterns/categories';
 import { PaletteConfig, PatternDef, PatternId } from '../patterns/types';
-import { MenuPanel, SHARE_MENU_TRIGGER_ID } from './MenuPanel';
+import { MenuPanel } from './MenuPanel';
+import { SHOW_MENU_TRIGGER_ID } from './ViewBar';
 
 export type HeaderMenuId =
   | 'learning'
@@ -30,7 +32,6 @@ export type HeaderMenuId =
   | 'tangent';
 
 interface AppHeaderProps {
-  desktop: boolean;
   patternId: PatternId;
   activePattern: PatternDef;
   activePalette: PaletteConfig;
@@ -40,7 +41,6 @@ interface AppHeaderProps {
   openMenu: HeaderMenuId | null;
   onSelectPattern: (id: PatternId) => void;
   onOpenSection: (tab: LibrarySection) => void;
-  onOpenMap: () => void;
   onOpenFilm: () => void;
   /** Gesetzt, solange das Modell aus dem Film heraus geöffnet ist */
   onReturnToFilm?: () => void;
@@ -52,7 +52,6 @@ interface AppHeaderProps {
 }
 
 export const AppHeader: React.FC<AppHeaderProps> = ({
-  desktop,
   patternId,
   activePattern,
   activePalette,
@@ -62,7 +61,6 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   openMenu,
   onSelectPattern,
   onOpenSection,
-  onOpenMap,
   onOpenFilm,
   onReturnToFilm,
   onStudio,
@@ -85,65 +83,46 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           </svg>
           <span>PhiRaum</span>
         </button>
-        <nav className="museum-links" aria-label="Entdecken">
-          {desktop && <button type="button" id="phi-studio" aria-haspopup="dialog" aria-label="Lernstudio"
-            onClick={onStudio} title="Lernstudio öffnen"><GraduationCap size={18}/><span>Lernstudio</span></button>}
-          {desktop && <button type="button" id="phi-learn" aria-label="Lernkonzept öffnen" aria-haspopup="dialog"
-            onClick={onOpenLearn} title="Lernkonzept: Pfade, Wissens-Check, Begriffe & Notizen (E)">
-            <BookMarked size={17} aria-hidden="true" /><span>Lernpfade</span>
-          </button>}
-          {/* Fragen und Reisen liegen als Ansichten in der Modell-Bibliothek */}
-          {LIBRARY_SECTIONS.filter(({ id }) => id === 'models').map(({ id, label, icon: Icon }) => (
-            <button type="button" key={id}
-              id={id === 'models' ? 'phi-model-switcher' : 'phi-nav-' + id}
-              aria-expanded={modelMenuOpen && section === id}
-              aria-controls="phi-model-drawer"
-              onClick={() => onOpenSection(id)}>
-              <Icon size={17} aria-hidden="true" />
-              <span>{label}</span>
-              {id === 'models' && <ChevronDown size={14} aria-hidden="true" />}
-            </button>
-          ))}
-          {desktop && <button type="button" id="phi-film" aria-label="Filmbibliothek"
-            onClick={onOpenFilm} title="Filmbibliothek"><Clapperboard size={18} aria-hidden="true"/><span>Filme</span></button>}
-          {desktop ? <button type="button" id="phi-map" aria-label="Wissenskarte" aria-haspopup="dialog"
-            onClick={onOpenMap} title="Wissenskarte"><Orbit size={19} aria-hidden="true"/><span>Wissenskarte</span></button> :
-            <button type="button" id="phi-learning-trigger" aria-expanded={openMenu === 'learning'}
-              aria-controls="phi-learning-menu" onClick={() => onToggleMenu('learning')}>
-              <BookOpen size={17} aria-hidden="true"/>Lernen
-            </button>}
+        <nav className="museum-links" aria-label="Hauptmenü">
+          <button type="button" id="phi-model-switcher" aria-expanded={modelMenuOpen && section !== 'tours'}
+            aria-controls="phi-model-drawer" title="Modelle, Fragen und Wissenskarte (L)"
+            onClick={() => onOpenSection(section === 'questions' ? 'questions' : 'models')}>
+            <LayoutGrid size={17} aria-hidden="true" /><span>Entdecken</span><ChevronDown size={14} aria-hidden="true" />
+          </button>
+          <button type="button" id="phi-learning-trigger" aria-expanded={openMenu === 'learning' || (modelMenuOpen && section === 'tours')}
+            aria-controls="phi-learning-menu" title="Erklärung, Lernstudio, Lernpfade, Reisen und Filme" onClick={() => onToggleMenu('learning')}>
+            <BookOpen size={17} aria-hidden="true" /><span>Lernen</span><ChevronDown size={14} aria-hidden="true" />
+          </button>
+          <button type="button" id={SHOW_MENU_TRIGGER_ID} aria-expanded={openMenu === 'show' || openMenu === 'share'}
+            aria-controls="phi-show-menu" title="Vorführung, Beamer, Link und Bild" onClick={() => onToggleMenu('show')}>
+            <MonitorPlay size={17} aria-hidden="true" /><span>Vorführen</span><ChevronDown size={14} aria-hidden="true" />
+          </button>
         </nav>
         <div className="museum-tools">
           <button type="button" onClick={onOpenSearch} aria-label="Schnellsuche öffnen" title="Schnellsuche (Strg+K)">
-            <Search size={17} aria-hidden="true" /><span>Suche</span>
+            <Search size={17} aria-hidden="true" /><span>Modell, Frage oder Befehl</span>
             <kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Strg K'}</kbd>
           </button>
-          <button type="button" id={SHARE_MENU_TRIGGER_ID} onClick={() => onToggleMenu('share')}
-            aria-expanded={openMenu === 'share'} aria-controls="phi-share-menu" aria-label="Teilen" title="Link kopieren oder Bild speichern">
-            <Share2 size={17} aria-hidden="true" /><span>Teilen</span>
-          </button>
-          {desktop && <button type="button" id="phi-info-button" aria-label="Über dieses Muster"
-            aria-expanded={openMenu === 'info'} title="Erklärung und Herleitung" onClick={() => onToggleMenu('info')}>
-            <BookOpen size={17} aria-hidden="true" /><span>Erklärung</span>
-          </button>}
         </div>
       </header>
 
       {openMenu === 'learning' && (
         <MenuPanel id="phi-learning-menu" title="Lernen" triggerId="phi-learning-trigger"
           onClose={onCloseMenu}>
-          <button type="button" onClick={() => onToggleMenu('info')}>
+          <button type="button" className="door-item" onClick={() => onToggleMenu('info')}>
             <BookOpen aria-hidden="true" size={19}/><span>Modell verstehen<small>{activePattern.shortLabel} · Erklärung und Herleitung</small></span>
           </button>
-          <button type="button" onClick={onStudio}><BookOpen size={19}/>Lernstudio</button>
-          <button type="button" onClick={onOpenLearn}>
+          <button type="button" className="door-item" onClick={onStudio}>
+            <GraduationCap aria-hidden="true" size={19}/><span>Lernstudio<small>Vermuten, ausprobieren, erklären</small></span>
+          </button>
+          <button type="button" className="door-item" onClick={onOpenLearn}>
             <BookMarked aria-hidden="true" size={19}/><span>Lernpfade<small>Wissens-Check, Begriffe und Notizen</small></span>
           </button>
-          <button type="button" onClick={() => { onCloseMenu(); onOpenMap(); }}>
-            <Orbit aria-hidden="true" size={19}/><span>Wissenskarte<small>Verbindungen zwischen Modellen erkunden</small></span>
+          <button type="button" className="door-item" onClick={() => onOpenSection('tours')}>
+            <Compass aria-hidden="true" size={19}/><span>Reisen<small>Mit einer Frage von Modell zu Modell</small></span>
           </button>
-          <button type="button" onClick={onOpenFilm}>
-            <Clapperboard aria-hidden="true" size={19}/><span>Filmbibliothek<small>Mathematik in Bewegung</small></span>
+          <button type="button" className="door-item" onClick={onOpenFilm}>
+            <Clapperboard aria-hidden="true" size={19}/><span>Filme<small>Mathematik in Bewegung</small></span>
           </button>
         </MenuPanel>
       )}

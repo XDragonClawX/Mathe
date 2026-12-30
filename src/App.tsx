@@ -25,7 +25,6 @@ import type { CommandAction } from './components/CommandPalette';
 import type { SeriesBook } from './patterns/series';
 import { MeasureOverlay } from './components/MeasureOverlay';
 import { MicControls } from './components/MicControls';
-import { ModelSidebar } from './components/ModelSidebar';
 import type { PiHistoryPoint } from './components/PiConvergenceChart';
 import { hasTopicLiveChart } from './patterns/categories';
 import type { PickedItem } from './engine/pickInspector';
@@ -164,6 +163,8 @@ import { EdgeSwipe } from './components/EdgeSwipe';
 
 const DEFAULT_PATTERN: PatternId = 'torusknot';
 
+const loadExplore = () => import('./components/ModelSidebar');
+const ModelSidebar = lazy(() => loadExplore().then(m => ({ default: m.ModelSidebar })));
 const ShareMenu = lazy(() => import('./components/ShareMenu').then(m => ({ default: m.ShareMenu })));
 const FormulaBar = lazy(() => import('./components/FormulaBar').then(m => ({ default: m.FormulaBar })));
 const LiveMath = lazy(() => import('./components/LiveMath').then(m => ({ default: m.LiveMath })));
@@ -558,10 +559,18 @@ export default function App() {
   const has2DAnalysis = supports2DAnalysis(patternId);
   /** Vorführung und Film blenden alle Menüs aus */
   const presenting = showRunning || filmOpen;
-  const leftColumnOpen = desktop && !walk && !presenting && (valuesOpen || modelMenuOpen || labOpen);
+  const leftColumnOpen = desktop && !walk && !presenting && (valuesOpen || labOpen);
   const reading = openMenu === 'info' && !presenting;
   const live = liveOn && hasLiveMath(patternId) && !walk && !activeTour && !stepExplain && !presenting && !mapOpen
     && !webglError && !contextLost && !patternError;
+  const hasChart =
+    patternId === 'fibonacci' ||
+    (patternId === 'piArea' && (allValues.piArea.mode ?? 0) >= 0.5) ||
+    patternId === 'primeCount' ||
+    patternId === 'sieve' ||
+    patternId === 'ulam' ||
+    patternId === 'fibSphere' ||
+    (hasTopicLiveChart(patternId) && !live);
   const { enabled: tasksEnabled } = useTasksEnabled();
   useEffect(() => { if (!tasksEnabled && !guided) setLabOpen(false); }, [tasksEnabled, guided]);
   // Unterrichtslink (#/pi?start=unterricht): Erklärung offen, Aufgaben eingeschaltet
@@ -743,7 +752,7 @@ export default function App() {
       const width = window.innerWidth;
       const shift =
         leftColumnOpen && !reading && width >= COLUMN_MIN
-          ? Math.round(Math.min(modelMenuOpen || labOpen ? 184 : 158, width * 0.17))
+          ? Math.round(Math.min(labOpen ? 184 : 158, width * 0.17))
           : 0;
       const beside = live && !reading && (width >= COLUMN_MIN || window.innerHeight <= 480) ? 164 : 0;
       setViewShift(shift - beside);
@@ -752,7 +761,7 @@ export default function App() {
     update();
     window.addEventListener('resize', update);
     return () => window.removeEventListener('resize', update);
-  }, [leftColumnOpen, modelMenuOpen, labOpen, reading, live]);
+  }, [leftColumnOpen, labOpen, reading, live]);
 
   // Die Karte der Reise liegt oben: Das Modell rückt darunter
   const tourActive = Boolean(activeTour);
@@ -893,6 +902,8 @@ export default function App() {
     setCompactValues(false);
     setOpenMenu(null);
   }, [modelMenuOpen, section]);
+
+  const closeModelMenu = useCallback(() => setModelMenuOpen(false), []);
 
   const toggleModelMenu = useCallback(() => {
     if (modelMenuOpen) setModelMenuOpen(false);
@@ -1357,7 +1368,7 @@ export default function App() {
   const filmWasOpen = useRef(filmOpen);
   useEffect(() => {
     if (filmWasOpen.current && !filmOpen) {
-      (document.getElementById('phi-film-return') ?? document.getElementById('phi-film') ?? document.getElementById('phi-learning-trigger'))
+      (document.getElementById('phi-film-return') ?? document.getElementById('phi-learning-trigger'))
         ?.focus({ preventScroll: true });
     }
     filmWasOpen.current = filmOpen;
@@ -2183,7 +2194,6 @@ export default function App() {
               setGuided(true);
               setLabOpen(true);
             }}
-            desktop={desktop}
             patternId={patternId}
             activePattern={activePattern}
             activePalette={activePalette}
@@ -2193,7 +2203,6 @@ export default function App() {
             openMenu={openMenu}
             onSelectPattern={handleSelectPattern}
             onOpenSection={openSection}
-            onOpenMap={openMap}
             onOpenFilm={openFilm}
             onReturnToFilm={filmModel === patternId && !activeTour ? () => window.history.back() : undefined}
             onOpenLearn={openLearn}
@@ -2272,11 +2281,8 @@ export default function App() {
                 onToggleIntegral={handleToggleIntegral}
                 onReset2DGrowth={handleResetGrowth}
                 onResetCamera={handleResetCamera}
-                fullscreen={fullscreen}
-                presentation={presentation}
-                onToggleFullscreen={toggleFullscreen}
-                onChangePresentation={setPresentation}
-                onStartPresentation={startPresentation}
+                showChart={showChart}
+                onToggleChart={hasChart ? () => setShowChart((prev) => !prev) : undefined}
                 onClose={closeMenu}
               />
             )}
@@ -2332,7 +2338,11 @@ export default function App() {
 
             {openMenu === 'show' && (
               <ShowMenu
+                palette={activePalette}
                 presentation={presentation}
+                fullscreen={fullscreen}
+                onToggleFullscreen={toggleFullscreen}
+                onShare={() => toggleMenu('share')}
                 onChangePresentation={setPresentation}
                 onStartPresentation={startPresentation}
                 onClose={closeMenu}
@@ -2433,20 +2443,25 @@ export default function App() {
           )}
 
           {/* Left column: model list, otherwise the values of the model */}
-          <ModelSidebar
-            tab={section}
-            setTab={setSection}
-            open={modelMenuOpen}
-            activePatternId={patternId}
-            activeTourId={activeTour?.tour.id ?? null}
-            palette={activePalette}
-            favorites={favorites}
-            onToggleFavorite={handleToggleFavorite}
-            onClose={() => setModelMenuOpen(false)}
-            onShowShortcuts={showShortcuts}
-            onSelectPattern={handleSelectPattern}
-            onStartTour={handleStartTour}
-          />
+          {modelMenuOpen && (
+            <OptionalPanel label="Modellauswahl" onClose={closeModelMenu}>
+              <ModelSidebar
+                desktop={desktop}
+                key={section === 'tours' ? 'tours' : 'models'}
+                tab={section}
+                setTab={setSection}
+                activePatternId={patternId}
+                activeTourId={activeTour?.tour.id ?? null}
+                favorites={favorites}
+                onToggleFavorite={handleToggleFavorite}
+                onClose={closeModelMenu}
+                onOpenMap={openMap}
+                onShowShortcuts={showShortcuts}
+                onSelectPattern={handleSelectPattern}
+                onStartTour={handleStartTour}
+              />
+            </OptionalPanel>
+          )}
 
           {labOpen && (
             <ErrorBoundary fallback={<p role="status" className="fixed top-20 left-4 z-20 text-white">Experiment konnte nicht geladen werden.</p>}>
@@ -2501,7 +2516,7 @@ export default function App() {
             }
             paletteId={paletteId}
             open={valuesOpen}
-            hidden={modelMenuOpen || labOpen}
+            hidden={labOpen || (modelMenuOpen && !desktop)}
             soundEnabled={soundEnabled}
             profiles={{ prefs, change, storageError }}
             soundReadout={soundReadout}
@@ -2551,15 +2566,7 @@ export default function App() {
             onToggleIntegral={handleToggleIntegral}
             playing={playing}
             soundEnabled={soundEnabled}
-            hasChart={
-              patternId === 'fibonacci' ||
-              (patternId === 'piArea' && (activeValues.mode ?? 0) >= 0.5) ||
-              patternId === 'primeCount' ||
-              patternId === 'sieve' ||
-              patternId === 'ulam' ||
-              patternId === 'fibSphere' ||
-              (hasTopicLiveChart(patternId) && !live)
-            }
+            hasChart={hasChart}
             showChart={showChart}
             onToggleChart={() => setShowChart((prev) => !prev)}
             wireframe={wireframe}
@@ -2572,7 +2579,6 @@ export default function App() {
             onToggleLab={canExperiment ? toggleLab : undefined}
             viewMenuOpen={openMenu === 'view'}
             lookMenuOpen={openMenu === 'look'}
-            showMenuOpen={openMenu === 'show'}
             clipEnabled={clippingConfig.enabled}
             clipMenuOpen={openMenu === 'clip'}
             cameraMenuOpen={openMenu === 'camera'}
@@ -2591,7 +2597,6 @@ export default function App() {
             onToggleValues={toggleValues}
             onToggleViewMenu={() => toggleMenu('view')}
             onToggleLookMenu={() => toggleMenu('look')}
-            onToggleShowMenu={() => toggleMenu('show')}
             onToggleClipMenu={() => toggleMenu('clip')}
             onHeightChange={setDockHeight}
           />

@@ -67,7 +67,6 @@ export const GroupTitle: React.FC<{ children: React.ReactNode }> = ({ children }
   </h3>
 );
 
-export const SHARE_MENU_TRIGGER_ID = 'phi-share-trigger';
 
 export const menuRowClass =
   'w-full min-h-11 sm:min-h-8 flex items-center gap-2 px-2 rounded-lg text-xs text-neutral-200 hover:bg-white/[0.06] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40';
@@ -97,18 +96,21 @@ export const MenuPanel: React.FC<MenuPanelProps> = ({
   const panelRef = useRef<HTMLElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
 
-  const [left, setLeft] = useState<number>();
+  const [place, setPlace] = useState<React.CSSProperties>();
   useLayoutEffect(() => {
-    if (placement !== 'toolbar') return;
-    const place = () => {
+    const update = () => {
       const rect = document.getElementById(triggerId)?.getBoundingClientRect();
-      if (!rect) return;
-      const centered = rect.left + rect.width / 2 - PANEL_WIDTH / 2;
-      setLeft(Math.max(12, Math.min(window.innerWidth - PANEL_WIDTH - 12, centered)));
+      // Auf schmalen Bildschirmen ist das Menü ein Blatt am unteren Rand
+      if (!rect || window.innerWidth < 640) return setPlace(undefined);
+      const header = placement === 'header';
+      const wanted = header ? rect.left : rect.left + rect.width / 2 - PANEL_WIDTH / 2;
+      const left = Math.max(12, Math.min(window.innerWidth - PANEL_WIDTH - 12, wanted));
+      const top = rect.bottom + 16;
+      setPlace(header ? { left, top, maxHeight: `calc(100dvh - ${top + 12}px)` } : { left });
     };
-    place();
-    window.addEventListener('resize', place);
-    return () => window.removeEventListener('resize', place);
+    update();
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
   }, [placement, triggerId]);
 
   // Return focus to the trigger if it was inside the menu
@@ -159,9 +161,9 @@ export const MenuPanel: React.FC<MenuPanelProps> = ({
         className={`fixed z-40 overflow-y-auto phi-glass-surface p-3 inset-x-0 bottom-0 max-h-[75dvh] rounded-t-2xl sm:rounded-2xl sm:w-[300px] ${
           placement === 'toolbar'
             ? 'phi-spring-menu-toolbar sm:right-auto sm:bottom-[calc(var(--dock-h)+24px)] sm:max-h-[calc(100dvh-var(--dock-h)-40px)]'
-            : 'phi-spring-menu-header sm:left-auto sm:bottom-auto sm:right-5 sm:top-16 sm:max-h-[calc(100dvh-84px)]'
+            : 'phi-spring-menu-header sm:right-auto sm:bottom-auto'
         }`}
-        style={{ left }}
+        style={place}
       >
         <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/[0.08]">
           <h2 className="px-2 font-display text-sm font-medium text-white">

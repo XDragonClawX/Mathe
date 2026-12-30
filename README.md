@@ -2,7 +2,7 @@
 
 ## Lernstudio
 
-Die Startseite zeigt den Torusknoten als 3D-Drahtgitter. Über „Modelle“ wechselst du das Modell. Mit W schaltest du das Drahtgitter bei 3D-Modellen um. Das Lernstudio erreichst du am Desktop über „Lernstudio“, mobil über „Lernen“ oder über das PhiRaum-Logo. Modell- und Filmlinks öffnen direkt ihr Ziel.
+Die Startseite zeigt den Torusknoten als 3D-Drahtgitter. Über „Entdecken“ wechselst du das Modell. Mit W schaltest du das Drahtgitter bei 3D-Modellen um. Das Lernstudio erreichst du über „Lernen“ oder über das PhiRaum-Logo. Modell- und Filmlinks öffnen direkt ihr Ziel.
 
 Das Lernstudio begleitet alle 96 Modelle in 17 Kategorien. Die 3D-Ansicht bleibt aktiv. Auf dem Smartphone liegt der Lernbereich unter der Grafik.
 
@@ -39,7 +39,7 @@ Die lokale Entwicklung läuft standardmäßig unter http://127.0.0.1:3000/.
 
 ## Film · Vom Punkt zur Galaxie
 
-Der Film startet über „Film“, auf dem Smartphone über „Lernen“. Die Grafik wird direkt in der WebGL-Szene berechnet. Der Film enthält keine Tonspur.
+Der Film startet über „Lernen“ → „Filme“. Die Grafik wird direkt in der WebGL-Szene berechnet. Der Film enthält keine Tonspur.
 
 - Im Kino dauert der Film 2 Minuten und 30 Sekunden. Im Lernmodus ist das Grundtempo 0,6×. Dazu kommen neun Denkpausen mit direkter Rückmeldung.
 - Die Kapitelübersicht enthält zehn Szenen und fünf Experimente. Die türkisfarbenen Abschnitte unter der Zeitleiste markieren die Experimente.

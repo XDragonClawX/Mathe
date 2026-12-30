@@ -1,9 +1,7 @@
-import { Compass, LayoutGrid, CircleHelp } from 'lucide-react';
-
+/** Umschalter in „Entdecken“. Die Reisen öffnen sich über „Lernen“. */
 export const LIBRARY_SECTIONS = [
-  { id: 'models', label: 'Modelle', icon: LayoutGrid },
-  { id: 'questions', label: 'Fragen', icon: CircleHelp },
-  { id: 'tours', label: 'Reisen', icon: Compass },
+  { id: 'models', label: 'Modelle' },
+  { id: 'questions', label: 'Fragen' },
 ] as const;
 
-export type LibrarySection = (typeof LIBRARY_SECTIONS)[number]['id'];
+export type LibrarySection = (typeof LIBRARY_SECTIONS)[number]['id'] | 'tours';

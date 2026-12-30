@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Check, Download, Link as LinkIcon, GraduationCap } from 'lucide-react';
 import { PaletteConfig } from '../patterns/types';
-import { GroupTitle, MenuPanel, menuRowClass, SwitchRow, SHARE_MENU_TRIGGER_ID } from './MenuPanel';
+import { GroupTitle, MenuPanel, menuRowClass, SwitchRow } from './MenuPanel';
+import { SHOW_MENU_TRIGGER_ID } from './ViewBar';
 
 export interface ImageOptions {
   longSide: number;
@@ -66,7 +67,7 @@ export const ShareMenu: React.FC<ShareMenuProps> = ({
     <MenuPanel
       id="phi-share-menu"
       title="Teilen"
-      triggerId={SHARE_MENU_TRIGGER_ID}
+      triggerId={SHOW_MENU_TRIGGER_ID}
       onClose={onClose}
     >
       <section className="mt-3">
