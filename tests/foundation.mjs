@@ -21,6 +21,19 @@ import { advanceMotions, startMotion } from '../src/patterns/parameterMotion.ts'
 import { parseHash, buildHash } from '../src/utils/shareLink.ts';
 import { loadBookmarks } from '../src/utils/bookmarks.ts';
 import { loadFavorites } from '../src/utils/favorites.ts';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { MapGlyph } from '../src/components/MapGlyph.tsx';
+import { MODEL_AREAS } from '../src/patterns/categories.ts';
+
+// Jedes Modell hat ein eigenes Zeichen.
+const drawn = new Map();
+for (const id of MODEL_AREAS.flatMap(a => a.categories.flatMap(c => c.ids))) {
+  const mark = renderToStaticMarkup(createElement(MapGlyph, { id }));
+  assert(!/NaN|undefined|Infinity/.test(mark), id);
+  assert(!drawn.has(mark), `${id} und ${drawn.get(mark)} teilen sich ein Zeichen`);
+  drawn.set(mark, id);
+}
 
 const ids = PATTERNS.map(p => p.id).sort();
 // Check all directed journeys against independent all-pairs distances.

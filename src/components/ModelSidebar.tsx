@@ -26,7 +26,10 @@ interface Props {
 const tint = (area: ModelArea) => ({ '--area': area.color } as CSSProperties);
 const sizeOf = (area: ModelArea) => area.categories.reduce((sum, c) => sum + c.ids.length, 0);
 /** Ein Zeichen, das den ganzen Bereich vertritt */
-const glyphOf = (area: ModelArea): PatternId => area.id === 'matter' ? 'buckyball' : area.categories[0].ids[0];
+const AREA_GLYPHS: Record<string, PatternId> = {
+  numbers: 'pi', forms: 'torusknot', nature: 'fibonacci', space: 'saturnrings', matter: 'orbitals',
+};
+const glyphOf = (area: ModelArea) => AREA_GLYPHS[area.id] ?? area.categories[0].ids[0];
 
 /** „Entdecken“: alle Modelle nach fünf Bereichen, als Fragen oder als Reisen.
  *  Am Computer liegen Bereiche und Modelle nebeneinander, am Handy hintereinander. */
