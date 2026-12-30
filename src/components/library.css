@@ -209,3 +209,14 @@
     gap: 6px;
   }
 }
+
+.cinema-route {
+  font: inherit;
+  font-size: .86rem;
+  border: 1px solid #446477;
+  border-radius: 1.5rem;
+  background: #101f30;
+  color: #b6edf7;
+  padding: .5rem .75rem;
+  max-width: 100%;
+}

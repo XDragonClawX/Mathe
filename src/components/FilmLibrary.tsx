@@ -1,11 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { Clapperboard, Play, X, GraduationCap, ChevronDown } from 'lucide-react';
 import { library, position, historyKey } from '../films/library';
+import { sceneTime, paths } from '../films/reference';
 import { draw } from '../films/scenes/drawing';
 import './library.css';
 
 const clock = (s: number) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
-function Preview({ id, time }: { id: string; time: number }) {
+export function Preview({
+  id,
+  time,
+  stillFrame = false,
+}: {
+  id: string;
+  time: number;
+  stillFrame?: boolean;
+}) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current!,
@@ -14,7 +23,7 @@ function Preview({ id, time }: { id: string; time: number }) {
     let frame = 0,
       last = 0,
       elapsed = 0;
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const still = stillFrame || matchMedia('(prefers-reduced-motion: reduce)').matches;
     function render(now: number) {
       if (now - last > 65 || !last) {
         elapsed += Math.min(90, now - last) / 1000;
@@ -23,7 +32,8 @@ function Preview({ id, time }: { id: string; time: number }) {
         ctx.clearRect(0, 0, 800, 330);
         const scale = id === 'kreis-zur-welle' || id === 'bewegung' ? 158 : 139;
         ctx.setTransform(scale, 0, 0, -scale, 400, 165);
-        ctx.lineWidth = 0.012;
+        ctx.lineWidth = stillFrame ? 0.032 : 0.012;
+        ctx.lineCap = 'round';
         if (time) {
           draw(
             {
@@ -42,7 +52,7 @@ function Preview({ id, time }: { id: string; time: number }) {
               },
             },
             id,
-            time + 3 * Math.sin(elapsed * 0.29),
+            stillFrame ? sceneTime(id, time) : time + 3 * Math.sin(elapsed * 0.29),
           );
         } else {
           for (let j = 0; j < 620; j++) {
@@ -66,12 +76,20 @@ function Preview({ id, time }: { id: string; time: number }) {
       observer.disconnect();
       cancelAnimationFrame(frame);
     };
-  }, [id, time]);
+  }, [id, time, stillFrame]);
   return <canvas aria-hidden ref={ref} width="800" height="330" />;
 }
 const recent = 'Filme 06–10',
   last = 'Filme 11–17';
 let currentFilter = 'Alle';
+function route(tag: string) {
+  return paths[tag]?.map((id) => library.find((item) => item.film.id === id)!) ?? library;
+}
+export function nextFilm(id: string) {
+  const list = route(currentFilter);
+  const index = list.findIndex((item) => item.film.id === id);
+  return list[(index + 1) % list.length].film;
+}
 export default function FilmLibrary({
   onStart,
   onClose,
@@ -126,15 +144,31 @@ export default function FilmLibrary({
               </button>
             ),
           )}
+          <select
+            aria-label="Lernweg"
+            className="cinema-route"
+            value={paths[tag] ? tag : ''}
+            onChange={(event) => {
+              currentFilter = event.target.value || 'Alle';
+              setTag(currentFilter);
+            }}
+          >
+            <option value="">Lernwege</option>
+            {Object.keys(paths).map((name) => (
+              <option key={name}>{name}</option>
+            ))}
+          </select>
         </nav>
         <div className="cinema-grid">
-          {library.map(({ film, tags, level, preview, stops }, i) => {
+          {route(tag).map((item) => {
+            const { film, tags, level, preview, stops } = item,
+              i = library.indexOf(item);
             if (
               tag === last
                 ? i < 10 || i >= 17
                 : tag === recent
                   ? i < 5 || i >= 10
-                  : tag !== 'Alle' && !tags.includes(tag)
+                  : !paths[tag] && tag !== 'Alle' && !tags.includes(tag)
             )
               return null;
             let solved = 0;

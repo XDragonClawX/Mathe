@@ -71,7 +71,7 @@ for (const { film, tries, stops } of library.slice(0, -1)) {
   for (const [j, c] of film.chapters.entries()) {
     chapters++;
     assert.ok(c.model.name);
-    assert.ok(stops[j].at > c.from && stops[j].at < c.from + 30);
+    assert.ok(stops[j].at > c.from && stops[j].at < (film.chapters[j + 1]?.from ?? film.duration));
     const hash = filmHash(c.from, true, film.id);
     assert.equal(filmId(hash), film.id);
     assert.equal(filmTime(hash), c.from);
@@ -92,3 +92,16 @@ for (const { film, tries, stops } of library.slice(0, -1)) {
 const ends = [0, 0.01].map((x) => pendulum(x)[1][3200]);
 assert.ok(Math.hypot(...ends[0].map((x, i) => x - ends[1][i])) > 0.1);
 console.log('Filmbibliothek:', chapters, 'Kapitel,', experiments, 'Experimente');
+
+import { sceneTime, paths, shadow, density } from '../src/films/reference.ts';
+assert.deepEqual(Object.values(paths).flat().sort(), library.map((x) => x.film.id).sort());
+assert.equal(parameters('quanten', sceneTime('quanten', 168)).v, 3);
+assert.equal(shadow(0).axis, 0);
+assert.equal(shadow(0.4).hit, false);
+assert.equal(density(0, 0.88), 1);
+for (const { film, stops } of library.slice(0, -1)) {
+  film.chapters.forEach((chapter, i) => {
+    assert.equal(sceneTime(film.id, chapter.from), 30 * i);
+    assert.equal(Math.floor(sceneTime(film.id, stops[i].at) / 30), i);
+  });
+}

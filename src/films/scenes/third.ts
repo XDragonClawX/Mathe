@@ -1,3 +1,4 @@
+import { shadow } from '../reference';
 import type { Ink } from './drawing';
 import type { Point as P } from './dynamics';
 import { series } from './series';
@@ -71,6 +72,12 @@ export function third(
       }
       if (i === 2) {
         line(f(0), f(552), violet);
+        for (const j of [0, 2, 12, 30, 56]) {
+          const a = f(j),
+            b: P = [0.71, (j === 0 ? -2 : j === 2 ? -1 : j === 12 ? 0 : j === 30 ? 1 : 2) * 0.24];
+          line(a, b, violet);
+          ink.label?.(b, j === 56 && t < 20 ? '?' : String(j + 1), j === 56 ? violet : white);
+        }
         for (const j of [2, 12, 30, 56]) dot(f(j), j === 56 ? violet : white, 1);
       }
       dot(f(floor(u * (m * m - 1))), cyan, 1);
@@ -120,6 +127,9 @@ export function third(
           if (x) line(f(x - 1, y), a, blue);
         }
       for (const y of ZETA_ZEROS.slice(0, 3)) dot(p(0.5, y, 0), violet, 1);
+      ink.label?.([-0.73, 0.87], 'Höhe · ln(1 + |ζ|)', cyan);
+      ink.label?.([1.13, -0.86], 'Im(s)', gold);
+      ink.label?.([-1.22, -0.86], 'Re(s)', white);
       const b = p(0.5, v, 0.43 * log(1 + hypot(...zeta(0.5, v))));
       dot(b, gold, 1);
       line(b, p(0.5, v, 0.8), white);
@@ -278,13 +288,36 @@ export function third(
         52,
       );
   } else if (id === 'alles') finale(ink, time, reduced, hand);
-  else space(ink, id, i, t, spin, v, reduced);
+  else space(ink, id, i, t, spin, v, reduced, hand);
   return true;
 }
-function space(ink: Ink, id: string, i: number, t: number, spin: number, v: number, reduced: boolean) {
+function space(
+  ink: Ink,
+  id: string,
+  i: number,
+  t: number,
+  spin: number,
+  v: number,
+  reduced: boolean,
+  hand?: number,
+) {
   const { line, dot } = ink,
     { curve, turn, sphere, grid, ring, arrow } = pen(ink, spin);
   const u = t / 30;
+  if (id === 'kraefte')
+    ink.label?.(
+      [0, 1],
+      i < 3
+        ? 'v · Geschwindigkeit'
+        : i < 5
+          ? 'Scherung · schematisch'
+          : i === 5
+            ? 'B · Magnetfeld'
+            : i === 6
+              ? 'Querwelle im Plasma'
+              : 'Radialer Wind',
+      cyan,
+    );
   function dipole() {
     sphere(origin, 0.36, gold, 9);
     for (let j = 0; j < 12; j++)
@@ -352,10 +385,11 @@ function space(ink: Ink, id: string, i: number, t: number, spin: number, v: numb
     else if (i === 3 || i === 4 || i === 8) {
       const r = i === 8 ? 0.35 - 0.26 * ramp(t, 0, 26) : 0.19;
       wind(v, r);
-      if (i === 3) {
+      if (i === 3 || i === 4) {
         const p = turn([1.23, 0, 0], 0, 0.75);
-        line(origin, p, gold);
-        dot(between(origin, p, (t % 12) / 12), gold, 1);
+        for (let j = 0; j < 14; j++)
+          line(between(origin, p, j / 14), between(origin, p, (j + 0.55) / 14), white);
+        dot(between(origin, p, 0.17 + 0.83 * (((t * v) / 12) % 1)), gold, 1);
       }
       if (i === 8)
         for (const d of [0.45, 0.74, 1.03])
@@ -410,7 +444,11 @@ function space(ink: Ink, id: string, i: number, t: number, spin: number, v: numb
       sphere(origin, 0.09, gold, 6);
       ring(origin, r, blue);
       ring(origin, 1, blue);
-      const q = i === 2 ? u : i === 1 ? u * 2 : u * 1.7;
+      const q = i === 2 ? (hand === undefined ? u : 1) : i === 1 ? 2 * u : 1.7 * u;
+      if (i === 1) {
+        ink.label?.([-0.85, 0.89], 'innen · ' + Math.floor(q * 3), white);
+        ink.label?.([0.85, 0.89], 'außen · ' + Math.floor(q * 2), gold);
+      }
       if (i === 2) for (let k = 0; k <= q * 260; k++) line(f(k / 260), g(k / 260), k % 4 ? blue : cyan);
       line(f(q), g(q), gold);
       dot(f(q), white, 1);
@@ -448,15 +486,22 @@ function space(ink: Ink, id: string, i: number, t: number, spin: number, v: numb
         dot(f(a), gold, 1);
       }
     } else if (i === 5) {
-      const x = 0.25 - 0.07 * cos(t * 0.46),
-        y = v + 0.31 * sin(t * 0.46);
+      const x = 0.25,
+        y = hand ?? 0.42 * (1 - ramp(t, 2, 14) + ramp(t, 20, 29));
+      const { axis, hit } = shadow(y);
+      for (let j = 0; j < 25; j++) line([-1.06 + j * 0.085, 0], [-1.01 + j * 0.085, 0], white);
+      ink.label?.([-1.06, -0.34], 'Sonne', gold);
+      ink.label?.([x, y + 0.2], 'Mond');
+      ink.label?.([1, -0.32], 'Planet', cyan);
+      line([x, 0], [x, y], violet);
+      if (hit) dot([0.833, axis * 0.92], gold, 1);
       sphere([-1.06, 0], 0.22, gold, 8);
       sphere([1, 0], 0.175, cyan, 9);
-      sphere([x, y], 0.08, white, 6);
+      sphere([x, y], 0.1, white, 6);
       grid(
         (s, l) => {
-          const r = 0.08 - 0.075 * s;
-          return [x + s * (1.1 - x), y * (1 + 0.66 * s) + r * cos(l * T), r * sin(l * T)];
+          const r = 0.1 - (0.12 * 0.75 * s) / 1.31;
+          return [x + s * 0.75, mix(y, axis, s) + r * cos(l * T), r * sin(l * T)];
         },
         12,
         6,

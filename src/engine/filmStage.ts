@@ -42,11 +42,24 @@ export class FilmStage {
     this.camera.position.z = DISTANCE;
   }
 
+  setGap(width:number){for(const p of this.parts)p.gap=width}
+  resetView(){this.yaw=this.pitch=0}
+  projectedLabels(){
+    const part=this.parts.find(p=>p.labels?.length)
+    if(!part)return []
+    this.camera.updateMatrixWorld()
+    part.group.updateWorldMatrix(true,false)
+    return part.labels!.map(({point,text,color})=>{
+      const p=point.clone().applyMatrix4(part.group.matrixWorld).project(this.camera)
+      return {x:(1+p.x)*50,y:(1-p.y)*50,text,color:'#'+color.toString(16).padStart(6,'0')}
+    })
+  }
   get manualValue(): number | undefined { return this.hand?.growth; }
 
   get isPlaying(): boolean { return this.playing; }
 
   resize(width: number, height: number): void {
+    this.view.pixels=Math.min(width,height)
     this.camera.aspect = width / height;
     this.backdrop.material.uniforms.uAspect.value = this.camera.aspect;
     this.view.h = 2 * DISTANCE * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
@@ -89,7 +102,7 @@ export class FilmStage {
     const t=this.time;
     const track=2*ramp(t,0,8)+2*ramp(t,35,48)+2*ramp(t,59,68)+2*ramp(t,95,118);
     this.path.getPoint(track/8,this.offset);
-    if(this.reduced)this.offset.set(0,0,0);
+    if(this.reduced||['bewegung','planeten','quanten'].includes(this.film.id))this.offset.set(0,0,0);
     this.camera.position.copy(this.offset);
     this.camera.position.z+=DISTANCE;
     this.camera.lookAt(this.target);

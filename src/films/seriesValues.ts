@@ -16,7 +16,7 @@ export function parameters(id: string, time: number, hand?: number) {
         2: 0.88,
         3: Math.floor(10 + 1960 * u),
         4: 6 + 42 * q,
-        5: 1 + Math.floor(u * 5),
+        5: t < 4 ? 1 : t < 12 ? 2 : t < 21 ? 3 : t < 26 ? 4 : 5,
         8: 0.38,
         9: 16 + 148 * q,
       }[i] ?? 0;

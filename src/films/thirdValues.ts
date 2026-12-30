@@ -94,7 +94,7 @@ export function thirdReading(id: string, time: number, hand?: number) {
     i = floor(time / 30);
   if (id === 'primzahlen') {
     if (!i) return 'Sieb bis ' + n + '  ·  2 … 225';
-    if (i === 2) return '3   ·   13   ·   31   ·   57 = 3 × 19';
+    if (i === 2) return time % 30 < 20 ? '3 · 13 · 31 · ?' : '57 = 3 × 19';
     if (i === 3 || i === 4)
       return (
         'π(' +

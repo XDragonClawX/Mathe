@@ -1,3 +1,4 @@
+import { density } from '../reference';
 import type { Ink } from './drawing';
 import { cloud, type Point as P } from './dynamics';
 import { ramp } from '../types';
@@ -122,6 +123,19 @@ export function series(ink: Ink, id: string, time: number, hand?: number, reduce
       curve((s) => f(s * T), gold);
       dot(f(phase), white, 1);
     } else if (i === 8) {
+      ink.label?.(
+        [-0.71, -0.72],
+        v.toFixed(1).replace('.', ',') +
+          ' rₛ · ' +
+          (t * sqrt(1 - 1 / v)).toFixed(1).replace('.', ',') +
+          ' s',
+        cyan,
+      );
+      ink.label?.(
+        [0.71, -0.72],
+        '8 rₛ · ' + (t * sqrt(1 - 1 / 8)).toFixed(1).replace('.', ',') + ' s',
+        violet,
+      );
       clock(-0.71, 0.56, sqrt(1 - 1 / v), cyan);
       clock(0.71, 0.56, sqrt(1 - 1 / 8), violet);
     } else {
@@ -207,6 +221,7 @@ export function series(ink: Ink, id: string, time: number, hand?: number, reduce
     } else if (i === 6) {
       const rate = t < 15 ? 0.86 : 0.34,
         elapsed = t % 15;
+      ink.label?.([0, 0.68], t < 15 ? 'Versuch 1 · weiter außen' : 'Versuch 2 · näher am Horizont', gold);
       clock(-0.89, 0.38, rate, cyan, elapsed);
       clock(0.89, 0.38, 1, violet, elapsed);
       for (let j = 0; j <= 15; j++) {
@@ -214,6 +229,7 @@ export function series(ink: Ink, id: string, time: number, hand?: number, reduce
         if (x >= -0.5 && x <= 0.5) line([x, -0.26], [x, 0.26], gold);
       }
     } else if (i === 7) {
+      ink.label?.([0, 1.01], 'Neues System · zwei Schwarze Löcher', white);
       const q = ramp(t, 1, 22),
         a = 0.5 * t + 0.002 * t ** 3,
         r = 0.76 * (1 - q);
@@ -266,7 +282,10 @@ export function series(ink: Ink, id: string, time: number, hand?: number, reduce
       curve((s) => f(s, true), cyan, 260);
       curve((s) => f(s, false), gold, 520);
     } else if (i === 2) {
-      const gap = v / 2;
+      const width = hand ?? ink.gap ?? 0.88;
+      const gap = width / 2;
+      ink.label?.([-0.96, 0.04], 'd = ' + width.toFixed(2).replace('.', ','), gold);
+      ink.label?.([1.13, 1.055], 'I / Iₘₐₓ', gold);
       for (let j = 0; j < 4; j++) line([-0.71 + j * 0.02, -1], [-0.71 + j * 0.02, -gap - 0.055], blue);
       for (const d of [-1, 1]) {
         line([-0.71, 0], [-0.71, d * (gap - 0.055)], white);
@@ -290,30 +309,33 @@ export function series(ink: Ink, id: string, time: number, hand?: number, reduce
       }
       curve(
         (s) => {
-          const y = 2 * s - 1,
-            delta = hypot(1.5, y - gap) - hypot(1.5, y + gap);
-          return [0.83 + 0.47 * cos((PI * delta) / 0.15) ** 2, y];
+          const y = 2 * s - 1;
+          return [0.83 + 0.47 * density(y, width), y];
         },
         gold,
         200,
       );
       line([0.83, -1], [0.83, 1], blue);
     } else if (i === 3) {
+      const width = ink.gap ?? 0.88;
       const bins = Array(64).fill(0);
+      ink.label?.([-0.71, 1.025], 'd = ' + width.toFixed(2).replace('.', ','), gold);
+      ink.label?.([0.72, 1.025], 'Erwartung', cyan);
       grid((s, l) => [1.19 * s - 1.31, 1.88 * l - 0.94], 12, 8, blue, blue, 2);
       let hits = 0;
       for (let j = 1; hits < v && j < 30000; j++) {
         const y = rnd(j * 3),
-          h = cos((y - 0.5) * PI * 7) ** 2 * exp(-6 * (y - 0.5) ** 2);
+          h = density(2 * y - 1, width);
         if (rnd(j * 3 + 1) > h) continue;
         bins[Math.floor(y * 64)]++;
         hits++;
         dot([-1.31 + 1.19 * rnd(j * 3 + 2), 1.88 * y - 0.94], gold);
       }
       const peak = max(...bins);
+      curve((s) => [0.08 + 1.17 * density(2 * s - 1, width), 1.88 * s - 0.94], cyan, 256);
       bins.forEach((n, j) => {
         const y = ((j + 0.5) / 64) * 1.88 - 0.94;
-        line([0.08, y], [0.08 + (1.17 * n) / peak, y], cyan);
+        line([0.08, y], [0.08 + (1.17 * n) / peak, y], gold);
       });
     } else if (i === 4) {
       sphere(origin, -Math.log(v / 100) * 0.36, cyan, 14);
@@ -323,8 +345,22 @@ export function series(ink: Ink, id: string, time: number, hand?: number, reduce
         dot(turn([r * cos(j) * sin(2.7 * j), r * sin(j) * sin(2.7 * j), r * cos(2.7 * j)]), blue);
       }
     } else if (i <= 7) {
-      const a = spin * 0.55 + 0.45,
+      const a = (i === 5 ? 0.26 : spin * 0.55) + 0.45,
         b = 0.3;
+      if (i === 5) {
+        if (v === 2 || v === 3)
+          for (const d of [-1, 1])
+            ink.label?.(
+              [0.36, d * 0.64],
+              v === 2 ? (d === 1 ? '+' : '−') : '|ψ|²',
+              v === 2 && d < 0 ? gold : cyan,
+            );
+        if (v === 5) ink.label?.([0.78, 0.06], 'ψ = 0', violet);
+        if (v === 1) {
+          ink.label?.([0.41, 0.94], '+', cyan);
+          ink.label?.([-0.41, -0.94], '−', gold);
+        }
+      }
       if (i === 5 && v === 1) {
         line([-1.36, 0], [1.36, 0], blue);
         line([0, -1], [0, 1], blue);
@@ -358,10 +394,11 @@ export function series(ink: Ink, id: string, time: number, hand?: number, reduce
               42,
             );
         } else {
-          for (let j = 0; j < 32; j++)
-            for (let k = 0; k < 32; k++) {
-              const s = j / 32,
-                l = k / 32;
+          const N = ink.compact ? 16 : 24;
+          for (let j = 0; j < N; j++)
+            for (let k = 0; k < N; k++) {
+              const s = j / N,
+                l = k / N;
               const c =
                 (i === 5 && v === 3) ||
                 cos(PI * (l + 0.015625)) *
@@ -371,8 +408,8 @@ export function series(ink: Ink, id: string, time: number, hand?: number, reduce
                   ? cyan
                   : gold;
               const p = f(s, l);
-              line(p, f(s + 1 / 32, l), c);
-              line(p, f(s, l + 1 / 32), c);
+              line(p, f(s + 1 / N, l), c);
+              if (j % 2 === 0) line(p, f(s, l + 1 / N), c);
             }
         }
         if (i === 5 && v === 5)
@@ -397,6 +434,8 @@ export function series(ink: Ink, id: string, time: number, hand?: number, reduce
       line([-1.36, 0], [1.36, 0], blue);
       curve(f, gold, 450);
     } else {
+      ink.label?.([0.16, 0.94], '|0⟩', cyan);
+      ink.label?.([0.16, -0.94], '|1⟩', gold);
       const a = (v * PI) / 180;
       sphere(origin, 0.87, blue, 12, 0, 0);
       const p = turn([0.87 * sin(a) * cos(t), 0.87 * cos(a), 0.87 * sin(a) * sin(t)], 0, 0.27);
@@ -482,11 +521,21 @@ export function series(ink: Ink, id: string, time: number, hand?: number, reduce
       }
     } else if (i === 5) {
       const [radius, pitch, loops] = helix;
-      const angle = reduced || hand !== undefined ? 0.28 : 0.12 + 1.23 * sin(PI * u) ** 4;
+      const angle =
+        reduced || hand !== undefined ? 0.12 : 0.12 + 1.23 * ramp(t, 1, 6) * (1 - ramp(t, 7, 12));
       const f = (s: number, d: number, r = radius): P => {
         const a = loops * T * (s - 0.5) - t * 0.78 + d;
         return turn([(s - 0.5) * pitch * loops, r * cos(a), r * sin(a)], angle, 0.16);
       };
+      if (angle < 0.35) {
+        const a = -pitch / 2,
+          b = pitch / 2;
+        line([a, 0.57], [b, 0.57], gold);
+        for (const x of [a, b]) line([x, 0.5], [x, 0.63], gold);
+        ink.label?.([0, 0.74], 'Ganghöhe', gold);
+        line([0, 0], [0, -radius], violet);
+        ink.label?.([0, -0.57], 'Radius', violet);
+      }
       for (const d of [0, PI]) {
         for (const w of [-0.018, 0.018]) curve((s) => f(s, d, radius + w), d ? gold : cyan, 300);
       }
@@ -610,6 +659,11 @@ export function series(ink: Ink, id: string, time: number, hand?: number, reduce
             a = j === 0 ? sqrt(1 + 2 * x) : j === 1 ? (1 + 1.5 * x) ** (2 / 3) : exp(x);
           return [s * 2.56 - 1.28, -0.8 + (a - 1) * 0.54];
         };
+        ink.label?.(
+          [0.79, f(1)[1] + [-0.11, 0.04, 0.11][j]],
+          ['Strahlung', 'Materie', 'Vakuum'][j],
+          [violet, cyan, gold][j],
+        );
         curve(f, [violet, cyan, gold][j]);
         dot(f(u), white, 1);
       }

@@ -5,10 +5,12 @@ import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { fitOf } from '../growth';
 
 /** Sichtbare Fläche in der Bildebene */
-export interface FilmView { w: number; h: number; reduced?:boolean }
+export interface FilmView { w: number; h: number; reduced?:boolean; pixels?:number }
 
 export interface FilmPart {
   group: THREE.Group;
+  labels?: {point:THREE.Vector3; text:string; color:number}[]
+  gap?:number;
   /** `hand`: Wachstum der Spirale, das jemand am Regler eingestellt hat */
   update(time: number, view: FilmView, hand?: number): void;
   dispose(): void;

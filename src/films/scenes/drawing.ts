@@ -10,6 +10,9 @@ const gold = 0xffce70,
   purple = 0xbe9aff,
   white = 0xfff6de;
 export interface Ink {
+  label?: (p: P, text: string, color?: number) => void;
+  compact?: boolean;
+  gap?: number;
   line: (a: P, b: P, c: number) => void;
   dot: (a: P, c: number, size?: number) => void;
 }
@@ -63,6 +66,7 @@ export function draw(ink: Ink, id: string, time: number, hand?: number, reduced 
           r = 0.56 / k,
           q: P = [p[0] + r * cos(k * a * freq), p[1] + r * sin(k * a * freq)];
         ring(p, r, j ? blue : cyan);
+        if (i === 5 && j < 3 && !ink.compact) ink.label?.([p[0], p[1] + r + 0.07], String(k), gold);
         line(p, q, gold);
         p = q;
         dot(p, gold, 1);
@@ -78,7 +82,7 @@ export function draw(ink: Ink, id: string, time: number, hand?: number, reduced 
       const angle = (PI / 2) * (1 - ramp(t, 4, 19));
       const helix = (v: number): P =>
         rot([(v - 0.5) * 2.65, 0.62 * sin(3 * T * v + a), 0.62 * cos(3 * T * v + a)], angle, 0);
-      for (let j = 0; j <= 24; j++)
+      for (let j = 0; j <= 24; j += ink.compact || t > 13 ? 4 : 2)
         trace(
           36,
           (v) => rot([(j / 24 - 0.5) * 2.65, 0.62 * sin(T * v), 0.62 * cos(T * v)], angle, 0),
@@ -180,6 +184,10 @@ export function draw(ink: Ink, id: string, time: number, hand?: number, reduced 
             i < 2 ? 0 : j < 8 ? -1 : i === 2 ? -1 + 2 * ramp(t, 1, 15) : 1,
           );
         });
+        if (i >= 2) {
+          ink.label?.(points[7], 'A', gold);
+          ink.label?.(points[15], 'A′', purple);
+        }
         points.forEach((p, j) => {
           dot(p, j < 8 ? gold : purple, 1);
           for (const b of [1, 2, 4, 8])
@@ -192,7 +200,14 @@ export function draw(ink: Ink, id: string, time: number, hand?: number, reduced 
         return rot([r * cos(v), w * sin(v / 2), r * sin(v)], spin * 0.3, 0.62);
       };
       mesh((x, y) => f(x * T, (y - 0.5) * 0.64));
-      const a = T * 2 * u;
+      const a = T * (ramp(t, 0, 14) + ramp(t, 16, 28));
+      line(f(0, 0), f(0, 0.36), white);
+      for (let j = 0; j < 20; j++) line(f(a - j * 0.038, 0.35), f(a - j * 0.038 - 0.02, 0.35), gold);
+      ink.label?.(
+        [0, -0.96],
+        t < 14 ? '1. Umlauf' : t < 16 ? '1 Runde' : t < 28 ? '2. Umlauf' : '2 Runden',
+        gold,
+      );
       line(f(a, 0), f(a, 0.36), gold);
       dot(f(a, 0.36), gold, 1);
       dot(f(0, 0.36), white, 1);
@@ -245,6 +260,15 @@ export function draw(ink: Ink, id: string, time: number, hand?: number, reduced 
       trace(250, (v) => [-0.32 + v * 1.72, f(t - v * 8)], cyan);
       dot([-0.32, f(t)], gold, 1);
     } else if (i === 1) {
+      const ends = [pendulum(0)[1], pendulum(hand ?? 0.01)[1]];
+      const end = Math.floor(t * 200);
+      const dist = (k: number) => hypot2(ends[0][k], ends[1][k]);
+      function hypot2(a: P, b: P) {
+        return Math.hypot(a[0] - b[0], a[1] - b[1]);
+      }
+      line([-1.12, -0.97], [1.12, -0.97], blue);
+      trace(150, (x) => [-1.12 + 2.24 * x, -0.97 + 0.19 * dist(Math.floor(x * end))], cyan);
+      ink.label?.([0, 0.9], 'Abstand · ' + dist(end).toFixed(4).replace('.', ','), cyan);
       for (const d of [0, hand ?? 0.01]) {
         const [a, b] = pendulum(d),
           j = Math.floor(t * 200);
@@ -269,6 +293,7 @@ export function draw(ink: Ink, id: string, time: number, hand?: number, reduced 
       const f = ([a, b]: P): P => [(a - x) * scale, (b - y) * scale];
       pts.forEach((p, k) => {
         if (n === 4) for (let l = 0; l < k; l++) line(f(p[j]), f(pts[l][j]), blue);
+        if (n === 4) ring(f(p[j]), 0.028 + 0.014 * k, [gold, cyan, purple, white][k]);
         path(p, j, 320, [gold, cyan, purple, white][k], f);
       });
     } else {
@@ -324,8 +349,10 @@ export function draw(ink: Ink, id: string, time: number, hand?: number, reduced 
       }
     } else if (i === 3) {
       const q = hand ?? 0.33 + 0.13 * sin(t * 0.28);
+      const depth = Math.min(6, 1 + Math.floor(t / 5));
+      ink.label?.([0, 1.04], Math.pow(2, depth) + ' × ' + (q ** depth).toFixed(4).replace('.', ','), gold);
       function row(x: number, y: number, l: number, d: number) {
-        line([x, y], [x + l, y], d % 2 ? cyan : gold);
+        line([x, y], [x + l, y], d === depth ? gold : d < depth ? cyan : blue);
         if (d < 7) {
           row(x, y - 0.25, l * q, d + 1);
           row(x + l * (1 - q), y - 0.25, l * q, d + 1);
@@ -385,17 +412,32 @@ export function draw(ink: Ink, id: string, time: number, hand?: number, reduced 
     const X = (x: number) => 2.4 * x - 1.2,
       Y = (y: number) => 1.54 * y - 0.8;
     function axes(h: number, base: number) {
-      for (let k = 0; k <= 8; k++) {
-        line([X(k / 8), base], [X(k / 8), base + h], blue);
-        line([-1.2, base + (h * k) / 8], [1.2, base + (h * k) / 8], blue);
+      const n = ink.compact || i === 6 ? 4 : 8;
+      for (let k = 0; k <= n; k++) {
+        line([X(k / n), base], [X(k / n), base + h], blue);
+        line([-1.2, base + (h * k) / n], [1.2, base + (h * k) / n], blue);
       }
     }
-    const v = 0.5 - 0.5 * cos(t * 0.45);
+    const v = i === 6 && hand !== undefined ? hand : 0.5 - 0.5 * cos(t * 0.45);
+    const label = ink.label;
+    const unit = i < 2 || i === 6 || i === 7 ? 1 : 3;
+    label?.([X(0), -0.946], '0');
+    label?.([X(0.92), -0.946], unit + ' s');
+    if (i !== 6) {
+      label?.([X(0.5), -0.946], unit === 1 ? '0,5' : '1,5');
+      label?.([-1.21, 0.84], i === 7 ? '2 m/s' : (i === 3 ? 8 : i < 2 ? 1 : 9) + ' m', cyan);
+      if (i >= 2 && i <= 5) label?.([-1.32, Y(4 / (i === 3 ? 8 : 9))], '4');
+      if (i >= 4 && i <= 5) label?.([X(1 / 3), -0.94], '1', gold);
+    }
     if (i === 6) {
       for (let j = 0; j < 3; j++) {
-        const h = 0.46,
-          b = 0.44 - 0.67 * j;
+        const h = 0.38,
+          b = 0.46 - 0.61 * j;
         axes(h, b);
+        label?.([-1.04, b + h + 0.069], ['s · m', 'v · m/s', 'a · m/s²'][j], [cyan, gold, purple][j]);
+        label?.([-1.306, b + h * (j === 2 ? 0.76 : 1)], j === 0 ? '1' : '2');
+        line([X(v), b], [X(v), b + h], white);
+        if (j < 2) line([X(v), b], [X(v), b - 0.23], white);
         const f = (x: number): P => [X(x), b + h * [x * x, x, 0.76][j]];
         trace(120, f, [cyan, gold, purple][j]);
         dot(f(v), white, 1);
@@ -436,16 +478,24 @@ export function draw(ink: Ink, id: string, time: number, hand?: number, reduced 
           line([a[0], Y(0)], a, gold);
           line(a, b, gold);
           line(b, [b[0], Y(0)], gold);
-          for (let l = 1; l < 5; l++)
+          for (let l = 1; l < (ink.compact ? 2 : 5); l++)
             line([a[0] + (2.4 * l) / (5 * n), Y(0)], [a[0] + (2.4 * l) / (5 * n), a[1]], blue);
         }
       } else {
         const a = 1 / 3,
           b = a + (hand ?? (i === 4 ? 1 + 0.94 * sin(t * 0.3) : 2 * (1 - ramp(t, 1, 24)))) / 3;
         const g = (x: number): P => [X(x), Y(a * a + (a + b) * (x - a))];
+        for (let j = 0; j < 20; j++) {
+          const tangent = (x: number): P => [X(x), Y(a * a + 2 * a * (x - a))];
+          line(tangent(0.18 + j * 0.04), tangent(0.2 + j * 0.04), white);
+        }
+        if (b - a > 0.16) {
+          label?.([X((a + b) / 2), Y(a * a) - 0.087], 'Δt', purple);
+          label?.([X(b) + 0.113, Y((a * a + b * b) / 2)], 'Δs', purple);
+        }
         line(p(a), [X(b), Y(a * a)], purple);
         line([X(b), Y(a * a)], p(b), purple);
-        line(g(0.12), g(1), gold);
+        line(g(0.18), g(1), gold);
         dot(p(a), gold, 1);
         dot(p(b), white, 1);
       }

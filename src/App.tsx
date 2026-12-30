@@ -2084,7 +2084,7 @@ export default function App() {
       {filmOpen ? (
         <OptionalPanel label="Film" onClose={closeFilm}>
           {!screen ? <FilmLibrary onStart={selectFilm} onClose={closeFilm}/> :
-          sceneReady || webglError ? <FilmPlayer key={screen} id={screen} controller={controllerRef} onEnd={()=>selectFilm()} onOpenModel={openFilmModel} onFullscreen={toggleFullscreen} />
+          sceneReady || webglError ? <FilmPlayer onNext={selectFilm} key={screen} id={screen} controller={controllerRef} onEnd={()=>selectFilm()} onOpenModel={openFilmModel} onFullscreen={toggleFullscreen} />
             : <button className="fixed inset-0 z-50 bg-black text-white" onClick={closeFilm}>3D-Ansicht wird vorbereitet … Abbrechen</button>}
         </OptionalPanel>
       ) : presenting ? (

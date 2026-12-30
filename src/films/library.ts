@@ -1,3 +1,4 @@
+import { lengths, lessons, sceneTime, orbitalViews, shadow } from './reference';
 import { PATTERN_ORDER } from '../patterns/categories';
 import { thirdSeries } from './thirdSeries';
 import { thirdReading } from './thirdValues';
@@ -31,20 +32,122 @@ export function movie(
   scenes: Scene[],
 ) {
   const tries: FilmTry[] = [];
-  const film: FilmDef = { id, title, duration: 30 * scenes.length, chapters: [], captions: [], moods: [] };
+  const film: FilmDef = { id, title, duration: 0, chapters: [], captions: [], moods: [] };
   const questions: typeof stops = [];
   scenes.forEach(([model, label, look, ask, right, wrong, why, control], i) => {
-    const from = i * 30,
-      correct = (i + 1) % 2;
+    const lesson = lessons[id]?.[i];
+    const from = film.duration,
+      len = lengths(id)?.[i] ?? 30;
+    const pause =
+      lesson?.[1] ??
+      (model === 'mobius'
+        ? len / 2
+        : model === 'fourier'
+          ? Math.floor(len * 0.48)
+          : Math.round(len * 0.59));
+    if (model === 'buckyball')
+      control = [
+        'Schnittanteil',
+        0.05,
+        0.45,
+        0.001,
+        1 / 3,
+        'Wähle genau ⅓. Vergleiche die goldenen und türkisen Kanten.',
+      ];
+    if (model === 'lsystem' && i === 3)
+      look =
+        'Verfolge eine der beiden Kopien. Die markierte Reihe zeigt Anzahl und Länge der Teilintervalle.';
+    if (model === 'orbital_p')
+      why =
+        'Die Dichte ist nicht negativ. In der Knotenebene ist ψ null. Eine Isofläche verbindet Punkte gleicher Dichte.';
+    if (model === 'geodesics' && id === 'schwarzes-loch')
+      look =
+        'Schematische Lichtwege treffen von links ein. Verfolge die goldene Spur in der Nähe der Masse.';
+    if (model === 'timedilation' && id === 'schwarzes-loch')
+      look =
+        'Zwei Versuche mit gemeinsamem Neustart. Die nahe Uhr sendet Pulse nach außen. Vergleiche die Abstände.';
+    if (id === 'alles' && i === 11) {
+      ask = 'Was verbindet Kreisbewegung, Sinuswelle und pulsierenden Stern?';
+      right = 'Ihre Periodizität';
+      wrong = 'Eine gemeinsame Kraft';
+      look =
+        'Die Karte wird zum Zeichen von PhiRaum. Denk an den Kreis, die Welle und die Schwingung des Sterns.';
+    }
+    if (id === 'unendlichkeit' && i === 3) {
+      ask = 'Wie viele Intervalle bleiben nach drei Teilungen?';
+      right = '8';
+      wrong = '6';
+      why =
+        'Dreimal verdoppeln ergibt 8 Intervalle der Länge q³. Für getrennte Kopien gilt 2qᴰ = 1 und D = ln(2)/ln(1/q).';
+    }
+    film.duration += len;
+    const choices = [wrong],
+      hints = [lesson?.[4] ?? look];
+    if (lesson?.[5]) {
+      choices.push(lesson[5]);
+      hints.push(lesson[6]!);
+    }
+    // Feste Mischung pro Kapitel für wiederholbare Aufgaben.
+    const correct =
+      Math.floor(Math.abs(Math.sin((i + 1) * 79 + id.length * 37)) * 907) % (choices.length + 1);
+    choices.splice(correct, 0, right);
+    hints.splice(correct, 0, why);
+    if (id === 'bewegung' && i === 5)
+      control = [
+        'Zeitabstand h',
+        0,
+        2,
+        0.01,
+        0.5,
+        'Nähere h an null an. Vergleiche die Sekante mit der gestrichelten Tangente.',
+      ];
+    if (id === 'bewegung' && i === 6)
+      control = [
+        'Zeit in s',
+        0,
+        1,
+        0.01,
+        0.5,
+        'Lies Ort, Geschwindigkeit und Beschleunigung an derselben Zeitmarke ab.',
+      ];
+    if (id === 'planeten' && i === 5)
+      control = [
+        'Höhenversatz',
+        0,
+        0.6,
+        0.01,
+        0,
+        'Starte bei null. Wie weit kannst du den Mond verschieben, bis der Kernschatten vorbeizieht?',
+      ];
+    if (id === 'quanten' && i === 5)
+      control = [
+        'Darstellung',
+        1,
+        5,
+        1,
+        2,
+        'Vergleiche die Vorzeichen mit der Dichte. Wo bleibt der Wert immer null?',
+      ];
+    if (id === 'quanten' && i === 2)
+      control = [
+        'Spaltabstand',
+        0.3,
+        1.4,
+        0.01,
+        0.88,
+        'Verdopple den Abstand von 0,5 auf 1. Vergleiche die Streifen im anschließenden Versuch.',
+      ];
     film.chapters.push({ from, label, model: { id: model, name: PATTERN_MAP[model].shortLabel } });
     film.moods.push({ from, color: ['#153a4a', '#493225', '#203254'][i % 3] });
-    [look, ask, why].forEach((text, j) => film.captions.push({ from: from + j * 10, title: label, text }));
+    [look, ask, why].forEach((text, j) =>
+      film.captions.push({ from: from + [0, Math.floor(pause * 0.53), pause + 2][j], title: label, text }),
+    );
     questions.push({
-      at: from + 18,
+      at: from + pause,
       ask,
       correct,
-      choices: correct ? [wrong, right] : [right, wrong],
-      hints: correct ? [look, why] : [why, look],
+      choices,
+      hints,
     });
     if (control) {
       const [name, a, b, step, value, tip] = control;
@@ -52,23 +155,27 @@ export function movie(
       tries.push({
         id: model + '-' + i,
         from: from + (map ? 10 : 1),
-        to: from + 29,
-        button: map ? 'Karte erkunden' : name + ' ändern',
+        to: from + len - 1,
+        button: model === 'orbital_p' ? 'Ansicht wählen' : map ? 'Karte erkunden' : name + ' ändern',
         label: name,
         ends: [String(a), String(b)],
         step,
         modes: model === 'helix' ? ['Radius', 'Ganghöhe', 'Windungen'] : [],
         range: () => [a, b],
         start: () => value,
-        time: () => from + (map ? 24 : 16),
+        time: () => from + (map ? 24 : id === 'ordnung-zu-chaos' && i === 1 ? (len * 16) / 30 : pause - 2),
         growth: (v, mode = 0) => (model === 'helix' ? mode * 10 + v : v),
-        settled: from + 30,
+        settled: from + len,
         title: (v, mode) =>
-          map
-            ? v + ' · ' + selectedModel(v).shortLabel
-            : (model === 'helix' ? ['Radius', 'Ganghöhe', 'Windungen'][mode] + ' ×' : name + ' ·') +
-              ' ' +
-              v.toLocaleString('de-DE', { maximumFractionDigits: 4 }),
+          model === 'buckyball' && v === 1 / 3
+            ? 'Exakter Schnitt · ⅓'
+            : model === 'orbital_p'
+              ? orbitalViews[v - 1]
+              : map
+                ? v + ' · ' + selectedModel(v).shortLabel
+                : (model === 'helix' ? ['Radius', 'Ganghöhe', 'Windungen'][mode] + ' ×' : name + ' ·') +
+                  ' ' +
+                  v.toLocaleString('de-DE', { maximumFractionDigits: 4 }),
         text: () => tip,
       });
     }
@@ -487,6 +594,21 @@ export function position(id: string) {
 
 const decimal = (x: number) => x.toFixed(2).replace('.', ',');
 export function measurement(id: string, time: number, hand?: number) {
+  time = sceneTime(id, time);
+  if (id === 'planeten' && Math.floor(time / 30) === 5 && hand !== undefined)
+    return (
+      'Versatz ' +
+      decimal(hand) +
+      ' · ' +
+      (hand === 0 ? 'zentral' : shadow(hand).hit ? 'Kernschatten trifft' : 'Kernschatten verfehlt')
+    );
+  if (id === 'sonne' && time >= 120 && time < 150)
+    return 'v/v₀ = ' + decimal(hand ?? 0.65 + 0.5 - 0.5 * Math.cos((time % 30) * 0.26));
+  if (id === 'planeten' && time >= 30 && time < 90) {
+    const ratio = time < 60 ? 3 : (hand ?? 9);
+    const progress = time < 60 ? (time - 30) / 15 : hand === undefined ? (time - 60) / 30 : 1;
+    return 'Innen ' + decimal(progress * ratio) + ' · Außen ' + decimal(progress * 2) + ' Umdrehungen';
+  }
   const i = Math.floor(time / 30),
     t = time % 30;
   const extra = reading(id, time, hand) ?? thirdReading(id, time, hand);
@@ -525,7 +647,18 @@ export function measurement(id: string, time: number, hand?: number) {
       const h = hand ?? (i === 4 ? 1 + 0.94 * Math.sin(t * 0.3) : 2 * (1 - ramp(t, 1, 24)));
       return 'h = ' + decimal(h) + '   ·   Steigung = ' + decimal(2 + h);
     }
-    if (i === 6) return 's = ' + decimal(x * x) + '   ·   v = ' + decimal(2 * x) + '   ·   a = 2';
+    if (i === 6) {
+      const t = hand ?? x;
+      return (
+        't = ' +
+        decimal(t) +
+        ' s · s = ' +
+        decimal(t * t) +
+        ' m · v = ' +
+        decimal(2 * t) +
+        ' m/s · a = 2 m/s²'
+      );
+    }
     if (i === 7) {
       const n = hand ?? 2 + Math.floor(60 * (t / 30) ** 2);
       return 't = 1   ·   ' + n + ' Streifen   ·   Summe = ' + decimal(1 - 1 / n);

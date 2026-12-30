@@ -1,3 +1,4 @@
+import { sceneTime } from '../reference';
 import * as THREE from 'three';
 import { draw, type Ink } from './drawing';
 import type { FilmPart } from './shared';
@@ -27,7 +28,8 @@ export function collection(film: FilmDef): FilmPart {
         if (!colors.has(c)) colors.set(c, new THREE.Color(c));
         const col = colors.get(c)!;
         positions.setXYZ(n, x, y, z);
-        rgb.setXYZ(n++, col.r, col.g, col.b);
+        const factor = c === 0x497b9b ? 0.72 : Math.max(0.5, Math.min(1, 1 + z * 0.37));
+        rgb.setXYZ(n++, col.r * factor, col.g * factor, col.b * factor);
       },
       finish(opacity: number) {
         obj.material.opacity = opacity;
@@ -51,7 +53,11 @@ export function collection(film: FilmDef): FilmPart {
     dots = batch(2),
     markers = batch(8),
     all = [lines, dots, markers];
+  const labels: NonNullable<FilmPart['labels']> = [];
   const ink: Ink = {
+    label([x, y, z = 0], text, color = 0xe7f5ff) {
+      labels.push({ point: new THREE.Vector3(x, y, z), text, color });
+    },
     line(a, b, c) {
       lines.put(a, c);
       lines.put(b, c);
@@ -62,10 +68,15 @@ export function collection(film: FilmDef): FilmPart {
   };
   return {
     group,
+    labels,
     update(t, view, hand) {
       group.scale.setScalar(Math.min(view.w * 0.305, view.h * 0.26));
-      draw(ink, film.id, Math.min(film.duration - 0.001, t), hand, view.reduced);
-      const local = t % 30;
+      const clock = sceneTime(film.id, Math.min(film.duration - 0.001, t));
+      labels.length = 0;
+      ink.compact = (view.pixels ?? 1000) < 620;
+      ink.gap = this.gap;
+      draw(ink, film.id, clock, hand, view.reduced);
+      const local = clock % 30;
       // Auch beim direkten Kapitelsprung bleibt das Motiv sichtbar.
       const fade =
         view.reduced || t === film.duration ? 1 : 0.58 + 0.42 * ramp(Math.min(local, 30 - local), 0, 0.7);

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
+import { Preview, nextFilm } from './FilmLibrary';
+import { lessons, orbitalViews, goals } from '../films/reference';
 import { FilmFigures, ChapterArt } from './FilmFigures';
 import { library, historyKey, measurement } from '../films/library';
 import { filmHash, filmStudy } from '../films/address';
@@ -32,6 +34,7 @@ interface FilmPlayerProps {
   controller: RefObject<MathSceneController | null>;
   id: string;
   onEnd: () => void;
+  onNext: (id: string) => void;
   onOpenModel: (id: PatternId, time: number, lesson?: boolean, study?: boolean) => void;
   onFullscreen: () => void;
 }
@@ -46,13 +49,25 @@ interface Trying {
 }
 
 /** Bild, Text und Zeitleiste eines Films. Ziehen im Bild hält an und dreht. */
-export function FilmPlayer({ id, controller, onEnd, onOpenModel, onFullscreen }: FilmPlayerProps) {
+export function FilmPlayer({ id, controller, onEnd, onNext, onOpenModel, onFullscreen }: FilmPlayerProps) {
   const {
     film: FILM,
     stops,
     tries: TRIES,
     transcript,
   } = library.find((m) => m.film.id === id) ?? library.at(-1)!;
+  const [detail, setDetail] = useState(() => {
+    try {
+      return localStorage.getItem('phiraum:film:level') ?? 'Verstehen';
+    } catch {
+      return 'Verstehen';
+    }
+  });
+  const [previewTime, setPreviewTime] = useState<number>();
+  const [labels, setLabels] = useState<ReturnType<FilmStage['projectedLabels']>>([]);
+  const [numberInput, setNumberInput] = useState('');
+  const [examples, setExamples] = useState<typeof import('../patterns/readingLevels').examples>();
+  const reference = lessons[id];
   const spiral = FILM.id === 'punkt-zur-galaxie';
   const film = useRef<FilmStage | null>(null);
   const slider = useRef<HTMLInputElement | null>(null);
@@ -85,6 +100,17 @@ export function FilmPlayer({ id, controller, onEnd, onOpenModel, onFullscreen }:
   const settings = useRef({ speed, reduced });
   settings.current = { speed, reduced };
   const drawer = useRef<HTMLDialogElement>(null);
+  const current = FILM.chapters[chapter];
+  const lesson = reference?.[chapter];
+  const orbital = trying?.item.id === 'orbital_p-5';
+  const next = nextFilm(id);
+  useEffect(() => {
+    try {
+      localStorage.setItem('phiraum:film:level', detail);
+    } catch {}
+    if (!lesson && detail !== 'Verstehen' && !examples)
+      import('../patterns/readingLevels').then((m) => setExamples(m.examples));
+  }, [detail, lesson, examples]);
   const wake = () => {
     setIdle(false);
     clearTimeout(idleTimer.current);
@@ -119,6 +145,7 @@ export function FilmPlayer({ id, controller, onEnd, onOpenModel, onFullscreen }:
     let saved = -1;
     const onTime = (t: number, running: boolean) => {
       time.current = t;
+      if (!spiral) setLabels(film.current?.projectedLabels() ?? []);
       if (saved !== Math.floor(t)) {
         saved = Math.floor(t);
         try {
@@ -132,6 +159,7 @@ export function FilmPlayer({ id, controller, onEnd, onOpenModel, onFullscreen }:
         const q = stops.find((x) => x.at === t);
         if (q && !progress.current.has(t)) {
           film.current.pauseAt = Infinity;
+          setNumberInput('');
           setQuiz(q);
           setAnswer(undefined);
         }
@@ -231,12 +259,16 @@ export function FilmPlayer({ id, controller, onEnd, onOpenModel, onFullscreen }:
   const applyTry = (next: Trying) => {
     const { item, mode, value } = next;
     setTrying(next);
+    if (item.id === 'doubleslit-2') film.current?.setGap(value);
     if (item.growth) film.current?.hold({ growth: item.growth(value, mode), until: item.settled! });
     show(item.time(value, mode));
   };
   const openTry = (item: FilmTry) => {
     play(false);
-    if (film.current) film.current.pauseAt = Infinity;
+    if (film.current) {
+      film.current.pauseAt = Infinity;
+      film.current.resetView();
+    }
     if (time.current < item.from || time.current >= item.to) show(item.from);
     const value = item.start(time.current);
     setTrying({ item, mode: 0, value });
@@ -378,6 +410,30 @@ export function FilmPlayer({ id, controller, onEnd, onOpenModel, onFullscreen }:
     stamp,
     trying?.item.growth?.(trying.value, trying.mode) ?? film.current?.manualValue,
   );
+  const numeric =
+    quiz &&
+    ((id === 'bewegung' && chapter === 5) ||
+      (id === 'planeten' && chapter === 1) ||
+      (id === 'quanten' && chapter === 9));
+  const numericTarget = id === 'bewegung' ? 2 : id === 'planeten' ? 4 : 50;
+  const displayText = (body: string, at: number) => {
+    if (detail === 'Verstehen') return body;
+    const c = entryAt(FILM.chapters, at),
+      k = FILM.chapters.indexOf(c),
+      row = reference?.[k];
+    if (!row) return body;
+    if (detail === 'Entdecken' && at >= stops[k].at + 2) return row[2];
+    if (detail === 'Vertiefen' && at >= stops[k].at + 2) return row[3];
+    return body;
+  };
+  const done = (index: number) => {
+    try {
+      return !!localStorage.getItem(historyKey(id) + ':quiz:' + stops[index]?.at);
+    } catch {
+      return false;
+    }
+  };
+  const example = current.model && examples?.[current.model.id];
   const playLabel = playing ? 'Anhalten' : ended ? 'Von vorn' : 'Abspielen';
 
   return (
@@ -388,10 +444,19 @@ export function FilmPlayer({ id, controller, onEnd, onOpenModel, onFullscreen }:
       onFocus={wake}
       aria-label={`Film: ${FILM.title}`}
     >
+      {!ended && captions && (
+        <div className="film-labels" aria-hidden>
+          {labels.map(({ x, y, color, text }, k) => (
+            <span key={k} style={{ left: x + '%', top: y + '%', color }}>
+              {text}
+            </span>
+          ))}
+        </div>
+      )}
       <div
         className="film-stage"
         onPointerDown={(e) => {
-          if (quiz || trying || ended) return;
+          if (quiz || ended) return;
           e.currentTarget.setPointerCapture(e.pointerId);
           play(false);
         }}
@@ -486,6 +551,18 @@ export function FilmPlayer({ id, controller, onEnd, onOpenModel, onFullscreen }:
             </button>
           )}
           {turned && !playing && (
+            <button
+              className="film-pill"
+              onClick={() => {
+                film.current?.resetView();
+                setTurned(false);
+                controller.current?.requestRender();
+              }}
+            >
+              Ansicht zurücksetzen
+            </button>
+          )}
+          {turned && !playing && (
             <button type="button" className="film-pill" onClick={() => play(true)}>
               <Play size={18} aria-hidden="true" /> Weiter
             </button>
@@ -500,25 +577,71 @@ export function FilmPlayer({ id, controller, onEnd, onOpenModel, onFullscreen }:
           </small>
           <h2>{quiz.ask}</h2>
           <div>
-            {quiz.choices.map((choice, i) => (
-              <button
-                key={i}
-                autoFocus={i === 0}
-                className="film-pill"
-                aria-pressed={answer === i}
-                disabled={answer === quiz.correct}
-                onClick={() => setAnswer(i)}
+            {numeric ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!numberInput.trim()) return;
+                  setAnswer(
+                    Number(numberInput.replace(',', '.')) === numericTarget
+                      ? quiz.correct
+                      : (quiz.correct + 1) % quiz.choices.length,
+                  );
+                }}
               >
-                {choice}
-              </button>
-            ))}
+                <input
+                  aria-label="Deine Zahl"
+                  required
+                  inputMode="decimal"
+                  value={numberInput}
+                  disabled={answer === quiz.correct}
+                  onChange={(e) => {
+                    setNumberInput(e.target.value);
+                    setAnswer(undefined);
+                  }}
+                  placeholder="Zahl"
+                />
+                {id === 'quanten' ? ' %' : id === 'bewegung' ? ' m/s' : ' Runden'}{' '}
+                <button disabled={answer === quiz.correct} className="film-pill">
+                  Prüfen
+                </button>
+              </form>
+            ) : (
+              quiz.choices.map((choice, i) => (
+                <button
+                  key={i}
+                  autoFocus={i === 0}
+                  className="film-pill"
+                  aria-pressed={answer === i}
+                  disabled={answer === quiz.correct}
+                  onClick={() => setAnswer(i)}
+                >
+                  {choice}
+                </button>
+              ))
+            )}
           </div>
           {answer !== undefined && (
             <p role="status">
               {answer === quiz.correct ? 'Richtig! ' : 'Tipp · '}
-              {quiz.hints[answer]}
+              {numeric && answer !== quiz.correct
+                ? id === 'quanten'
+                  ? 'Beide Ergebnisse sind gleich wahrscheinlich. Teile 100 % auf.'
+                  : id === 'bewegung'
+                    ? 'Setze t = 1 in v(t) = 2t ein.'
+                    : 'Wie oft passen drei innere Runden in sechs? Pro Gruppe gibt es zwei äußere Runden.'
+                : quiz.hints[answer]}
             </p>
           )}
+          <button
+            className="film-pill"
+            onClick={() => {
+              seek(current.from);
+              play(true);
+            }}
+          >
+            Nochmal ansehen
+          </button>
           <button className="film-pill film-go" onClick={closeQuiz}>
             {answer === quiz.correct ? 'Weiter' : 'Überspringen'}
           </button>
@@ -540,6 +663,9 @@ export function FilmPlayer({ id, controller, onEnd, onOpenModel, onFullscreen }:
               <RotateCcw size={16} />
               Erneut ansehen
             </button>
+            <button className="film-pill" onClick={() => onNext(next.id)}>
+              Weiter zu {next.title.split(' – ')[0]}
+            </button>
             <button className="film-pill" onClick={onEnd}>
               Filmbibliothek
             </button>
@@ -548,6 +674,7 @@ export function FilmPlayer({ id, controller, onEnd, onOpenModel, onFullscreen }:
       )}
       <div className="film-panel" hidden={!!quiz}>
         <div className="film-caption" hidden={ended || (!captions && !trying && state === 'ready')}>
+          {!trying && goals[id] && stamp < 6 && <div className="film-reading">{goals[id]}</div>}
           {readout && !quiz && state === 'ready' && <div className="film-reading">{readout}</div>}
           <h1>
             {state === 'failed'
@@ -561,35 +688,68 @@ export function FilmPlayer({ id, controller, onEnd, onOpenModel, onFullscreen }:
               ? 'Prüfe die WebGL-Unterstützung oder versuche es erneut.'
               : trying
                 ? trying.item.text(trying.value, trying.mode)
-                : text}
+                : displayText(text, stamp)}
           </p>
         </div>
         {trying && (
-          <div className="film-try">
-            <div className="film-track">
-              <input
-                ref={trySlider}
-                type="range"
-                min={range[0]}
-                max={range[1]}
-                step={trying.item.step}
-                value={trying.value}
-                style={
-                  {
-                    '--done': `${((trying.value - range[0]) / (range[1] - range[0])) * 100}%`,
-                  } as CSSProperties
-                }
-                aria-label={trying.item.label}
-                aria-valuetext={trying.item.text(trying.value, trying.mode)}
-                onChange={(e) => moveTry(Number(e.currentTarget.value))}
-              />
-              <div className="film-ends" aria-hidden="true">
-                <span>{trying.item.ends[0]}</span>
-                <span>{trying.item.label}</span>
-                <span>{trying.item.ends[1]}</span>
+          <div className={'film-try' + (orbital ? ' orbital-views' : '')}>
+            {orbital ? (
+              <div className="orbital-tabs">
+                {orbitalViews.map((name, k) => (
+                  <button
+                    type="button"
+                    className="film-pill"
+                    key={name}
+                    aria-pressed={trying.value === k + 1}
+                    onClick={() => moveTry(k + 1)}
+                  >
+                    {name}
+                  </button>
+                ))}
               </div>
-            </div>
+            ) : (
+              <div className="film-track">
+                <input
+                  ref={trySlider}
+                  type="range"
+                  min={range[0]}
+                  max={range[1]}
+                  step={trying.item.step}
+                  value={trying.value}
+                  style={
+                    {
+                      '--done': `${((trying.value - range[0]) / (range[1] - range[0])) * 100}%`,
+                    } as CSSProperties
+                  }
+                  aria-label={trying.item.label}
+                  aria-valuetext={trying.item.text(trying.value, trying.mode)}
+                  onChange={(e) => moveTry(Number(e.currentTarget.value))}
+                />
+                <div className="film-ends" aria-hidden="true">
+                  <span>{trying.item.ends[0]}</span>
+                  <span>{trying.item.label}</span>
+                  <span>{trying.item.ends[1]}</span>
+                </div>
+              </div>
+            )}
             <div className="film-actions">
+              <button
+                type="button"
+                className="film-pill"
+                aria-label="Experiment zurücksetzen"
+                title="Experiment zurücksetzen"
+                onClick={() => {
+                  film.current?.resetView();
+                  moveTry(trying.item.start(time.current));
+                }}
+              >
+                <RotateCcw size={15} />
+              </button>
+              {trying.item.id === 'buckyball-3' && (
+                <button className="film-pill" onClick={() => moveTry(1 / 3)}>
+                  Genau ⅓
+                </button>
+              )}
               {trying.item.modes.map((name, mode) => (
                 <button
                   key={name}
@@ -662,7 +822,33 @@ export function FilmPlayer({ id, controller, onEnd, onOpenModel, onFullscreen }:
             10
             <SkipForward size={14} />
           </button>
-          <div className="film-track">
+          <div
+            className="film-track"
+            onPointerLeave={() => setPreviewTime(undefined)}
+            onPointerMove={(e) => {
+              if (e.pointerType === 'touch' || e.buttons) return;
+              const r = e.currentTarget.getBoundingClientRect();
+              setPreviewTime(
+                Math.max(
+                  0,
+                  Math.min(FILM.duration - 0.01, ((e.clientX - r.left) / r.width) * FILM.duration),
+                ),
+              );
+            }}
+          >
+            {previewTime !== undefined && (
+              <aside
+                className="film-hover"
+                style={{ left: 'clamp(72px,' + (100 * previewTime) / FILM.duration + '%,100% - 72px)' }}
+              >
+                {spiral ? (
+                  <ChapterArt index={FILM.chapters.indexOf(entryAt(FILM.chapters, previewTime))} />
+                ) : (
+                  <Preview id={id} time={Math.max(0.01, Math.floor(previewTime))} stillFrame />
+                )}
+                {clock(previewTime)} · {entryAt(FILM.chapters, previewTime).label}
+              </aside>
+            )}
             <input
               ref={slider}
               type="range"
@@ -716,6 +902,17 @@ export function FilmPlayer({ id, controller, onEnd, onOpenModel, onFullscreen }:
                 <br />
                 Türkise Abschnitte markieren Experimente.
               </p>
+              <button
+                className="film-row"
+                onClick={() => {
+                  progress.current.delete(stops[chapter]?.at);
+                  pauseSeek(current.from);
+                  play(true);
+                }}
+              >
+                <RotateCcw size={18} />
+                Kapitel wiederholen
+              </button>
               {FILM.chapters.map((c, i) => (
                 <button
                   className="film-row"
@@ -723,8 +920,28 @@ export function FilmPlayer({ id, controller, onEnd, onOpenModel, onFullscreen }:
                   aria-current={i === chapter ? 'step' : undefined}
                   onClick={() => pauseSeek(c.from)}
                 >
-                  {spiral && <ChapterArt index={i} />}
-                  {c.label}
+                  {spiral ? (
+                    <ChapterArt index={i} />
+                  ) : (
+                    <Preview
+                      id={id}
+                      time={c.from + ((FILM.chapters[i + 1]?.from ?? FILM.duration) - c.from) * 0.54}
+                      stillFrame
+                    />
+                  )}
+                  <div>
+                    {c.label}
+                    <small>
+                      {!spiral && done(i) ? '✓ Gelöst · ' : ''}
+                      {TRIES.some(
+                        (x) => x.from >= c.from && x.from < (FILM.chapters[i + 1]?.from ?? FILM.duration),
+                      )
+                        ? 'Experiment · '
+                        : ''}
+                      {c.model?.name}
+                    </small>
+                    {reference && <small>{stops[i].ask}</small>}
+                  </div>
                   <span>{clock(c.from)}</span>
                 </button>
               ))}
@@ -757,12 +974,33 @@ export function FilmPlayer({ id, controller, onEnd, onOpenModel, onFullscreen }:
                   <b>
                     {clock(c.from)} · {c.title}
                   </b>
-                  {c.body}
+                  {displayText(c.body, c.from)}
                 </button>
               ))}
             </>
           ) : (
             <>
+              <label className="film-row">
+                Erklärung
+                <select value={detail} onChange={(e) => setDetail(e.target.value)}>
+                  {['Entdecken', 'Verstehen', 'Vertiefen'].map((x) => (
+                    <option key={x}>{x}</option>
+                  ))}
+                </select>
+              </label>
+              <p>
+                {lesson
+                  ? detail === 'Vertiefen'
+                    ? lesson[3]
+                    : detail === 'Entdecken'
+                      ? lesson[2]
+                      : transcript[chapter * 3].body
+                  : detail !== 'Verstehen' && example
+                    ? detail === 'Entdecken'
+                      ? example.explore
+                      : example.bridge
+                    : 'Beobachtung, Frage und Auflösung im Film.'}
+              </p>
               <button className="film-row" onClick={switchMode}>
                 Lernmodus<span>{study ? 'An' : 'Aus'}</span>
               </button>
