@@ -190,10 +190,11 @@ const TasksSwitch: React.FC<{ palette: Parameters<typeof SwitchRow>[0]['palette'
 };
 
 const PresentationOptions: React.FC<{
+  palette: PaletteConfig;
   settings: PresentationSettings;
   onChange: (next: PresentationSettings) => void;
   onStart: () => void;
-}> = ({ settings, onChange, onStart }) => (
+}> = ({ palette, settings, onChange, onStart }) => (
   <>
     <button type="button" onClick={onStart} className="door-item">
       <MonitorPlay size={19} aria-hidden="true" /><span>Vorführung starten<small>Modelle laufen von selbst durch</small></span>
@@ -230,6 +231,12 @@ const PresentationOptions: React.FC<{
         ))}
       </select>
     </label>
+    <SwitchRow
+      label="Flug durch das Drahtgitter"
+      checked={settings.flight}
+      palette={palette}
+      onToggle={() => onChange({ ...settings, flight: !settings.flight })}
+    />
   </>
 );
 
@@ -327,6 +334,7 @@ export const ShowMenu: React.FC<{
   >
     <div className="mt-2 space-y-1">
       <PresentationOptions
+        palette={palette}
         settings={presentation}
         onChange={onChangePresentation}
         onStart={onStartPresentation}

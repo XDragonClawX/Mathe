@@ -13,6 +13,7 @@ import { WALKS } from '../src/patterns/walkthroughs.ts';
 import { sanitizePatternValues } from '../src/patterns/types.ts';
 import { getStoredCustomFormula } from '../src/utils/equation2dStore.ts';
 import { dragHints } from '../src/patterns/discovery.ts';
+import { flightAt, measureExtent, planFlight } from '../src/engine/wireFlight.ts';
 import { PATTERNS, PALETTES, createDefaultValues } from '../src/patterns/types.ts';
 import { loadPatternPack, createPatternObjectSyncIfReady, drawWireframe } from '../src/engine/patternBuilders.ts';
 
@@ -356,6 +357,32 @@ for (let twists = 1; twists <= 5; twists++) {
   model.updateGeometry({ ...values, diameter: 2 }, palette);
   assert.ok(!parts(model).includes(before.find(o => o?.isBufferGeometry)), 'Neuer Durchmesser wird nicht übernommen');
   model.dispose();
+}
+// Vorführung: Der Flug führt durch jedes räumliche Modell, ohne Sprünge oder hastige Schwenks.
+{
+  const flat = [];
+  const at = new THREE.Vector3(), gaze = new THREE.Vector3(), lastAt = new THREE.Vector3(), lastGaze = new THREE.Vector3();
+  for (const p of PATTERNS) {
+    const model = createPatternObjectSyncIfReady(p.id, defaults[p.id], palette);
+    const extent = model.facesFront?.() ? null : measureExtent(model.group);
+    const path = extent && planFlight(extent, new THREE.Vector3(...p.cameraPosition));
+    model.dispose();
+    if (!path) { flat.push(p.id); continue; }
+    const steps = 24 * 60;
+    let nearest = Infinity, move = 0, turn = 0;
+    for (let i = 0; i <= steps; i++) {
+      flightAt(path, i / steps, at, gaze);
+      assert.ok(Number.isFinite(at.x + gaze.x), `${p.id}: Flugbahn ungültig`);
+      assert.ok(Math.abs(gaze.y) < 0.95, `${p.id}: Blick kippt über die Senkrechte`);
+      nearest = Math.min(nearest, at.distanceTo(path.center));
+      if (i) { move = Math.max(move, at.distanceTo(lastAt) * 60); turn = Math.max(turn, gaze.angleTo(lastGaze) * 60 * 180 / Math.PI); }
+      lastAt.copy(at); lastGaze.copy(gaze);
+    }
+    assert.ok(nearest < 1, `${p.id}: Flug verfehlt die Mitte (${nearest.toFixed(2)})`);
+    assert.ok(move < 8, `${p.id}: Flug zu schnell (${move.toFixed(1)})`);
+    assert.ok(turn < 75, `${p.id}: Schwenk zu schnell (${turn.toFixed(0)} Grad je Sekunde)`);
+  }
+  assert.deepEqual(flat.sort(), ['blockSeries', 'conformal', 'euler2d', 'exponential2d', 'linear2d', 'parabola2d', 'pi', 'piArea', 'piRoll', 'plotter2d']);
 }
 console.log(`${walkCount} Schritte für ${Object.keys(WALKS).length} Modelle geprüft.`);
 console.log(`${PATTERNS.length} Modelle bestanden, einschließlich Materialwechsel und Fehlerbehandlung.`);

@@ -771,6 +771,13 @@ export default function App() {
     if (!tourActive) controllerRef.current?.setJourney(null);
   }, [tourActive, live]);
 
+  // Vorführung: durch das Drahtgitter fliegen. Bei kurzem Wechsel zügiger,
+  // damit der Durchflug vor dem nächsten Modell fertig ist.
+  const flightSeconds = showRunning && presentation.flight ? (presentation.seconds === 10 ? 10 : 12) : 0;
+  useEffect(() => {
+    controllerRef.current?.setFlight(flightSeconds);
+  }, [flightSeconds, sceneReady]);
+
   const handleToggleSound = useCallback(() => {
     const target = !soundEnabled;
     // The microphone would hear the app itself

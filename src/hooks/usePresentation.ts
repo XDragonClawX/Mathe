@@ -17,6 +17,7 @@ export function usePresentation({ patternIdRef, selectPatternRef, onStart }: Opt
   const [presentation, setPresentation] = useState<PresentationSettings>({
     group: '',
     seconds: 20,
+    flight: true,
   });
   // Whether the presentation opened fullscreen itself and has to close it
   const ownFullscreenRef = useRef(false);

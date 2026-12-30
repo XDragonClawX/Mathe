@@ -3,6 +3,7 @@ import type { LiveListener, LiveStrands } from './liveStrands';
 import { hasLiveMath } from '../patterns/liveIds';
 import { createWorldBackdrop } from './worldBackdrop';
 import { mixPoses, poseOf, type CameraMove, type CameraPose } from './cameraPath';
+import { FlightPath, flightAt, measureExtent, planFlight } from './wireFlight';
 import { worldFor } from '../patterns/worlds';
 import { projectSound } from './projectSound';
 import * as THREE from 'three';
@@ -1698,6 +1699,21 @@ export class MathSceneController {
     time: number;
     from: CameraPose | null;
   } | null = null;
+  /** Sekunden für einen Durchflug in der Vorführung, 0 = kein Flug */
+  private flightSeconds = 0;
+  private flight: {
+    pattern: ActivePatternObject;
+    path: FlightPath | null;
+    time: number;
+    /** Ruhezeit, nachdem jemand selbst gedreht hat */
+    wait: number;
+    fromPosition: THREE.Vector3 | null;
+    /** Kamera hat die Startansicht verlassen, auch wenn danach jemand selbst dreht */
+    flown: boolean;
+    fromGaze: THREE.Vector3;
+  } | null = null;
+  private readonly _flightGaze = new THREE.Vector3();
+  private readonly _spritePos = new THREE.Vector3();
   private frontPattern: ActivePatternObject | null = null;
   private frontView = false;
   private frontTurn = 0;
@@ -2001,6 +2017,91 @@ export class MathSceneController {
     return true;
   }
 
+  /** Vorführung: fliegt durch das Drahtgitter. 0 beendet den Flug und kehrt zurück. */
+  public setFlight(secondsPerPass: number): void {
+    const flown = this.flight?.flown;
+    this.flightSeconds = secondsPerPass;
+    if (!secondsPerPass) {
+      this.flight = null;
+      if (flown) {
+        const { cameraPosition, cameraTarget } = PATTERN_MAP[this.currentPatternId];
+        this.beginCameraTransition(cameraPosition, cameraTarget, false);
+      }
+    }
+    this.requestRender();
+  }
+
+  /** Plant für jedes neue Modell eine eigene Bahn. Flache Tafeln bekommen keine. */
+  private prepareFlight(): void {
+    const pattern = this.activePattern;
+    if (!this.flightSeconds || this.prefersReducedMotion || !pattern) {
+      this.flight = null;
+      return;
+    }
+    if (this.flight?.pattern === pattern) return;
+    const { cameraPosition } = PATTERN_MAP[this.currentPatternId];
+    const extent = pattern.facesFront?.() ? null : measureExtent(pattern.group);
+    this._flightGaze.set(...cameraPosition);
+    this.flight = {
+      pattern,
+      path: extent && planFlight(extent, this._flightGaze),
+      time: 0,
+      wait: 0,
+      fromPosition: null,
+      flown: false,
+      fromGaze: new THREE.Vector3(),
+    };
+  }
+
+  /** Liefert true, solange der Flug die Kamera führt. */
+  private stepFlight(delta: number, playing: boolean): boolean {
+    const flight = this.flight;
+    if (!flight?.path) return false;
+    if (this.isUserDragging) {
+      flight.fromPosition = null;
+      flight.time = 0;
+      flight.wait = 5;
+      return false;
+    }
+    if (!playing) return Boolean(flight.fromPosition);
+    if (flight.wait > 0) {
+      flight.wait -= delta;
+      return false;
+    }
+    this.frontTurn = 0;
+    if (!flight.fromPosition) {
+      flight.fromPosition = this.camera.position.clone();
+      flight.flown = true;
+      this.camera.getWorldDirection(flight.fromGaze);
+    }
+    flight.time += delta;
+    const position = this.camera.position;
+    flightAt(flight.path, flight.time / (2 * this.flightSeconds), position, this._flightGaze);
+    const joined = THREE.MathUtils.smootherstep(flight.time, 0, 3);
+    if (joined < 1) {
+      position.lerpVectors(flight.fromPosition, position, joined);
+      this._flightGaze.lerpVectors(flight.fromGaze, this._flightGaze, joined).normalize();
+    }
+    // Der Drehpunkt liegt immer vor der Kamera, damit eigenes Drehen nahtlos übernimmt
+    this.controls.target
+      .copy(position)
+      .addScaledVector(this._flightGaze, Math.max(3, position.distanceTo(flight.path.center)));
+    this.camera.lookAt(this.controls.target);
+    return true;
+  }
+
+  /** Schilder und Leuchtpunkte direkt vor der Kamera würden das Bild verdecken. */
+  private hideNearSprites(): THREE.Object3D[] {
+    const near: THREE.Object3D[] = [];
+    this.activePattern?.group.traverseVisible((obj) => {
+      if (!(obj as THREE.Sprite).isSprite) return;
+      obj.getWorldPosition(this._spritePos);
+      if (this._spritePos.distanceTo(this.camera.position) < 1.4 + obj.scale.y) near.push(obj);
+    });
+    near.forEach((obj) => (obj.visible = false));
+    return near;
+  }
+
   /** Merkt, wann ein Modell flach wird oder sich wieder in den Raum öffnet. */
   private trackFrontView(): void {
     const pattern = this.activePattern;
@@ -2152,7 +2253,14 @@ export class MathSceneController {
   }
 
   private withDisplayMaterials(draw: () => void): void {
-    if (this.wireframe && this.activePattern) {
+    if (this.flight?.path && this.activePattern) {
+      const near = this.hideNearSprites();
+      try {
+        drawWireframe(this.activePattern.group, this.currentPalette, this.elapsed, draw);
+      } finally {
+        near.forEach((obj) => (obj.visible = true));
+      }
+    } else if (this.wireframe && this.activePattern) {
       drawWireframe(this.activePattern.group, this.currentPalette, this.elapsed, draw);
     } else {
       draw();
@@ -2430,8 +2538,11 @@ export class MathSceneController {
 
       // Second-order spherical spring transitions when switching patterns / resetting
       this.trackFrontView();
+      this.prepareFlight();
       if (this.camTransitionActive) {
         this.stepCameraSpring(delta);
+      } else if (this.stepFlight(delta, activePlay)) {
+        this.currentAutoOrbitRate = 0;
       } else if (this.stepJourney(delta, activePlay)) {
         this.currentAutoOrbitRate = 0;
       } else if (this.frontTurn > 0 && !this.isUserDragging) {
@@ -2581,7 +2692,8 @@ export class MathSceneController {
         this.camera,
         this.elapsed,
         delta,
-        activePlay
+        activePlay,
+        Boolean(this.flight?.fromPosition)
       );
       this.quantumStorm?.update(
         this.elapsed,

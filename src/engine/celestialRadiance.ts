@@ -754,7 +754,9 @@ export interface CelestialRadianceRig {
     camera: THREE.Camera,
     elapsed: number,
     delta: number,
-    playing: boolean
+    playing: boolean,
+    /** Durchflug: Strahlen nahe am Stern dämpfen, sonst wird das Bild weiß */
+    flying?: boolean
   ) => void;
   dispose: () => void;
 }
@@ -923,7 +925,8 @@ export function createCelestialRadianceRig(
       camera,
       elapsed,
       delta,
-      _playing
+      _playing,
+      flying = false
     ) {
       const profile = CELESTIAL_PROFILES[patternId];
       const targetGain = profile ? 1 : 0;
@@ -1069,7 +1072,8 @@ export function createCelestialRadianceRig(
       const projY = _worldAxis.dot(_camUp);
       discMat.uniforms.uJetScreenDir.value.set(projX, projY);
 
-      const rayIntensity = (activeProfile ? activeProfile.rayIntensity : 0) * pulse * currentGain;
+      const rayIntensity = (activeProfile ? activeProfile.rayIntensity : 0) * pulse * currentGain *
+        (flying ? THREE.MathUtils.smoothstep(rawDist, 1, 11) : 1);
       conesMat.uniforms.uTime.value = elapsed;
       conesMat.uniforms.uIntensity.value = rayIntensity;
       conesMat.uniforms.uRayScale.value = currentRayScale;

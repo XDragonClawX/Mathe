@@ -8,6 +8,8 @@ export interface PresentationSettings {
   group: string;
   /** Seconds per model, 0 switches only by hand */
   seconds: number;
+  /** Kamera fliegt durch das Drahtgitter der räumlichen Modelle */
+  flight: boolean;
 }
 
 export const PRESENTATION_SECONDS = [10, 20, 40, 60, 0];
@@ -93,6 +95,8 @@ export const Presentation: React.FC<PresentationProps> = ({
 
   return (
     <>
+      {/* Hält Titel und Formel lesbar, wenn das Drahtgitter dicht vor der Kamera leuchtet */}
+      <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 bottom-0 h-56 z-10 bg-gradient-to-t from-black/90 via-black/65 to-transparent" />
       <div className="pointer-events-none fixed left-5 right-5 bottom-5 sm:left-8 sm:bottom-8 z-20">
         <h1 className="font-display text-xl sm:text-3xl font-medium text-white">
           {pattern.title}
