@@ -57,5 +57,17 @@ export function reading(id: string, time: number, hand?: number) {
     return (
       'r = ' + num(helix[0]) + '  ·  Ganghöhe ' + num(helix[1]) + '  ·  ' + num(helix[2]) + ' Windungen'
     );
+  if (id === 'universum' && i === 2) {
+    const x = hand ?? ((time % 30) * 1.35) / 30;
+    return (
+      'H₀Δt = ' +
+      num(x) +
+      ' · a = ' +
+      (hand === undefined && time % 30 < 7
+        ? ''
+        : num(Math.sqrt(1 + 2 * x)) + ' / ' + num((1 + 1.5 * x) ** (2 / 3)) + ' / ') +
+      num(Math.exp(x))
+    );
+  }
   if (id === 'universum' && i === 3) return 'λ/λ₀ = ' + num(v) + '  ·  T/T₀ = ' + num(1 / v);
 }

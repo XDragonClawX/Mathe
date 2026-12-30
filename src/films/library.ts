@@ -1,4 +1,6 @@
-import { lengths, lessons, sceneTime, orbitalViews, shadow } from './reference';
+import { connections } from '../patterns/knowledgeGraph';
+import { perTurn } from './growth';
+import { spectrum, intervals, lessons, sceneTime, orbitalViews, shadow } from './reference';
 import { PATTERN_ORDER } from '../patterns/categories';
 import { thirdSeries } from './thirdSeries';
 import { thirdReading } from './thirdValues';
@@ -35,16 +37,40 @@ export function movie(
   const film: FilmDef = { id, title, duration: 0, chapters: [], captions: [], moods: [] };
   const questions: typeof stops = [];
   scenes.forEach(([model, label, look, ask, right, wrong, why, control], i) => {
-    const lesson = lessons[id]?.[i];
+    const lesson = lessons[id][i];
+    if (control) control = [...control];
     const from = film.duration,
-      len = lengths(id)?.[i] ?? 30;
-    const pause =
-      lesson?.[1] ??
-      (model === 'mobius'
-        ? len / 2
-        : model === 'fourier'
-          ? Math.floor(len * 0.48)
-          : Math.round(len * 0.59));
+      [len, pause] = lesson;
+    if (id === 'sonne' && i === 4 && control)
+      control[5] = 'Weiß gestrichelt bleibt v/v₀ = 1. Verdopple das Windtempo bei gleicher Drehung.';
+    if (id === 'leben' && i === 5 && control)
+      control[5] = 'Verdopple den Radius. Vergleiche die Ganghöhe mit dem blauen Ausgangsstrang.';
+    if (id === 'universum' && i === 2)
+      control = [
+        'Zeit H₀Δt',
+        0,
+        1.35,
+        0.01,
+        0.65,
+        'Setze den Zeitzeiger erst auf null. Vergleiche die Steigungen und dann die Abstände.',
+      ];
+    if (id === 'gravitation' && i === 8)
+      look =
+        'Zwei ruhende Uhren außerhalb einer kugelsymmetrischen, nicht rotierenden Masse starten gemeinsam. Vergleiche nach 15 s.';
+    if (id === 'schwarzes-loch' && i === 7)
+      look =
+        'Neues System mit zwei Schwarzen Löchern. Vergleiche den Umlauf mit der schematischen Signalkurve.';
+    if (id === 'vierte-dimension' && i === 4)
+      look =
+        'Von der Projektion zur Orientierung. Auf dem Möbiusband im Raum folgt der goldene Pfeil der Mittellinie.';
+    if (id === 'primzahlen' && i === 5)
+      look =
+        'Für ζ(2) beginnt das Eulerprodukt mit (1−¼)⁻¹ · (1−⅑)⁻¹. Zur Vorbereitung auf komplexe Argumente verfolgen wir z → z².';
+    if (id === 'leben' && i === 6)
+      look =
+        'Vom Doppelstrang zur Proteinkette. Die Faltung ist eine geometrische Illustration ohne berechnete Molekülkräfte.';
+    if (id === 'unendlichkeit' && i === 3 && control) control[4] = 1 / 3;
+
     if (model === 'buckyball')
       control = [
         'Schnittanteil',
@@ -82,8 +108,8 @@ export function movie(
     }
     film.duration += len;
     const choices = [wrong],
-      hints = [lesson?.[4] ?? look];
-    if (lesson?.[5]) {
+      hints = [lesson[4]];
+    if (lesson[5]) {
       choices.push(lesson[5]);
       hints.push(lesson[6]!);
     }
@@ -151,20 +177,34 @@ export function movie(
     });
     if (control) {
       const [name, a, b, step, value, tip] = control;
+      const fourier = id === 'kreis-zur-welle' && i === 5;
       const map = id === 'alles' && model === 'cosmicfractal';
       tries.push({
         id: model + '-' + i,
         from: from + (map ? 10 : 1),
         to: from + len - 1,
-        button: model === 'orbital_p' ? 'Ansicht wählen' : map ? 'Karte erkunden' : name + ' ändern',
+        button:
+          id === 'zufall' && i === 6
+            ? 'Verfahren vergleichen'
+            : model === 'orbital_p'
+              ? 'Ansicht wählen'
+              : map
+                ? 'Karte erkunden'
+                : name + ' ändern',
         label: name,
         ends: [String(a), String(b)],
         step,
-        modes: model === 'helix' ? ['Radius', 'Ganghöhe', 'Windungen'] : [],
-        range: () => [a, b],
+        modes: fourier
+          ? ['Ungerade', 'Zusätzlich k = 2']
+          : id === 'zufall' && i === 6
+            ? ['Ecken', 'Streifen', 'Punkte']
+            : model === 'helix'
+              ? ['Radius', 'Ganghöhe', 'Windungen']
+              : [],
+        range: (mode) => [a, model === 'helix' && mode === 0 ? 2 : b],
         start: () => value,
         time: () => from + (map ? 24 : id === 'ordnung-zu-chaos' && i === 1 ? (len * 16) / 30 : pause - 2),
-        growth: (v, mode = 0) => (model === 'helix' ? mode * 10 + v : v),
+        growth: (v, mode = 0) => (fourier && mode ? -v : model === 'helix' ? mode * 10 + v : v),
         settled: from + len,
         title: (v, mode) =>
           model === 'buckyball' && v === 1 / 3
@@ -176,7 +216,17 @@ export function movie(
                 : (model === 'helix' ? ['Radius', 'Ganghöhe', 'Windungen'][mode] + ' ×' : name + ' ·') +
                   ' ' +
                   v.toLocaleString('de-DE', { maximumFractionDigits: 4 }),
-        text: () => tip,
+        text: (v) => {
+          if (map) {
+            const link = connections(selectedModel(v).id)[0];
+            if (link) return PATTERN_MAP[link.id].shortLabel + ' · ' + link.reason;
+          }
+          if (model === 'buckyball')
+            return (
+              'Schnittkante ' + decimal(v) + ' · Restkante ' + decimal(1 - 2 * v) + ' (alte Kante = 1)'
+            );
+          return tip;
+        },
       });
     }
   });
@@ -249,7 +299,14 @@ export const library = [
       '7',
       '6',
       'Die Summe sin(t) + sin(3t)/3 + sin(5t)/5 + … nähert sich einer Rechteckwelle.',
-      ['Anzahl der Zeiger', 1, 11, 1, 5, 'Vergleiche die Flanken und die kleinen Spitzen am Übergang.'],
+      [
+        'Ungerade Zeiger',
+        1,
+        11,
+        1,
+        3,
+        'Schalte den Zeiger mit doppelter Grundfrequenz hinzu. Vergleiche die beiden Hälften der Welle.',
+      ],
     ],
     [
       'chladni',
@@ -578,7 +635,25 @@ export const library = [
     tags: ['Natur', 'Kosmos'],
     level: 'Einstieg',
     preview: 0,
-    tries: TRIES,
+    tries: [
+      ...TRIES,
+      {
+        id: 'vergleich',
+        from: 129,
+        to: 143.7,
+        button: 'Spiralen vergleichen',
+        label: 'Öffnung b',
+        ends: ['0,10', '0,31'],
+        step: 0.001,
+        modes: [],
+        range: () => [0.1, 0.31],
+        start: () => 0.18,
+        time: () => 135,
+        title: (v) => 'Schale · b = ' + v.toFixed(3).replace('.', ',') + ' · Faktor ' + decimal(perTurn(v)),
+        text: () =>
+          'Verändere nur die Schalenkurve. Ab welchem b öffnet sie sich weiter als der Sturm? F = exp(2πb).',
+      } as FilmTry,
+    ],
     stops,
     transcript,
   },
@@ -621,13 +696,7 @@ export function measurement(id: string, time: number, hand?: number) {
     if (i === 2)
       return '3 : 2   ·   φ = ' + Math.round(hand ?? (0.8 * Math.sin(t * 0.4) * 180) / Math.PI) + '°';
     if (i === 4) return 'Δφ = ' + Math.round(hand ?? 90 * (1 - Math.cos(t * 0.35))) + '°';
-    if (i === 5)
-      return (
-        'Frequenzen   ' +
-        Array.from({ length: hand ?? Math.min(9, 1 + 2 * Math.floor(t / 6)) }, (_, j) => 1 + 2 * j).join(
-          ' · ',
-        )
-      );
+    if (i === 5) return 'Frequenzen   ' + spectrum(t, hand).join(' · ');
   }
   if (id === 'ordnung-zu-chaos') {
     if (i === 1)
@@ -635,7 +704,8 @@ export function measurement(id: string, time: number, hand?: number) {
     if (i === 7) return 'r = ' + decimal(hand ?? 2.5 + t / 20);
   }
   if (id === 'unendlichkeit' && i === 3) {
-    const q = hand ?? 0.33 + 0.13 * Math.sin(t * 0.28);
+    const { q } = intervals(t, hand);
+    if (hand === undefined && t < 16) return 'q = ⅓ · zwei Kopien pro Schritt';
     return 'q = ' + decimal(q) + '   ·   D = ' + decimal(Math.log(2) / Math.log(1 / q));
   }
   if (id === 'bewegung') {

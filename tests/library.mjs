@@ -105,3 +105,55 @@ for (const { film, stops } of library.slice(0, -1)) {
     assert.equal(Math.floor(sceneTime(film.id, stops[i].at) / 30), i);
   });
 }
+import {
+  goals,
+  lessons,
+  spiralNotes,
+  numericAnswers,
+  spectrum,
+  intervals,
+} from '../src/films/reference.ts';
+for (const { film, stops } of library) {
+  assert.ok(goals[film.id], film.id);
+  if (film.id === 'punkt-zur-galaxie') {
+    assert.equal(spiralNotes.length, film.chapters.length);
+    spiralNotes.forEach(([at, simple, deep], i) => {
+      assert.ok(at >= film.chapters[i].from && at < (film.chapters[i + 1]?.from ?? film.duration));
+      assert.ok(film.captions.some((c) => c.from === at) && simple && deep);
+    });
+  } else {
+    const rows = lessons[film.id];
+    assert.equal(rows.length, film.chapters.length);
+    rows.forEach(([duration, pause, simple, deep, hint], i) => {
+      const question = stops[i];
+      assert.ok(simple && deep && simple !== deep && hint);
+      assert.ok(duration >= pause + 5);
+      assert.equal(question.at, film.chapters[i].from + pause);
+      assert.equal(question.hints.length, question.choices.length);
+      assert.equal(new Set(question.choices).size, question.choices.length);
+      assert.ok(question.hints.every(Boolean));
+    });
+  }
+  for (const [index, [answer, hint]] of Object.entries(numericAnswers[film.id] ?? {})) {
+    const j = Number(index);
+    const tasks = stops.filter(
+      (q) => q.at >= film.chapters[j].from && q.at < (film.chapters[j + 1]?.from ?? film.duration),
+    );
+    assert.equal(tasks.length, 1);
+    const q = tasks[0];
+    const expected = q.choices[q.correct];
+    assert.equal(answer, expected === 'Viermal' ? 4 : parseFloat(expected));
+    assert.ok(hint);
+  }
+}
+assert.deepEqual(spectrum(sceneTime('kreis-zur-welle', 159) % 30), [1, 3, 5]);
+assert.deepEqual(spectrum(17), [1, 3, 5, 7]);
+assert.deepEqual(spectrum(17, -3), [1, 2, 3, 5]);
+assert.deepEqual(intervals(15), { q: 1 / 3, depth: 2 });
+assert.equal(intervals(17).depth, 3);
+const fixed = sample(2400).estimate;
+assert.notEqual(sample(2400, 1).estimate, fixed);
+assert.equal(sample(2400).estimate, fixed);
+assert.equal(parameters('leben', 166, 2).helix[0], 0.68);
+assert.equal(parameters('leben', 166, 2).helix[1], 0.73);
+console.log('18 Leitfragen, 154 Kapitel mit Lerntexten, Zahlenaufgaben und Vergleichsversuche geprüft.');

@@ -75,6 +75,7 @@ export function collection(film: FilmDef): FilmPart {
       labels.length = 0;
       ink.compact = (view.pixels ?? 1000) < 620;
       ink.gap = this.gap;
+      ink.trial = this.trial;
       draw(ink, film.id, clock, hand, view.reduced);
       const local = clock % 30;
       // Auch beim direkten Kapitelsprung bleibt das Motiv sichtbar.

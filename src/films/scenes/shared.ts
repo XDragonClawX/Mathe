@@ -11,6 +11,7 @@ export interface FilmPart {
   group: THREE.Group;
   labels?: {point:THREE.Vector3; text:string; color:number}[]
   gap?:number;
+  trial?:import('../thirdValues').PiTrial;
   /** `hand`: Wachstum der Spirale, das jemand am Regler eingestellt hat */
   update(time: number, view: FilmView, hand?: number): void;
   dispose(): void;

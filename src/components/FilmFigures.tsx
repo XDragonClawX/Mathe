@@ -12,7 +12,7 @@ const angles = [120, 135, (360 * (3 - Math.sqrt(5))) / 2, 144];
 function curve(b: number, n = 170) {
   return Array.from({ length: n }, (_, i) => {
     const a = -(1 - i / (n - 1)) * tau * 2.7;
-    const r = 46 * Math.exp(b * a);
+    const r = 6.5 * Math.exp(b * (a + tau));
     return [r * Math.cos(a), -r * Math.sin(a)].map((x) => x.toFixed(2)).join(',');
   }).join(' ');
 }
@@ -85,7 +85,7 @@ function Rosette() {
     </>
   );
 }
-export function FilmFigures({ t, reduced }: { t: number; reduced: boolean }) {
+export function FilmFigures({ t, reduced, compare }: { t: number; reduced: boolean; compare?: number }) {
   if (t >= 26.9 && t < 32)
     return (
       <div className="ff-ratios" style={{ opacity: pulse(t, 26.9, 27.3, 31.6, 32) }}>
@@ -136,7 +136,7 @@ export function FilmFigures({ t, reduced }: { t: number; reduced: boolean }) {
     return (
       <div className="ff-grid ff-compare" style={{ opacity: pulse(t, 129, 130, 143.7, 144.7) }}>
         {curves.map((b, i) => {
-          const rate = mix(b, GOLDEN_GROWTH, k);
+          const rate = compare === undefined ? mix(b, GOLDEN_GROWTH, k) : i === 1 ? compare : b;
           return (
             <div key={i} style={{ color: colors[i] }}>
               <b>{['Goldene Spirale', 'Schale', 'Sturm', 'Galaxie'][i]}</b>
@@ -146,7 +146,9 @@ export function FilmFigures({ t, reduced }: { t: number; reduced: boolean }) {
                 ))}
                 <path d="M-46 0H46M0 -46V46" opacity=".24" strokeWidth=".6" />
                 <polyline points={curve(rate)} strokeWidth="1.65" strokeLinecap="round" />
-                {[46, 46 / perTurn(rate)].map((r) => (
+                <path d="M0 0H47" strokeDasharray="2 2" opacity=".8" />
+                <circle r="6.5" opacity=".55" />
+                {[6.5, 6.5 * perTurn(rate)].map((r) => (
                   <circle key={r} cx={r} r="1.8" fill="currentColor" />
                 ))}
               </svg>

@@ -1,3 +1,4 @@
+import { spectrum, intervals } from '../reference';
 import { third } from './third';
 import { series } from './series';
 import { attractor, cloud, gravity, pendulum, type Point as P } from './dynamics';
@@ -13,6 +14,7 @@ export interface Ink {
   label?: (p: P, text: string, color?: number) => void;
   compact?: boolean;
   gap?: number;
+  trial?: import('../thirdValues').PiTrial;
   line: (a: P, b: P, c: number) => void;
   dot: (a: P, c: number, size?: number) => void;
 }
@@ -51,22 +53,23 @@ export function draw(ink: Ink, id: string, time: number, hand?: number, reduced 
   if (id === 'kreis-zur-welle') {
     const a = t * 1.65;
     if (i === 0 || i === 5) {
-      const n = i === 0 ? 1 : (hand ?? min(9, 1 + 2 * Math.floor(t / 6))),
+      const frequencies = i === 0 ? [1] : spectrum(t, hand),
+        n = frequencies.length,
         freq = i === 0 ? (hand ?? 1) : 1;
       let p: P = [-0.84, 0];
       const wave = (v: number) => {
         let y = 0;
-        for (let j = 0; j < n; j++) y += (0.56 * sin((2 * j + 1) * v)) / (2 * j + 1);
+        for (let j = 0; j < n; j++) y += (0.56 * sin(frequencies[j] * v)) / frequencies[j];
         return y;
       };
       line([-1.45, 0], [1.45, 0], blue);
       line([-0.84, -0.7], [-0.84, 0.7], blue);
       for (let j = 0; j < n; j++) {
-        const k = 2 * j + 1,
+        const k = frequencies[j],
           r = 0.56 / k,
           q: P = [p[0] + r * cos(k * a * freq), p[1] + r * sin(k * a * freq)];
         ring(p, r, j ? blue : cyan);
-        if (i === 5 && j < 3 && !ink.compact) ink.label?.([p[0], p[1] + r + 0.07], String(k), gold);
+        if (i === 5 && j < 4 && !ink.compact) ink.label?.([p[0], p[1] + r + 0.07], String(k), gold);
         line(p, q, gold);
         p = q;
         dot(p, gold, 1);
@@ -267,7 +270,14 @@ export function draw(ink: Ink, id: string, time: number, hand?: number, reduced 
         return Math.hypot(a[0] - b[0], a[1] - b[1]);
       }
       line([-1.12, -0.97], [1.12, -0.97], blue);
-      trace(150, (x) => [-1.12 + 2.24 * x, -0.97 + 0.19 * dist(Math.floor(x * end))], cyan);
+      trace(150, (x) => [-1.12 + (2.24 * x * t) / 30, -0.97 + 0.19 * dist(Math.floor(x * end))], cyan);
+      for (let k = 1; k <= end; k += 5)
+        if (dist(k) > 0.1) {
+          const x = -1.12 + (2.24 * k) / 6000;
+          line([x, -0.97], [x, -0.76], gold);
+          ink.label?.([x, -0.69], (k / 200).toFixed(2).replace('.', ',') + ' s', gold);
+          break;
+        }
       ink.label?.([0, 0.9], 'Abstand · ' + dist(end).toFixed(4).replace('.', ','), cyan);
       for (const d of [0, hand ?? 0.01]) {
         const [a, b] = pendulum(d),
@@ -348,17 +358,34 @@ export function draw(ink: Ink, id: string, time: number, hand?: number, reduced 
         dot(i === 2 ? p : rot([k * p[0], k * p[1], k * p[2]!], spin * 0.55, 0.2), j % 7 ? cyan : gold);
       }
     } else if (i === 3) {
-      const q = hand ?? 0.33 + 0.13 * sin(t * 0.28);
-      const depth = Math.min(6, 1 + Math.floor(t / 5));
-      ink.label?.([0, 1.04], Math.pow(2, depth) + ' × ' + (q ** depth).toFixed(4).replace('.', ','), gold);
+      const { q, depth } = intervals(t, hand);
+      ink.label?.(
+        [0, 1.04],
+        'Stufe ' +
+          depth +
+          ' · ' +
+          2 ** depth +
+          ' × ' +
+          (q === 1 / 3 ? '1/' + 3 ** depth : (q ** depth).toFixed(4).replace('.', ',')),
+        gold,
+      );
       function row(x: number, y: number, l: number, d: number) {
         line([x, y], [x + l, y], d === depth ? gold : d < depth ? cyan : blue);
-        if (d < 7) {
+        if (d < depth) {
           row(x, y - 0.25, l * q, d + 1);
           row(x + l * (1 - q), y - 0.25, l * q, d + 1);
         }
       }
       row(-1.32, 0.875, 2.64, 0);
+      if (depth <= 3) {
+        const y = 0.875 - depth * 0.25;
+        line([-1.32, y], [-1, -0.38], blue);
+        line([-1.32 + 2.64 * q ** depth, y], [1, -0.38], blue);
+        line([-1, -0.38], [-1 + 2 * q, -0.38], gold);
+        line([1 - 2 * q, -0.38], [1, -0.38], gold);
+        for (const x of [-1, -1 + 2 * q, 1 - 2 * q, 1]) line([x, -0.32], [x, -0.44], white);
+        ink.label?.([0, -0.67], 'Lupe · nächster Schritt', white);
+      }
     } else if (i === 4) {
       const s = 1.55 * Math.exp(-t * 0.145);
       mesh(

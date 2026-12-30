@@ -123,21 +123,23 @@ export function series(ink: Ink, id: string, time: number, hand?: number, reduce
       curve((s) => f(s * T), gold);
       dot(f(phase), white, 1);
     } else if (i === 8) {
+      const elapsed = min(15, t);
+      ink.label?.([0, 0.84], 'Δt = ' + elapsed.toFixed(1).replace('.', ',') + ' s', white);
       ink.label?.(
         [-0.71, -0.72],
         v.toFixed(1).replace('.', ',') +
           ' rₛ · ' +
-          (t * sqrt(1 - 1 / v)).toFixed(1).replace('.', ',') +
+          (elapsed * sqrt(1 - 1 / v)).toFixed(1).replace('.', ',') +
           ' s',
         cyan,
       );
       ink.label?.(
         [0.71, -0.72],
-        '8 rₛ · ' + (t * sqrt(1 - 1 / 8)).toFixed(1).replace('.', ',') + ' s',
+        '8 rₛ · ' + (elapsed * sqrt(1 - 1 / 8)).toFixed(1).replace('.', ',') + ' s',
         violet,
       );
-      clock(-0.71, 0.56, sqrt(1 - 1 / v), cyan);
-      clock(0.71, 0.56, sqrt(1 - 1 / 8), violet);
+      clock(-0.71, 0.56, sqrt(1 - 1 / v), cyan, elapsed);
+      clock(0.71, 0.56, sqrt(1 - 1 / 8), violet, elapsed);
     } else {
       const f = (x: number, y: number): P => {
         const h = 0.16 * sin(3 * t);
@@ -236,7 +238,31 @@ export function series(ink: Ink, id: string, time: number, hand?: number, reduce
       const f = (x: number, z: number) =>
         0.12 * sin(15 * hypot(x, z) - 4 * t) * (0.12 + q) * exp(-max(0, t - 23) * 0.38) -
         0.28 * exp(-8 * (x * x + z * z));
-      sheet((x, z) => f(x, z), 0.14, 0.72, 30);
+      grid(
+        (s, l) => {
+          const x = (s - 0.5) * 2.34,
+            z = (l - 0.5) * 1.58;
+          return turn([x, f(x, z), z], 0.14, 0.72);
+        },
+        20,
+        20,
+        cyan,
+        blue,
+        48,
+      );
+      const signal = (s: number): P => {
+        const x = s * t;
+        const phase = (u: number) => u + 0.004 * u ** 3;
+        const a = phase(Math.min(18, x)) + Math.max(0, x - 18) * 4.888;
+        return [
+          -1.22 + (2.44 * x) / 30,
+          -0.85 + (0.04 + 0.12 * ramp(x, 1, 18)) * exp(-0.42 * max(0, x - 18)) * sin(a),
+        ];
+      };
+      line([-1.22, -0.85], [1.22, -0.85], blue);
+      curve(signal, gold, 210);
+      dot(signal(1), white, 1);
+      ink.label?.([0, -1.08], 'Signal · schematisch', white);
       if (r > 0.14)
         for (const d of [-1, 1])
           sphere(
@@ -530,11 +556,23 @@ export function series(ink: Ink, id: string, time: number, hand?: number, reduce
       if (angle < 0.35) {
         const a = -pitch / 2,
           b = pitch / 2;
-        line([a, 0.57], [b, 0.57], gold);
-        for (const x of [a, b]) line([x, 0.5], [x, 0.63], gold);
-        ink.label?.([0, 0.74], 'Ganghöhe', gold);
+        for (let j = 0; j < 12; j++)
+          line([a + (pitch * j) / 12, radius + 0.19], [a + (pitch * (j + 0.65)) / 12, radius + 0.19], gold);
+        if (hand !== undefined)
+          curve(
+            (s) => {
+              const phi = 3 * T * (s - 0.5) - t * 0.78;
+              return turn([(s - 0.5) * 0.73 * 3, 0.34 * cos(phi), 0.34 * sin(phi)], angle, 0.16);
+            },
+            blue,
+            160,
+          );
+        curve((s) => f(0.5 + (s - 0.5) / loops, 0), gold, 90);
+        for (const x of [a, b]) line([x, radius + 0.13], [x, radius + 0.25], gold);
+        ink.label?.([0, radius + 0.35], 'Ganghöhe', gold);
         line([0, 0], [0, -radius], violet);
-        ink.label?.([0, -0.57], 'Radius', violet);
+        dot([0, -radius], violet, 1);
+        ink.label?.([0, -Math.max(0.57, radius + 0.16)], 'Radius', violet);
       }
       for (const d of [0, PI]) {
         for (const w of [-0.018, 0.018]) curve((s) => f(s, d, radius + w), d ? gold : cyan, 300);
@@ -653,7 +691,11 @@ export function series(ink: Ink, id: string, time: number, hand?: number, reduce
         }
     } else if (i === 2) {
       axes();
+      const elapsed = hand ?? u * 1.35;
+      line([-1.28, -0.8], [-0.35, -0.8 + (0.54 * 0.93 * 1.35) / 2.56], white);
+      ink.label?.([-1.12, -0.94], 'a = 1', white);
       for (let j = 0; j < 3; j++) {
+        if (hand === undefined && t < 7 && j !== 2) continue;
         const f = (s: number): P => {
           const x = s * 1.35,
             a = j === 0 ? sqrt(1 + 2 * x) : j === 1 ? (1 + 1.5 * x) ** (2 / 3) : exp(x);
@@ -665,7 +707,7 @@ export function series(ink: Ink, id: string, time: number, hand?: number, reduce
           [violet, cyan, gold][j],
         );
         curve(f, [violet, cyan, gold][j]);
-        dot(f(u), white, 1);
+        dot(f(elapsed / 1.35), white, 1);
       }
     } else if (i === 3) {
       grid((s, l) => [(s - 0.5) * 0.88 * v, l * 1.42 - 0.71], 8, 12, blue, blue, 2);

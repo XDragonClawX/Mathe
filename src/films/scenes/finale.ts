@@ -110,6 +110,12 @@ function map(ink: Ink, time: number, reduced: boolean, selection?: number) {
     z = 1 + (reduced ? 0 : 1.9 * (1 - ramp(t, 0, 9)));
   const spin = reduced ? 0 : 0.18 * sin(t * 0.2);
   const selected = selection === undefined ? undefined : selection - 1;
+  const neighbors = new Set<number>();
+  if (selected !== undefined)
+    for (const [a, b] of links) {
+      if (a === selected) neighbors.add(b);
+      if (b === selected) neighbors.add(a);
+    }
   const nodes = PATTERN_ORDER.map((id, j): P => {
     const x = ((j % 12) - 5.5) * 0.212,
       y = (3.5 - Math.floor(j / 12)) * 0.24;
@@ -129,12 +135,29 @@ function map(ink: Ink, time: number, reduced: boolean, selection?: number) {
     PATTERN_ORDER.forEach((id, j) => {
       const f = (s: number): P => {
         const p = rotate(glyph(id, j, s * T, t * 0.55), 0.28 * sin(t + j), 0.27 * cos(j - t));
-        return between(shift(nodes[j], between(origin, p, 0.077 * z)), petals(j % 13, s), q);
+        return between(
+          shift(
+            nodes[j],
+            between(origin, p, (j === selected ? 0.107 : neighbors.has(j) ? 0.091 : 0.077) * z),
+          ),
+          petals(j % 13, s),
+          q,
+        );
       };
       let prev = f(0);
       for (let k = 1; k <= 32; k++) {
         const next = f(k / 32);
-        line(prev, next, j === selected || q > 0.5 ? gold : [cyan, white, violet, cyan][j % 4]);
+        line(
+          prev,
+          next,
+          j === selected || q > 0.5
+            ? gold
+            : selected !== undefined
+              ? neighbors.has(j)
+                ? cyan
+                : blue
+              : [cyan, white, violet, cyan][j % 4],
+        );
         prev = next;
       }
     });

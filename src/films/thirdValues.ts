@@ -23,15 +23,17 @@ function random() {
   seed = (seed * 16807) % 2147483647;
   return seed / 2147483647;
 }
-export function sample(n: number) {
-  while (points.length < n) {
+export type PiTrial = [edges: number, strips: number, points: number, series: number];
+export function sample(n: number, series = 0) {
+  const offset = series * 8000;
+  while (points.length < n + offset) {
     const x = 2 * random() - 1,
       y = 2 * random() - 1,
       inside = Number(x * x + y * y <= 1);
     points.push([x, y, inside]);
     hits.push(hits[hits.length - 1] + inside);
   }
-  return { points, estimate: (4 * hits[n]) / n };
+  return { points, offset, estimate: (4 * (hits[n + offset] - hits[offset])) / n };
 }
 export function histogram(n: number) {
   sample(10000);

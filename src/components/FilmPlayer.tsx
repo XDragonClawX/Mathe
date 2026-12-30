@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { Preview, nextFilm } from './FilmLibrary';
-import { lessons, orbitalViews, goals } from '../films/reference';
+import { spiralNotes, numericAnswers, lessons, orbitalViews, goals } from '../films/reference';
 import { FilmFigures, ChapterArt } from './FilmFigures';
 import { library, historyKey, measurement } from '../films/library';
 import { filmHash, filmStudy } from '../films/address';
@@ -66,7 +66,6 @@ export function FilmPlayer({ id, controller, onEnd, onNext, onOpenModel, onFulls
   const [previewTime, setPreviewTime] = useState<number>();
   const [labels, setLabels] = useState<ReturnType<FilmStage['projectedLabels']>>([]);
   const [numberInput, setNumberInput] = useState('');
-  const [examples, setExamples] = useState<typeof import('../patterns/readingLevels').examples>();
   const reference = lessons[id];
   const spiral = FILM.id === 'punkt-zur-galaxie';
   const film = useRef<FilmStage | null>(null);
@@ -102,15 +101,15 @@ export function FilmPlayer({ id, controller, onEnd, onNext, onOpenModel, onFulls
   const drawer = useRef<HTMLDialogElement>(null);
   const current = FILM.chapters[chapter];
   const lesson = reference?.[chapter];
+  const trial = useRef<import('../films/thirdValues').PiTrial>([15, 15, 2400, 0]);
+  const comparing = trying?.item.id === 'montecarlo-6';
   const orbital = trying?.item.id === 'orbital_p-5';
   const next = nextFilm(id);
   useEffect(() => {
     try {
       localStorage.setItem('phiraum:film:level', detail);
     } catch {}
-    if (!lesson && detail !== 'Verstehen' && !examples)
-      import('../patterns/readingLevels').then((m) => setExamples(m.examples));
-  }, [detail, lesson, examples]);
+  }, [detail]);
   const wake = () => {
     setIdle(false);
     clearTimeout(idleTimer.current);
@@ -237,6 +236,7 @@ export function FilmPlayer({ id, controller, onEnd, onNext, onOpenModel, onFulls
   const seek = (t: number) => {
     cancelAnimationFrame(motion.current);
     film.current?.hold(null);
+    film.current?.setTrial();
     setTrying(null);
     setQuiz(undefined);
     setAnswer(undefined);
@@ -259,11 +259,16 @@ export function FilmPlayer({ id, controller, onEnd, onNext, onOpenModel, onFulls
   const applyTry = (next: Trying) => {
     const { item, mode, value } = next;
     setTrying(next);
+    if (item.id === 'montecarlo-6') {
+      trial.current[mode] = mode === 2 ? value * 200 : value + 3;
+      film.current?.setTrial(trial.current);
+    }
     if (item.id === 'doubleslit-2') film.current?.setGap(value);
     if (item.growth) film.current?.hold({ growth: item.growth(value, mode), until: item.settled! });
     show(item.time(value, mode));
   };
   const openTry = (item: FilmTry) => {
+    trial.current = [15, 15, 2400, 0];
     play(false);
     if (film.current) {
       film.current.pauseAt = Infinity;
@@ -283,6 +288,10 @@ export function FilmPlayer({ id, controller, onEnd, onNext, onOpenModel, onFulls
     if (trying) applyTry({ ...trying, value });
   };
   const leaveTry = (running: boolean) => {
+    if (comparing) {
+      film.current?.setTrial();
+      film.current?.hold(null);
+    }
     play(running);
     setTrying(null);
   };
@@ -405,35 +414,46 @@ export function FilmPlayer({ id, controller, onEnd, onNext, onOpenModel, onFulls
     setQuiz(undefined);
     play(true);
   };
-  const readout = measurement(
-    FILM.id,
-    stamp,
-    trying?.item.growth?.(trying.value, trying.mode) ?? film.current?.manualValue,
-  );
-  const numeric =
-    quiz &&
-    ((id === 'bewegung' && chapter === 5) ||
-      (id === 'planeten' && chapter === 1) ||
-      (id === 'quanten' && chapter === 9));
-  const numericTarget = id === 'bewegung' ? 2 : id === 'planeten' ? 4 : 50;
+  const readout = comparing
+    ? 'Δ = absoluter Fehler · Stichprobe ' + (trial.current[3] + 1)
+    : measurement(
+        FILM.id,
+        stamp,
+        trying?.item.growth?.(trying.value, trying.mode) ?? film.current?.manualValue,
+      );
+  const numeric = quiz && numericAnswers[id]?.[chapter];
+  const numericTarget = numeric?.[0];
   const displayText = (body: string, at: number) => {
     if (detail === 'Verstehen') return body;
     const c = entryAt(FILM.chapters, at),
       k = FILM.chapters.indexOf(c),
       row = reference?.[k];
+    if (spiral) {
+      const [from, simple, deep] = spiralNotes[k];
+      const caption = entryAt(FILM.captions, at);
+      return caption.from === from ? (detail === 'Entdecken' ? simple : deep) : body;
+    }
     if (!row) return body;
     if (detail === 'Entdecken' && at >= stops[k].at + 2) return row[2];
     if (detail === 'Vertiefen' && at >= stops[k].at + 2) return row[3];
     return body;
   };
+  const chapterStops = (index: number) =>
+    stops.filter(
+      (q) => q.at >= FILM.chapters[index].from && q.at < (FILM.chapters[index + 1]?.from ?? FILM.duration),
+    );
   const done = (index: number) => {
     try {
-      return !!localStorage.getItem(historyKey(id) + ':quiz:' + stops[index]?.at);
+      const tasks = chapterStops(index);
+      return (
+        tasks.length > 0 &&
+        tasks.every((q) => localStorage.getItem(historyKey(id) + ':quiz:' + q.at) === '1')
+      );
     } catch {
       return false;
     }
   };
-  const example = current.model && examples?.[current.model.id];
+
   const playLabel = playing ? 'Anhalten' : ended ? 'Von vorn' : 'Abspielen';
 
   return (
@@ -469,7 +489,13 @@ export function FilmPlayer({ id, controller, onEnd, onNext, onOpenModel, onFulls
       />
       {state === 'ready' && (
         <>
-          {!quiz && !ended && spiral && <FilmFigures t={stamp} reduced={reduced} />}
+          {!quiz && !ended && spiral && (
+            <FilmFigures
+              compare={trying?.item.id === 'vergleich' ? trying.value : undefined}
+              t={stamp}
+              reduced={reduced}
+            />
+          )}
           {!trying && !quiz && (
             <div className="film-toolbar">
               <button onClick={() => openMenu('chapters')} aria-label="Kapitelübersicht">
@@ -624,13 +650,7 @@ export function FilmPlayer({ id, controller, onEnd, onNext, onOpenModel, onFulls
           {answer !== undefined && (
             <p role="status">
               {answer === quiz.correct ? 'Richtig! ' : 'Tipp · '}
-              {numeric && answer !== quiz.correct
-                ? id === 'quanten'
-                  ? 'Beide Ergebnisse sind gleich wahrscheinlich. Teile 100 % auf.'
-                  : id === 'bewegung'
-                    ? 'Setze t = 1 in v(t) = 2t ein.'
-                    : 'Wie oft passen drei innere Runden in sechs? Pro Gruppe gibt es zwei äußere Runden.'
-                : quiz.hints[answer]}
+              {numeric && answer !== quiz.correct ? numeric[1] : quiz.hints[answer]}
             </p>
           )}
           <button
@@ -680,14 +700,18 @@ export function FilmPlayer({ id, controller, onEnd, onNext, onOpenModel, onFulls
             {state === 'failed'
               ? 'Der Film konnte nicht geladen werden'
               : trying
-                ? trying.item.title(trying.value, trying.mode)
+                ? comparing
+                  ? 'π vergleichen'
+                  : trying.item.title(trying.value, trying.mode)
                 : title}
           </h1>
           <p>
             {state === 'failed'
               ? 'Prüfe die WebGL-Unterstützung oder versuche es erneut.'
               : trying
-                ? trying.item.text(trying.value, trying.mode)
+                ? comparing
+                  ? 'Wähle ein Verfahren. Die beiden anderen bleiben beim Regeln unverändert.'
+                  : trying.item.text(trying.value, trying.mode)
                 : displayText(text, stamp)}
           </p>
         </div>
@@ -721,14 +745,30 @@ export function FilmPlayer({ id, controller, onEnd, onNext, onOpenModel, onFulls
                       '--done': `${((trying.value - range[0]) / (range[1] - range[0])) * 100}%`,
                     } as CSSProperties
                   }
-                  aria-label={trying.item.label}
-                  aria-valuetext={trying.item.text(trying.value, trying.mode)}
+                  aria-label={comparing ? trying.item.modes[trying.mode] : trying.item.label}
+                  aria-valuetext={
+                    comparing
+                      ? String(trial.current[trying.mode])
+                      : trying.item.text(trying.value, trying.mode)
+                  }
                   onChange={(e) => moveTry(Number(e.currentTarget.value))}
                 />
                 <div className="film-ends" aria-hidden="true">
-                  <span>{trying.item.ends[0]}</span>
-                  <span>{trying.item.label}</span>
-                  <span>{trying.item.ends[1]}</span>
+                  <span>{comparing ? (trying.mode === 2 ? 200 : 4) : trying.item.ends[0]}</span>
+                  <span>
+                    {comparing
+                      ? trying.item.modes[trying.mode] + ' · ' + trial.current[trying.mode]
+                      : trying.item.label}
+                  </span>
+                  <span>
+                    {comparing
+                      ? trying.mode === 2
+                        ? 8000
+                        : 43
+                      : trying.item.id === 'helix-5'
+                        ? range[1]
+                        : trying.item.ends[1]}
+                  </span>
                 </div>
               </div>
             )}
@@ -740,14 +780,26 @@ export function FilmPlayer({ id, controller, onEnd, onNext, onOpenModel, onFulls
                 title="Experiment zurücksetzen"
                 onClick={() => {
                   film.current?.resetView();
+                  if (comparing) trial.current = [15, 15, 2400, 0];
                   moveTry(trying.item.start(time.current));
                 }}
               >
                 <RotateCcw size={15} />
               </button>
-              {trying.item.id === 'buckyball-3' && (
+              {(trying.item.id === 'buckyball-3' || trying.item.id === 'lsystem-3') && (
                 <button className="film-pill" onClick={() => moveTry(1 / 3)}>
                   Genau ⅓
+                </button>
+              )}
+              {comparing && (
+                <button
+                  className="film-pill"
+                  onClick={() => {
+                    trial.current[3] = (trial.current[3] + 1) % 8;
+                    moveTry(trying.value);
+                  }}
+                >
+                  Neue Stichprobe
                 </button>
               )}
               {trying.item.modes.map((name, mode) => (
@@ -758,7 +810,17 @@ export function FilmPlayer({ id, controller, onEnd, onNext, onOpenModel, onFulls
                   aria-pressed={mode === trying.mode}
                   onClick={() => {
                     cancelAnimationFrame(motion.current);
-                    applyTry({ ...trying, mode, value: 1 });
+                    applyTry({
+                      ...trying,
+                      mode,
+                      value: comparing
+                        ? mode === 2
+                          ? trial.current[2] / 200
+                          : trial.current[mode] - 3
+                        : trying.item.id === 'fourier-5'
+                          ? trying.value
+                          : 1,
+                    });
                   }}
                 >
                   {name}
@@ -905,7 +967,7 @@ export function FilmPlayer({ id, controller, onEnd, onNext, onOpenModel, onFulls
               <button
                 className="film-row"
                 onClick={() => {
-                  progress.current.delete(stops[chapter]?.at);
+                  chapterStops(chapter).forEach((q) => progress.current.delete(q.at));
                   pauseSeek(current.from);
                   play(true);
                 }}
@@ -932,7 +994,7 @@ export function FilmPlayer({ id, controller, onEnd, onNext, onOpenModel, onFulls
                   <div>
                     {c.label}
                     <small>
-                      {!spiral && done(i) ? '✓ Gelöst · ' : ''}
+                      {done(i) ? '✓ Gelöst · ' : ''}
                       {TRIES.some(
                         (x) => x.from >= c.from && x.from < (FILM.chapters[i + 1]?.from ?? FILM.duration),
                       )
@@ -940,7 +1002,9 @@ export function FilmPlayer({ id, controller, onEnd, onNext, onOpenModel, onFulls
                         : ''}
                       {c.model?.name}
                     </small>
-                    {reference && <small>{stops[i].ask}</small>}
+                    {chapterStops(i).map((q) => (
+                      <small key={q.at}>{q.ask}</small>
+                    ))}
                   </div>
                   <span>{clock(c.from)}</span>
                 </button>
@@ -989,16 +1053,16 @@ export function FilmPlayer({ id, controller, onEnd, onNext, onOpenModel, onFulls
                 </select>
               </label>
               <p>
-                {lesson
-                  ? detail === 'Vertiefen'
-                    ? lesson[3]
-                    : detail === 'Entdecken'
-                      ? lesson[2]
-                      : transcript[chapter * 3].body
-                  : detail !== 'Verstehen' && example
-                    ? detail === 'Entdecken'
-                      ? example.explore
-                      : example.bridge
+                {spiral
+                  ? detail === 'Verstehen'
+                    ? transcript.find((c) => c.from === current.from)?.body
+                    : spiralNotes[chapter][detail === 'Entdecken' ? 1 : 2]
+                  : lesson
+                    ? detail === 'Vertiefen'
+                      ? lesson[3]
+                      : detail === 'Entdecken'
+                        ? lesson[2]
+                        : transcript[chapter * 3].body
                     : 'Beobachtung, Frage und Auflösung im Film.'}
               </p>
               <button className="film-row" onClick={switchMode}>

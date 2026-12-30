@@ -3,7 +3,7 @@ import type { Ink } from './drawing';
 import type { Point as P } from './dynamics';
 import { series } from './series';
 import { gold, cyan, blue, violet, white, rnd, mix, between, origin, shift, polar, pen } from './pen';
-import { prime, primeCount, thirdValue, sample, histogram } from '../thirdValues';
+import { piValues, prime, primeCount, thirdValue, sample, histogram } from '../thirdValues';
 import { ramp } from '../types';
 import { zeta, ZETA_ZEROS } from '../../patterns/zeta';
 import { finale } from './finale';
@@ -70,6 +70,10 @@ export function third(
         }
         if (show) dot(p, gold, 1);
       }
+      if (i === 0 && t < 7) {
+        for (const j of [1, 2, 4, 6, 10, 12]) ink.label?.(f(j), String(j + 1), white);
+      }
+      if (i === 1) ink.label?.(f(12), '13', white);
       if (i === 2) {
         line(f(0), f(552), violet);
         for (const j of [0, 2, 12, 30, 56]) {
@@ -97,6 +101,10 @@ export function third(
           last = b;
         }
       line(last, p(limit, primeCount(limit)), blue);
+      if (i === 3) {
+        dot(p(13, 6), white, 1);
+        ink.label?.(p(13, 10), '13', white);
+      }
       if (i === 4)
         curve(
           (s) => {
@@ -135,12 +143,12 @@ export function third(
       line(b, p(0.5, v, 0.8), white);
     }
   } else if (id === 'zufall') {
-    function monte(x: number, r: number, n: number) {
+    function monte(x: number, r: number, n: number, series = 0) {
       grid((s, l) => [x + r * (2 * s - 1), r * (2 * l - 1)], 6, 6, blue, blue, 2);
       ring([x, 0], r, white);
-      const { points } = sample(n);
+      const { points, offset } = sample(n, series);
       for (let j = 0; j < n; j++) {
-        const [a, b, h] = points[j];
+        const [a, b, h] = points[j + offset];
         dot([x + r * a, r * b], h ? gold : cyan, j === n - 1 ? 1 : 0);
       }
     }
@@ -182,7 +190,22 @@ export function third(
         140,
       );
     }
-    if (i === 3) polygon(0, v === 3 ? 0.49 : 0.69, v);
+    if (i === 3) {
+      const r = v === 3 ? 0.49 : 0.69;
+      polygon(-0.36, r, v);
+      // Ausschnitt um die Seitenmitte, mit normierter Höhe des Kreissegments.
+      const angle = PI / v;
+      const gap = 1 - cos(angle);
+      const arc = (s: number): P => [
+        0.985 + (0.405 * sin((2 * s - 1) * angle)) / sin(angle),
+        0.04 - (0.34 * (1 - cos((2 * s - 1) * angle))) / gap,
+      ];
+      curve(arc, white, 48);
+      line(arc(0), arc(1), gold);
+      line([0.985, 0.04], [0.985, -0.3], cyan);
+      ink.label?.([0.985, 0.36], 'Lupe · Δr', white);
+      ink.label?.([0.985, 0.2], gap.toFixed(5).replace('.', ','), cyan);
+    }
     if (i === 4) strips(0, 1.68, v);
     if (i === 5) {
       axes();
@@ -192,9 +215,20 @@ export function third(
       dot(p(v), white, 1);
     }
     if (i === 6) {
-      polygon(-0.99, 0.34, v + 3);
-      strips(0, 0.78, v + 3);
-      monte(0.99, 0.4, v * 200);
+      const [edges, bars, n, series] = ink.trial ?? [v + 3, v + 3, v * 200, 0];
+      polygon(-0.99, 0.34, edges);
+      strips(0, 0.78, bars);
+      monte(0.99, 0.4, n, series);
+      const [lower, upper] = piValues(edges);
+      const fmt = (v: number) => v.toFixed(4).replace('.', ',');
+      const values = [lower, piValues(bars)[2], sample(n, series).estimate];
+      values.forEach((value, k) => {
+        const x = (k - 1) * 0.99;
+        ink.label?.([x, 0.61], [edges + ' Ecken', bars + ' Streifen', n + ' Punkte'][k], white);
+        ink.label?.([x, -0.59], fmt(value), gold);
+        ink.label?.([x, -0.79], 'Δ ' + fmt(abs(value - PI)), cyan);
+      });
+      ink.label?.([0, 0.94], fmt(lower) + ' < π < ' + fmt(upper), cyan);
     }
   } else if (id === 'materie') {
     if (!i) {
@@ -241,14 +275,16 @@ export function third(
         phi = (1 + sqrt(5)) / 2;
       for (const x of [-1, 1]) for (const y of [-phi, phi]) vertices.push([0, x, y], [y, 0, x], [x, y, 0]);
       const edge = (a: P, b: P) => hypot(a[0] - b[0], a[1] - b[1], a[2]! - b[2]!) < 2.01;
-      const f = (a: P, b: P) => turn(between(origin, between(a, b, v), 0.58));
+      const cut = (a: P) => (hand === undefined && a !== vertices[0] ? v * ramp(t, 8, 15) : v);
+      const f = (a: P, b: P) => turn(between(origin, between(a, b, cut(a)), 0.58));
+      if (hand === undefined && t < 9) ink.label?.([0, 0.99], 'Eine Ecke · zähle die Schnittkanten', white);
       vertices.forEach((a, j) => {
         const neighbors = vertices.filter((b) => a !== b && edge(a, b));
         neighbors.forEach((b, k) => {
           const p = f(a, b);
           if (vertices.indexOf(b) > j) line(p, f(b, a), cyan);
           neighbors.slice(k + 1).forEach((c) => {
-            if (edge(b, c)) line(p, f(a, c), gold);
+            if (edge(b, c) && cut(a) > 0) line(p, f(a, c), a === vertices[0] ? gold : violet);
           });
           dot(p, white, 1);
         });
@@ -329,7 +365,7 @@ function space(
             d = r * sin(b) ** 2;
           return turn([d * sin(b) * cos(a), d * cos(b), d * sin(b) * sin(a)], 0, 0.3);
         };
-        curve(f, j % 3 ? blue : cyan, 46);
+        curve(f, !j && r === 0.86 ? gold : j % 3 ? blue : cyan, 46);
         if (!(j % 3)) dot(f((t * 0.15) % 1), gold, 1);
       }
   }
@@ -341,7 +377,24 @@ function space(
           k = r + s * (1.22 - r);
         return turn([k * cos(a), 0.12 * sin(j * 3), k * sin(a)], 0, 0.75);
       };
-      curve(f, j % 2 ? blue : cyan, 144);
+      curve(f, j ? blue : cyan, 144);
+      if (!j) {
+        ring(f(0), 0.044, violet);
+        if (id === 'sonne' && i === 4 && hand !== undefined)
+          for (let l = 0; l < 60; l++) {
+            const ref = (s: number): P =>
+              turn(
+                [
+                  (r + s * (1.22 - r)) * cos(t * 0.55 - 8 * s),
+                  0,
+                  (r + s * (1.22 - r)) * sin(t * 0.55 - 8 * s),
+                ],
+                0,
+                0.75,
+              );
+            line(ref(l / 60), ref((l + 0.54) / 60), white);
+          }
+      }
       for (let k = 0; k < 4; k++)
         dot(f(((t * 0.55 * speed) / 8 + k * 0.25) % 1), j % 2 ? white : gold, j % 2);
     }
@@ -386,6 +439,15 @@ function space(
       const r = i === 8 ? 0.35 - 0.26 * ramp(t, 0, 26) : 0.19;
       wind(v, r);
       if (i === 3 || i === 4) {
+        ink.label?.(
+          [0, 1.04],
+          i === 3
+            ? 'Quelle ↻ · Teilchen →'
+            : hand === undefined
+              ? 'Radiale Teilchenbahn'
+              : 'Gestrichelt · v/v₀ = 1',
+          white,
+        );
         const p = turn([1.23, 0, 0], 0, 0.75);
         for (let j = 0; j < 14; j++)
           line(between(origin, p, j / 14), between(origin, p, (j + 0.55) / 14), white);
@@ -564,6 +626,18 @@ function space(
         curve(f, j ? blue : gold);
         for (let l = 0; l < 7; l++) arrow(f(l / 7), f(l / 7 + 0.028), j ? cyan : gold);
         dot(f((t * 0.16) % 1), white, j === 0 ? 1 : 0);
+        if (j === 0 && t >= 20) {
+          const mid = f(0.5),
+            a = f(0.499),
+            b = f(0.501);
+          const tangent = (k: number): P => [
+            mid[0] + k * (b[0] - a[0]),
+            mid[1] + k * (b[1] - a[1]),
+            (mid[2] ?? 0) + k * ((b[2] ?? 0) - (a[2] ?? 0)),
+          ];
+          arrow(tangent(-40), tangent(40), white);
+          ink.label?.(tangent(48), 'v', white);
+        }
       }
     } else if (i === 3 || i === 4) {
       const q = i === 3 ? ramp(t, 2, 27) * 0.18 : v;

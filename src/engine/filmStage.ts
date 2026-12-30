@@ -42,6 +42,7 @@ export class FilmStage {
     this.camera.position.z = DISTANCE;
   }
 
+  setTrial(value?:import('../films/thirdValues').PiTrial){for(const p of this.parts)p.trial=value}
   setGap(width:number){for(const p of this.parts)p.gap=width}
   resetView(){this.yaw=this.pitch=0}
   projectedLabels(){
