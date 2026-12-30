@@ -320,5 +320,42 @@ for (let twists = 1; twists <= 5; twists++) {
   assert.ok(turn < 0.35, `Läufer wechselt schlagartig die Seite. ${report}`);
   model.dispose();
 }
+// Abroll-Kreis: Beim Rollen werden vorhandene Teile bewegt, nicht in jedem Bild neu gebaut.
+{
+  const values = { ...defaults.piRoll, roll: 0, diameter: 1, speed: 1 };
+  const parts = model => {
+    const list = [];
+    model.group.traverse(o => list.push(o, o.geometry, o.material));
+    return list;
+  };
+  const shown = model => {
+    model.group.updateMatrixWorld(true);
+    const list = [];
+    model.group.traverseVisible(o => {
+      if (!o.isMesh) return;
+      const { min, max } = new THREE.Box3().setFromObject(o, true);
+      list.push([...min, ...max]);
+    });
+    return list;
+  };
+  const build = v => createPatternObjectSyncIfReady('piRoll', v, palette);
+  const model = build(values);
+  const before = parts(model);
+  let seconds = 0;
+  for (const roll of [0.05, 0.4, 0.97, 1, 0.6, 0]) {
+    for (let i = 0; i < 20; i++) model.updateFrame(seconds += 1 / 60, 1 / 60, values, palette, true);
+    model.updateGeometry({ ...values, roll }, palette);
+    const fresh = build({ ...values, roll });
+    const a = shown(model), b = shown(fresh);
+    assert.equal(a.length, b.length, `Abroll-Kreis bei ${roll}: andere Teile sichtbar als beim Neubau`);
+    a.forEach((box, i) => box.forEach((n, k) => assert.ok(Math.abs(n - b[i][k]) < 1e-5, `Abroll-Kreis bei ${roll}: Teil ${i} falsch`)));
+    fresh.dispose();
+  }
+  const after = parts(model);
+  assert.ok(before.length === after.length && before.every((o, i) => o === after[i]), 'Abroll-Kreis baut beim Rollen Teile neu');
+  model.updateGeometry({ ...values, diameter: 2 }, palette);
+  assert.ok(!parts(model).includes(before.find(o => o?.isBufferGeometry)), 'Neuer Durchmesser wird nicht übernommen');
+  model.dispose();
+}
 console.log(`${walkCount} Schritte für ${Object.keys(WALKS).length} Modelle geprüft.`);
 console.log(`${PATTERNS.length} Modelle bestanden, einschließlich Materialwechsel und Fehlerbehandlung.`);

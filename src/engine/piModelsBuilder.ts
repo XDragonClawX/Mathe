@@ -75,6 +75,26 @@ function makeArrowHead(
   return mesh;
 }
 
+function strokeTextOutline(ctx: CanvasRenderingContext2D, text: string, w: number, h: number): void {
+  ctx.lineWidth = 10;
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = 'rgba(7, 10, 16, 0.88)';
+  ctx.strokeText(text, w / 2, h / 2 + 2);
+}
+
+/** Schreibt einen gleich langen Text in ein vorhandenes Schild ohne Hintergrund, statt es neu zu bauen. */
+function rewriteTextSprite(sprite: THREE.Sprite, text: string, color: string): void {
+  const tex = sprite.material.map as THREE.CanvasTexture;
+  const canvas = tex.image as HTMLCanvasElement;
+  const ctx = canvas.getContext('2d')!;
+  const { width: w, height: h } = canvas;
+  ctx.clearRect(0, 0, w, h);
+  strokeTextOutline(ctx, text, w, h);
+  ctx.fillStyle = color;
+  ctx.fillText(text, w / 2, h / 2 + 2);
+  tex.needsUpdate = true;
+}
+
 function makeTextSprite(
   text: string,
   color: string,
@@ -124,10 +144,7 @@ function makeTextSprite(
       ctx.stroke();
     }
   } else {
-    ctx.lineWidth = 10;
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = 'rgba(7, 10, 16, 0.88)';
-    ctx.strokeText(text, w / 2, h / 2 + 2);
+    strokeTextOutline(ctx, text, w, h);
   }
   ctx.fillStyle = color;
   ctx.fillText(text, w / 2, h / 2 + 2);
@@ -173,6 +190,33 @@ function disposeChildren(group: THREE.Group): void {
   }
 }
 
+function writeArcRibbon(
+  pos: Float32Array,
+  cx: number,
+  cy: number,
+  radius: number,
+  startAngle: number,
+  endAngle: number,
+  thickness: number,
+  z: number
+): void {
+  const n = pos.length / 6 - 1;
+  const rIn = Math.max(0.001, radius - thickness * 0.5);
+  const rOut = radius + thickness * 0.5;
+  for (let i = 0; i <= n; i++) {
+    const a = startAngle + (endAngle - startAngle) * (i / n);
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    const k = i * 6;
+    pos[k] = cx + ca * rIn;
+    pos[k + 1] = cy + sa * rIn;
+    pos[k + 2] = z;
+    pos[k + 3] = cx + ca * rOut;
+    pos[k + 4] = cy + sa * rOut;
+    pos[k + 5] = z;
+  }
+}
+
 function buildArcRibbon(
   cx: number,
   cy: number,
@@ -185,25 +229,12 @@ function buildArcRibbon(
   mat: THREE.Material
 ): THREE.Mesh {
   const n = Math.max(8, segments);
-  const rIn = Math.max(0.001, radius - thickness * 0.5);
-  const rOut = radius + thickness * 0.5;
   const pos = new Float32Array((n + 1) * 2 * 3);
   const idx: number[] = [];
-  for (let i = 0; i <= n; i++) {
-    const t = i / n;
-    const a = startAngle + (endAngle - startAngle) * t;
-    const ca = Math.cos(a);
-    const sa = Math.sin(a);
+  writeArcRibbon(pos, cx, cy, radius, startAngle, endAngle, thickness, z);
+  for (let i = 0; i < n; i++) {
     const k = i * 2;
-    pos[k * 3] = cx + ca * rIn;
-    pos[k * 3 + 1] = cy + sa * rIn;
-    pos[k * 3 + 2] = z;
-    pos[(k + 1) * 3] = cx + ca * rOut;
-    pos[(k + 1) * 3 + 1] = cy + sa * rOut;
-    pos[(k + 1) * 3 + 2] = z;
-    if (i < n) {
-      idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
-    }
+    idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -289,23 +320,32 @@ export function buildPiRoll(
   const dColors = ['#58a6ff', '#4fc3a1', '#b084f5'];
 
   const track = Array.from({length: 5}, () => new THREE.Vector3());
-  function renderRoll(roll: number, dReal: number, palette: PaletteConfig) {
+
+  type Moving = {
+    wheel: THREE.Group;
+    spoke: THREE.Group;
+    bands: Array<{ mesh: THREE.Mesh; a: number; b: number }>;
+    remLabel: THREE.Sprite;
+    rimLeft: THREE.Mesh;
+    rimDone: THREE.Mesh;
+    bracket: THREE.Group;
+    bracketLine: THREE.Mesh;
+    bracketEnd: THREE.Mesh;
+    readout: THREE.Sprite;
+  };
+  let moving: Moving | null = null;
+  let builtKey = '';
+  let readoutText = '';
+  let readoutAge = 0;
+
+  // Baut alle Teile einmal. Nötig nur bei neuem Durchmesser oder neuer Farbpalette;
+  // das Abrollen selbst verschiebt und streckt danach nur noch vorhandene Teile.
+  function buildParts(dReal: number, dVis: number, xStart: number, palette: PaletteConfig): Moving {
     disposeChildren(stage);
 
-    const dVis = WORLD_D_SCALE * (0.62 + 0.38 * ((dReal - 0.5) / 1.5));
     const rVis = dVis * 0.5;
     const totalLen = Math.PI * dVis;
     const axisLen = 4 * dVis;
-    const xStart = -totalLen * 0.5 - 0.35;
-    const cx = xStart + roll * totalLen;
-    const cy = BASE_Y + rVis;
-    track[0].set(xStart, BASE_Y, 0.05);
-    track[1].set(cx, BASE_Y, 0.05);
-    track[2].set(cx, BASE_Y + dVis, 0.05);
-    track[3].set(cx, cy, 0.05);
-    track[4].set(xStart + totalLen, BASE_Y, 0.05);
-    const unrolled = roll * totalLen;
-    const unrolledInD = roll * Math.PI;
     const uReal = Math.PI * dReal;
 
     const axisMat = makeFlatMat('#dce6f5', 0.92);
@@ -326,22 +366,17 @@ export function buildPiRoll(
       stage.add(lbl);
     }
 
-    // Farbige Abschnitte für 1 D, 2 D, 3 D und den goldenen Rest ≈ 0,1416 D
-    const bandH = 0.14;
-    const bandY = BASE_Y + 0.0;
-    const segDefs: Array<{ a: number; b: number; col: string; label: string }> = [
-      { a: 0, b: 1, col: dColors[0], label: '1 D' },
-      { a: 1, b: 2, col: dColors[1], label: '2 D' },
-      { a: 2, b: 3, col: dColors[2], label: '3 D' },
-      { a: 3, b: Math.PI, col: goldHex, label: '0,1416 D' },
-    ];
-    for (const seg of segDefs) {
-      const reach = Math.min(unrolledInD, seg.b);
-      if (reach <= seg.a + 1e-4) continue;
-      const xa = xStart + seg.a * dVis;
-      const xb = xStart + reach * dVis;
-      stage.add(makeSegmentMesh(xa, bandY, xb, bandY, bandH, 0.04, makeFlatMat(seg.col, 0.96)));
-    }
+    // Farbige Abschnitte für 1 D, 2 D, 3 D und den goldenen Rest ≈ 0,1416 D (Länge 1, wird gestreckt)
+    const bands = [
+      { a: 0, b: 1, col: dColors[0] },
+      { a: 1, b: 2, col: dColors[1] },
+      { a: 2, b: 3, col: dColors[2] },
+      { a: 3, b: Math.PI, col: goldHex },
+    ].map(({ a, b, col }) => {
+      const mesh = makeSegmentMesh(0, BASE_Y, 1, BASE_Y, 0.14, 0.04, makeFlatMat(col, 0.96));
+      stage.add(mesh);
+      return { mesh, a, b };
+    });
 
     // Dezente Vorschau-Markierung bei π·D auf der Achse
     const xPi = xStart + totalLen;
@@ -354,64 +389,55 @@ export function buildPiRoll(
     piMark.position.set(xPi, BASE_Y - 0.94, 0.08);
     stage.add(piMark);
 
-    // Rest-Label direkt über dem kurzen goldenen Stück, sobald erreicht
-    if (unrolledInD > 3.04) {
-      const remLabel = makeTextSprite('+0,1416 D', goldHex, 0.22, { bold: true });
-      remLabel.position.set(xStart + 3.07 * dVis + 0.38, BASE_Y + 0.38, 0.08);
-      stage.add(remLabel);
-    }
+    // Rest-Label direkt über dem kurzen goldenen Stück, sichtbar sobald erreicht
+    const remLabel = makeTextSprite('+0,1416 D', goldHex, 0.22, { bold: true });
+    remLabel.position.set(xStart + 3.07 * dVis + 0.38, BASE_Y + 0.38, 0.08);
+    stage.add(remLabel);
+
+    // Alles am Kreis hängt an dieser Gruppe; ihr Ursprung ist der Kreismittelpunkt
+    const wheel = new THREE.Group();
+    stage.add(wheel);
 
     // Kreis-Füllung (ruhig, durchscheinend)
-    const circleFill = new THREE.Mesh(
-      new THREE.CircleGeometry(rVis, 96),
-      makeFlatMat(palette.core, 0.14)
-    );
-    circleFill.position.set(cx, cy, 0.01);
-    stage.add(circleFill);
+    const circleFill = new THREE.Mesh(new THREE.CircleGeometry(rVis, 96), makeFlatMat(palette.core, 0.14));
+    circleFill.position.z = 0.01;
+    wheel.add(circleFill);
 
-    // Noch nicht abgerollter Kreisrand (dezent hell)
-    const rolledAngle = roll * Math.PI * 2;
-    const remStart = -Math.PI * 0.5;
-    const remEnd = -Math.PI * 0.5 + (Math.PI * 2 - rolledAngle);
-    if (roll < 0.999) {
-      stage.add(buildArcRibbon(cx, cy, rVis, remStart, remEnd, 0.075, 0.05, 96, makeFlatMat('#eef4ff', 0.92)));
-    }
-    // Bereits abgerollter Rand auf dem Kreis als Geisterspur
-    if (roll > 0.001) {
-      stage.add(buildArcRibbon(cx, cy, rVis, remEnd, -Math.PI * 0.5 + Math.PI * 2, 0.04, 0.03, 96, makeFlatMat(goldHex, 0.28)));
-    }
+    // Noch nicht abgerollter Kreisrand (dezent hell) und abgerollter Rand als Geisterspur
+    const rimLeft = buildArcRibbon(0, 0, rVis, 0, 1, 0.075, 0.05, 96, makeFlatMat('#eef4ff', 0.92));
+    const rimDone = buildArcRibbon(0, 0, rVis, 0, 1, 0.04, 0.03, 96, makeFlatMat(goldHex, 0.28));
+    // Die Bögen ändern ihre Form, die einmal berechnete Hüllkugel gälte dann nicht mehr
+    rimLeft.frustumCulled = rimDone.frustumCulled = false;
+    wheel.add(rimLeft, rimDone);
 
     // Starre Speiche / Radius zum Startpunkt am Rand, damit die Drehung klar sichtbar ist
-    const markAngle = -Math.PI * 0.5 - rolledAngle;
-    const mx = cx + Math.cos(markAngle) * rVis;
-    const my = cy + Math.sin(markAngle) * rVis;
-    stage.add(makeSegmentMesh(cx, cy, mx, my, 0.032, 0.055, makeFlatMat(goldHex, 0.72)));
+    const spoke = new THREE.Group();
+    spoke.add(makeSegmentMesh(0, 0, rVis, 0, 0.032, 0.055, makeFlatMat(goldHex, 0.72)));
     const startDot = new THREE.Mesh(new THREE.CircleGeometry(0.11, 24), makeFlatMat(goldHex, 1));
-    startDot.position.set(mx, my, 0.07);
-    stage.add(startDot);
+    startDot.position.set(rVis, 0, 0.07);
+    spoke.add(startDot);
+    wheel.add(spoke);
 
     // Hervorgehobener Durchmesser D quer durch den Kreis
     const dLineMat = makeFlatMat(dColors[0], 0.95);
-    const dLeft = cx - rVis;
-    const dRight = cx + rVis;
-    stage.add(makeSegmentMesh(dLeft, cy, dRight, cy, 0.052, 0.06, dLineMat));
-    stage.add(makeArrowHead(dLeft, cy, -1, 0, 0.16, 0.12, 0.065, dLineMat));
-    stage.add(makeArrowHead(dRight, cy, 1, 0, 0.16, 0.12, 0.065, dLineMat));
+    wheel.add(makeSegmentMesh(-rVis, 0, rVis, 0, 0.052, 0.06, dLineMat));
+    wheel.add(makeArrowHead(-rVis, 0, -1, 0, 0.16, 0.12, 0.065, dLineMat));
+    wheel.add(makeArrowHead(rVis, 0, 1, 0, 0.16, 0.12, 0.065, dLineMat));
     const dLabel = makeTextSprite(`D = ${fmtDe(dReal, 2)}`, '#8ec5ff', 0.25, {
       bold: true,
       bg: 'rgba(10, 16, 26, 0.88)',
       border: 'rgba(88, 166, 255, 0.5)',
     });
-    dLabel.position.set(cx, cy + 0.34, 0.09);
-    stage.add(dLabel);
+    dLabel.position.set(0, 0.34, 0.09);
+    wheel.add(dLabel);
 
     // Kontaktpunkt unten am Kreis (Marke auf der Messgeraden)
     const contactDot = new THREE.Mesh(new THREE.CircleGeometry(0.1, 24), makeFlatMat('#ffffff', 1));
-    contactDot.position.set(cx, BASE_Y, 0.09);
-    stage.add(contactDot);
+    contactDot.position.set(0, -rVis, 0.09);
+    wheel.add(contactDot);
     const contactRing = new THREE.Mesh(new THREE.RingGeometry(0.11, 0.15, 24), makeFlatMat(palette.accentHex, 0.95));
-    contactRing.position.set(cx, BASE_Y, 0.085);
-    stage.add(contactRing);
+    contactRing.position.set(0, -rVis, 0.085);
+    wheel.add(contactRing);
 
     // Startpunkt-Punkt bei 0 auf der Achse
     const zeroDot = new THREE.Mesh(new THREE.CircleGeometry(0.085, 20), makeFlatMat(goldHex, 1));
@@ -420,22 +446,21 @@ export function buildPiRoll(
 
     // Zentrumsgriff (zum direkten Ziehen)
     const centerDot = new THREE.Mesh(new THREE.CircleGeometry(0.08, 20), makeFlatMat('#e9f1fc', 0.95));
-    centerDot.position.set(cx, cy, 0.08);
-    stage.add(centerDot);
+    centerDot.position.z = 0.08;
+    wheel.add(centerDot);
 
-    // Dezente Klammer & Live-Anzeige oberhalb der abgerollten Strecke
-    if (unrolled > 0.25) {
-      const brkY = BASE_Y - 1.38;
-      stage.add(makeBracket(xStart, xStart + unrolled, brkY, 1, 0.032, 0.04, makeFlatMat('#e2eaf6', 0.78)));
-      const uTxt = makeTextSprite(
-        `Abgerollt = ${fmtDe(unrolledInD, 3)} · D`,
-        '#edf3fc',
-        0.24,
-        { bold: true }
-      );
-      uTxt.position.set(xStart + unrolled * 0.5, brkY - 0.28, 0.08);
-      stage.add(uTxt);
-    }
+    // Dezente Klammer & Live-Anzeige unterhalb der abgerollten Strecke
+    const bracketMat = makeFlatMat('#e2eaf6', 0.78);
+    const bracket = new THREE.Group();
+    bracket.position.set(xStart, BASE_Y - 1.38, 0);
+    const bracketLine = makeSegmentMesh(0, 0, 1, 0, 0.032, 0.04, bracketMat);
+    const bracketEnd = makeSegmentMesh(0, 0, 0, 0.14, 0.032, 0.04, bracketMat);
+    bracket.add(bracketLine, makeSegmentMesh(0, 0, 0, 0.14, 0.032, 0.04, bracketMat), bracketEnd);
+    readoutText = `Abgerollt = ${fmtDe(0, 3)} · D`;
+    const readout = makeTextSprite(readoutText, '#edf3fc', 0.24, { bold: true });
+    readout.position.set(0, -0.28, 0.08);
+    bracket.add(readout);
+    stage.add(bracket);
 
     // Kompaktes Verhältnis-Badge oben zentriert (klar lesbar, ruhig)
     const badge = makeTextSprite(
@@ -450,6 +475,77 @@ export function buildPiRoll(
     );
     badge.position.set(0.35, 2.08, 0.08);
     stage.add(badge);
+
+    return { wheel, spoke, bands, remLabel, rimLeft, rimDone, bracket, bracketLine, bracketEnd, readout };
+  }
+
+  function bendRim(mesh: THREE.Mesh, radius: number, from: number, to: number, thickness: number, z: number) {
+    const attr = mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+    writeArcRibbon(attr.array as Float32Array, 0, 0, radius, from, to, thickness, z);
+    attr.needsUpdate = true;
+  }
+
+  let shownRoll = NaN;
+  function renderRoll(roll: number, dReal: number, palette: PaletteConfig, refreshReadout = true) {
+    const dVis = WORLD_D_SCALE * (0.62 + 0.38 * ((dReal - 0.5) / 1.5));
+    const rVis = dVis * 0.5;
+    const totalLen = Math.PI * dVis;
+    const xStart = -totalLen * 0.5 - 0.35;
+
+    const key = `${dReal}|${palette.core}|${palette.accentHex}`;
+    if (!moving || key !== builtKey) {
+      moving = buildParts(dReal, dVis, xStart, palette);
+      builtKey = key;
+      shownRoll = NaN;
+    }
+
+    const unrolledInD = roll * Math.PI;
+    if (roll !== shownRoll) {
+      shownRoll = roll;
+      const cx = xStart + roll * totalLen;
+      const cy = BASE_Y + rVis;
+      track[0].set(xStart, BASE_Y, 0.05);
+      track[1].set(cx, BASE_Y, 0.05);
+      track[2].set(cx, BASE_Y + dVis, 0.05);
+      track[3].set(cx, cy, 0.05);
+      track[4].set(xStart + totalLen, BASE_Y, 0.05);
+
+      for (const { mesh, a, b } of moving.bands) {
+        const reach = Math.min(unrolledInD, b);
+        mesh.visible = reach > a + 1e-4;
+        if (!mesh.visible) continue;
+        mesh.scale.x = (reach - a) * dVis;
+        mesh.position.x = xStart + (a + reach) * 0.5 * dVis;
+      }
+      moving.remLabel.visible = unrolledInD > 3.04;
+
+      const rolledAngle = roll * Math.PI * 2;
+      const bottom = -Math.PI * 0.5;
+      const rimEnd = bottom + Math.PI * 2 - rolledAngle;
+      moving.wheel.position.set(cx, cy, 0);
+      moving.spoke.rotation.z = bottom - rolledAngle;
+      moving.rimLeft.visible = roll < 0.999;
+      if (moving.rimLeft.visible) bendRim(moving.rimLeft, rVis, bottom, rimEnd, 0.075, 0.05);
+      moving.rimDone.visible = roll > 0.001;
+      if (moving.rimDone.visible) bendRim(moving.rimDone, rVis, rimEnd, bottom + Math.PI * 2, 0.04, 0.03);
+
+      const unrolled = roll * totalLen;
+      moving.bracket.visible = unrolled > 0.25;
+      if (moving.bracket.visible) {
+        moving.bracketLine.scale.x = unrolled;
+        moving.bracketLine.position.x = unrolled * 0.5;
+        moving.bracketEnd.position.x = unrolled;
+        moving.readout.position.x = unrolled * 0.5;
+      }
+    }
+
+    if (refreshReadout) {
+      const text = `Abgerollt = ${fmtDe(unrolledInD, 3)} · D`;
+      if (text !== readoutText) {
+        rewriteTextSprite(moving.readout, text, '#edf3fc');
+        readoutText = text;
+      }
+    }
   }
 
   renderRoll(rollPhase, lastD, initialPalette);
@@ -488,6 +584,12 @@ export function buildPiRoll(
           rollPhase = 0;
           rollDir = 1;
         }
+        // Zwölfmal pro Sekunde reicht: Schneller kann niemand die laufende Zahl lesen.
+        readoutAge += delta;
+        const refreshReadout = readoutAge >= 1 / 12;
+        if (refreshReadout) readoutAge = 0;
+        renderRoll(rollPhase, lastD, palette, refreshReadout);
+      } else {
         renderRoll(rollPhase, lastD, palette);
       }
     },
