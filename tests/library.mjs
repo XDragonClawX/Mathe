@@ -3,10 +3,29 @@ import { library } from '../src/films/library.ts';
 import { collection } from '../src/films/scenes/collection.ts';
 import { filmHash, filmStudy, filmTime, filmId } from '../src/films/address.ts';
 import { pendulum } from '../src/films/scenes/dynamics.ts';
-assert.equal(new Set(library.map((x) => x.film.id)).size, 6);
+assert.equal(new Set(library.map((x) => x.film.id)).size, 11);
+const second = library.slice(5, 10);
+assert.deepEqual(
+  second.map((x) => x.film.id),
+  ['gravitation', 'schwarzes-loch', 'quanten', 'leben', 'universum'],
+);
+assert.deepEqual(
+  second.map((x) => x.film.duration),
+  [300, 270, 300, 240, 300],
+);
+const { parameters, reading } = await import('../src/films/seriesValues.ts');
+assert.equal(reading('quanten', 286, 90).includes('50 %'), true);
+assert.equal(parameters('leben', 166, 11.2).helix[2], 3);
+assert.equal(parameters('leben', 166, 21).helix[2], 3);
+assert.equal(parameters('gravitation', 46, 2).v, 2);
+for (const { film, stops, tries } of second) {
+  assert.equal(stops.length, film.chapters.length);
+  assert.equal(new Set(tries.map((x) => x.id)).size, tries.length);
+  for (const q of stops) assert.ok(q.choices[q.correct] && q.hints[q.correct]);
+}
 let chapters = 0,
   experiments = 0;
-for (const { film, tries, stops } of library.slice(0, 5)) {
+for (const { film, tries, stops } of library.slice(0, -1)) {
   const part = collection(film);
   const snapshot = (t, hand) => {
     part.update(t, { w: 10, h: 6 }, hand);
@@ -38,7 +57,8 @@ for (const { film, tries, stops } of library.slice(0, 5)) {
   for (const item of tries) {
     experiments++;
     const [a, b] = item.range(0);
-    for (const v of [a, b]) snapshot(item.time(v, 0), item.growth(v));
+    for (let m = 0; m < Math.max(1, item.modes.length); m++)
+      for (const v of [a, b]) snapshot(item.time(v, m), item.growth(v, m));
   }
   snapshot(film.duration);
   part.dispose();

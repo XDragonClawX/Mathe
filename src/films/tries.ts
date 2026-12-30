@@ -21,7 +21,7 @@ export interface FilmTry {
   title: (value: number, mode: number) => string;
   text: (value: number, mode: number) => string;
   /** Nur beim Anlegen der Spirale: ihr Wachstum und wo es stimmt */
-  growth?: (value: number) => number;
+  growth?: (value: number,mode?:number) => number;
   answer?: number;
   /** Bis dahin rückt der Film die Spirale selbst zurecht */
   settled?: number;

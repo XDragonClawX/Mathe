@@ -1,3 +1,5 @@
+import { secondSeries } from './secondSeries';
+import { reading } from './seriesValues';
 import { PATTERN_MAP, type PatternId } from '../patterns/types';
 import { ramp, type FilmDef } from './types';
 import type { FilmTry } from './tries';
@@ -16,7 +18,14 @@ type Scene = [
   why: string,
   control?: Control,
 ];
-function movie(id: string, title: string, tags: string[], level: string, preview: number, scenes: Scene[]) {
+export function movie(
+  id: string,
+  title: string,
+  tags: string[],
+  level: string,
+  preview: number,
+  scenes: Scene[],
+) {
   const tries: FilmTry[] = [];
   const film: FilmDef = { id, title, duration: 30 * scenes.length, chapters: [], captions: [], moods: [] };
   const questions: typeof stops = [];
@@ -36,20 +45,23 @@ function movie(id: string, title: string, tags: string[], level: string, preview
     if (control) {
       const [name, a, b, step, value, tip] = control;
       tries.push({
-        id: model,
+        id: model + '-' + i,
         from: from + 1,
         to: from + 29,
         button: name + ' ändern',
         label: name,
         ends: [String(a), String(b)],
         step,
-        modes: [],
+        modes: model === 'helix' ? ['Radius', 'Ganghöhe', 'Windungen'] : [],
         range: () => [a, b],
         start: () => value,
         time: () => from + 16,
-        growth: (v) => v,
+        growth: (v, mode = 0) => (model === 'helix' ? mode * 10 + v : v),
         settled: from + 30,
-        title: (v) => name + ' · ' + v.toLocaleString('de-DE', { maximumFractionDigits: 4 }),
+        title: (v, mode) =>
+          (model === 'helix' ? ['Radius', 'Ganghöhe', 'Windungen'][mode] + ' ×' : name + ' ·') +
+          ' ' +
+          v.toLocaleString('de-DE', { maximumFractionDigits: 4 }),
         text: () => tip,
       });
     }
@@ -445,6 +457,7 @@ export const library = [
       ],
     ],
   ]),
+  ...secondSeries.map((args) => movie(...args)),
   {
     film: POINT_TO_GALAXY,
     tags: ['Natur', 'Kosmos'],
@@ -468,6 +481,8 @@ const decimal = (x: number) => x.toFixed(2).replace('.', ',');
 export function measurement(id: string, time: number, hand?: number) {
   const i = Math.floor(time / 30),
     t = time % 30;
+  const extra = reading(id, time, hand);
+  if (extra) return extra;
   if (id === 'kreis-zur-welle') {
     if (!i) {
       const a = t * 1.65 * (hand ?? 1);

@@ -69,6 +69,8 @@ function Preview({ id, time }: { id: string; time: number }) {
   }, [id, time]);
   return <canvas aria-hidden ref={ref} width="800" height="330" />;
 }
+const recent = 'Filme 06–10';
+let currentFilter = 'Alle';
 export default function FilmLibrary({
   onStart,
   onClose,
@@ -76,7 +78,7 @@ export default function FilmLibrary({
   onStart: (id: string, t?: number, study?: boolean, resume?: boolean) => void;
   onClose: () => void;
 }) {
-  const [tag, setTag] = useState('Alle');
+  const [tag, setTag] = useState(currentFilter);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const el = dialog.current!;
@@ -109,15 +111,22 @@ export default function FilmLibrary({
           Wähle einen Film oder starte den Lernmodus mit Denkpausen. Du kannst jedes Drahtgitter drehen.
         </p>
         <nav aria-label="Filmthemen">
-          {['Alle', 'Geometrie', 'Physik', 'Natur', 'Kosmos', 'Analysis'].map((t) => (
-            <button key={t} aria-pressed={t === tag} onClick={() => setTag(t)}>
+          {['Alle', recent, 'Geometrie', 'Physik', 'Natur', 'Kosmos', 'Analysis'].map((t) => (
+            <button
+              key={t}
+              aria-pressed={t === tag}
+              onClick={() => {
+                currentFilter = t;
+                setTag(t);
+              }}
+            >
               {t}
             </button>
           ))}
         </nav>
         <div className="cinema-grid">
           {library.map(({ film, tags, level, preview, stops }, i) => {
-            if (tag !== 'Alle' && !tags.includes(tag)) return null;
+            if (tag === recent ? i < 5 || i >= 10 : tag !== 'Alle' && !tags.includes(tag)) return null;
             let solved = 0;
             try {
               solved = stops.filter(
@@ -136,7 +145,7 @@ export default function FilmLibrary({
                   aria-label={(resume ? 'Fortsetzen: ' : 'Abspielen: ') + film.title}
                 >
                   <Preview id={film.id} time={preview} />
-                  <span>{preview ? '0' + (i + 1) : 'Original'}</span>
+                  <span>{preview ? String(i + 1).padStart(2, '0') : 'Original'}</span>
                   <b>{clock(film.duration)}</b>
                   <i style={{ width: Math.min(100, (t / film.duration) * 100) + '%' }} />
                 </button>

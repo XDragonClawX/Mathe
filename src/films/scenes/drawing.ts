@@ -1,3 +1,4 @@
+import { series } from './series';
 import { attractor, cloud, gravity, pendulum, type Point as P } from './dynamics';
 import { ramp } from '../types';
 const { sin, cos, PI, abs, min, max } = Math,
@@ -379,7 +380,7 @@ export function draw(ink: Ink, id: string, time: number, hand?: number, reduced 
         dot([x, y], gold, 1);
       }
     }
-  } else {
+  } else if (id === 'bewegung') {
     const X = (x: number) => 2.4 * x - 1.2,
       Y = (y: number) => 1.54 * y - 0.8;
     function axes(h: number, base: number) {
@@ -448,5 +449,5 @@ export function draw(ink: Ink, id: string, time: number, hand?: number, reduced 
         dot(p(b), white, 1);
       }
     }
-  }
+  } else series(ink, id, time, hand, reduced);
 }

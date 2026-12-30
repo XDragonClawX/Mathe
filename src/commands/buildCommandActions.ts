@@ -184,8 +184,8 @@ export function buildCommandActions(
     {
       id: 'open-film',
       label: 'Filmbibliothek öffnen',
-      detail: 'Sechs interaktive Filme mit Kapiteln und Lernmodus',
-      keywords: 'film filme chaos welle dimension unendlichkeit bewegung video fibonacci sonnenblume nautilus sturm galaxie',
+      detail: 'Elf interaktive Filme mit Kapiteln und Lernmodus',
+      keywords: 'film filme gravitation universum quanten leben schwarzes loch chaos welle dimension unendlichkeit bewegung video fibonacci sonnenblume nautilus sturm galaxie',
       run: a.openFilm,
     },
     {

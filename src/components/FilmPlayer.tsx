@@ -230,7 +230,7 @@ export function FilmPlayer({ id, controller, onEnd, onOpenModel, onFullscreen }:
   const applyTry = (next: Trying) => {
     const { item, mode, value } = next;
     setTrying(next);
-    if (item.growth) film.current?.hold({ growth: item.growth(value), until: item.settled! });
+    if (item.growth) film.current?.hold({ growth: item.growth(value, mode), until: item.settled! });
     show(item.time(value, mode));
   };
   const openTry = (item: FilmTry) => {
@@ -372,7 +372,11 @@ export function FilmPlayer({ id, controller, onEnd, onOpenModel, onFullscreen }:
     setQuiz(undefined);
     play(true);
   };
-  const readout = measurement(FILM.id, stamp, trying?.value ?? film.current?.manualValue);
+  const readout = measurement(
+    FILM.id,
+    stamp,
+    trying?.item.growth?.(trying.value, trying.mode) ?? film.current?.manualValue,
+  );
   const playLabel = playing ? 'Anhalten' : ended ? 'Von vorn' : 'Abspielen';
 
   return (
@@ -725,7 +729,11 @@ export function FilmPlayer({ id, controller, onEnd, onOpenModel, onFullscreen }:
                     openTry(item);
                   }}
                 >
-                  {item.id === 'arme' ? 'Arme zählen' : item.id[0].toUpperCase() + item.id.slice(1)}
+                  {!spiral
+                    ? item.button
+                    : item.id === 'arme'
+                      ? 'Arme zählen'
+                      : item.id[0].toUpperCase() + item.id.slice(1)}
                   <span>{clock(item.from)}</span>
                 </button>
               ))}
