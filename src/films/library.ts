@@ -1,3 +1,6 @@
+import { PATTERN_ORDER } from '../patterns/categories';
+import { thirdSeries } from './thirdSeries';
+import { thirdReading } from './thirdValues';
 import { secondSeries } from './secondSeries';
 import { reading } from './seriesValues';
 import { PATTERN_MAP, type PatternId } from '../patterns/types';
@@ -18,6 +21,7 @@ type Scene = [
   why: string,
   control?: Control,
 ];
+export const selectedModel = (n: number) => PATTERN_MAP[PATTERN_ORDER[n - 1]];
 export function movie(
   id: string,
   title: string,
@@ -44,24 +48,27 @@ export function movie(
     });
     if (control) {
       const [name, a, b, step, value, tip] = control;
+      const map = id === 'alles' && model === 'cosmicfractal';
       tries.push({
         id: model + '-' + i,
-        from: from + 1,
+        from: from + (map ? 10 : 1),
         to: from + 29,
-        button: name + ' ändern',
+        button: map ? 'Karte erkunden' : name + ' ändern',
         label: name,
         ends: [String(a), String(b)],
         step,
         modes: model === 'helix' ? ['Radius', 'Ganghöhe', 'Windungen'] : [],
         range: () => [a, b],
         start: () => value,
-        time: () => from + 16,
+        time: () => from + (map ? 24 : 16),
         growth: (v, mode = 0) => (model === 'helix' ? mode * 10 + v : v),
         settled: from + 30,
         title: (v, mode) =>
-          (model === 'helix' ? ['Radius', 'Ganghöhe', 'Windungen'][mode] + ' ×' : name + ' ·') +
-          ' ' +
-          v.toLocaleString('de-DE', { maximumFractionDigits: 4 }),
+          map
+            ? v + ' · ' + selectedModel(v).shortLabel
+            : (model === 'helix' ? ['Radius', 'Ganghöhe', 'Windungen'][mode] + ' ×' : name + ' ·') +
+              ' ' +
+              v.toLocaleString('de-DE', { maximumFractionDigits: 4 }),
         text: () => tip,
       });
     }
@@ -458,6 +465,7 @@ export const library = [
     ],
   ]),
   ...secondSeries.map((args) => movie(...args)),
+  ...thirdSeries.map((args) => movie(...args)),
   {
     film: POINT_TO_GALAXY,
     tags: ['Natur', 'Kosmos'],
@@ -481,7 +489,7 @@ const decimal = (x: number) => x.toFixed(2).replace('.', ',');
 export function measurement(id: string, time: number, hand?: number) {
   const i = Math.floor(time / 30),
     t = time % 30;
-  const extra = reading(id, time, hand);
+  const extra = reading(id, time, hand) ?? thirdReading(id, time, hand);
   if (extra) return extra;
   if (id === 'kreis-zur-welle') {
     if (!i) {

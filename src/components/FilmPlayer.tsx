@@ -21,6 +21,7 @@ import {
 import type { FilmStage } from '../engine/filmStage';
 import type { MathSceneController } from '../engine/MathSceneController';
 
+import { selectedModel } from '../films/library';
 import { type FilmTry } from '../films/tries';
 import { filmTime } from '../films/address';
 import type { PatternId } from '../patterns/types';
@@ -603,6 +604,14 @@ export function FilmPlayer({ id, controller, onEnd, onOpenModel, onFullscreen }:
                   {name}
                 </button>
               ))}
+              {FILM.id === 'alles' && (
+                <button
+                  className="film-pill"
+                  onClick={() => onOpenModel(selectedModel(trying.value).id, time.current, false, study)}
+                >
+                  Modell öffnen
+                </button>
+              )}
               {trying.item.answer !== undefined && (
                 <button
                   type="button"

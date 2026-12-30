@@ -69,7 +69,8 @@ function Preview({ id, time }: { id: string; time: number }) {
   }, [id, time]);
   return <canvas aria-hidden ref={ref} width="800" height="330" />;
 }
-const recent = 'Filme 06–10';
+const recent = 'Filme 06–10',
+  last = 'Filme 11–17';
 let currentFilter = 'Alle';
 export default function FilmLibrary({
   onStart,
@@ -111,22 +112,31 @@ export default function FilmLibrary({
           Wähle einen Film oder starte den Lernmodus mit Denkpausen. Du kannst jedes Drahtgitter drehen.
         </p>
         <nav aria-label="Filmthemen">
-          {['Alle', recent, 'Geometrie', 'Physik', 'Natur', 'Kosmos', 'Analysis'].map((t) => (
-            <button
-              key={t}
-              aria-pressed={t === tag}
-              onClick={() => {
-                currentFilter = t;
-                setTag(t);
-              }}
-            >
-              {t}
-            </button>
-          ))}
+          {['Alle', recent, last, 'Zahlen', 'Geometrie', 'Physik', 'Natur', 'Kosmos', 'Analysis'].map(
+            (t) => (
+              <button
+                key={t}
+                aria-pressed={t === tag}
+                onClick={() => {
+                  currentFilter = t;
+                  setTag(t);
+                }}
+              >
+                {t}
+              </button>
+            ),
+          )}
         </nav>
         <div className="cinema-grid">
           {library.map(({ film, tags, level, preview, stops }, i) => {
-            if (tag === recent ? i < 5 || i >= 10 : tag !== 'Alle' && !tags.includes(tag)) return null;
+            if (
+              tag === last
+                ? i < 10 || i >= 17
+                : tag === recent
+                  ? i < 5 || i >= 10
+                  : tag !== 'Alle' && !tags.includes(tag)
+            )
+              return null;
             let solved = 0;
             try {
               solved = stops.filter(
@@ -151,7 +161,7 @@ export default function FilmLibrary({
                 </button>
                 <section>
                   <small>
-                    {level} &nbsp; · &nbsp; {tags.join(' / ')}
+                    {level} &nbsp; · &nbsp; {film.id === 'alles' ? 'Finale' : tags.join(' / ')}
                   </small>
                   <h2>{film.title.split(' – ')[0]}</h2>
                   <div>

@@ -1,3 +1,4 @@
+import { third } from './third';
 import { series } from './series';
 import { attractor, cloud, gravity, pendulum, type Point as P } from './dynamics';
 import { ramp } from '../types';
@@ -449,5 +450,5 @@ export function draw(ink: Ink, id: string, time: number, hand?: number, reduced 
         dot(p(b), white, 1);
       }
     }
-  } else series(ink, id, time, hand, reduced);
+  } else if (!third(ink, id, time, hand, reduced, draw)) series(ink, id, time, hand, reduced);
 }
